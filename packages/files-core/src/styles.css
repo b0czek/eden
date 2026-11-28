@@ -149,7 +149,8 @@ body {
   border-radius: var(--eden-radius-md);
   padding: calc(var(--eden-space-sm) - 1px) calc(var(--eden-space-md) - 1px);
   box-shadow:
-    0 0 0 3px rgba(99, 102, 241, 0.1),
+    0 0 0 3px
+    color-mix(in srgb, var(--eden-color-accent-primary) 10%, transparent),
     var(--eden-shadow-lg);
   animation: eden-fade-in 0.15s ease-out;
 }

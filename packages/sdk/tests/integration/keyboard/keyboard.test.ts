@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type {
+  AppearanceState,
   AppInstance,
   EdenKeyboardState,
   ViewBounds,
@@ -21,6 +22,7 @@ import { SqliteSettingsStorageLive } from "../../../src/core/settings/sqlite-sto
 import { createKeyboardAssets } from "../../../src/desktop/keyboard/assets";
 import {
   KeyboardAssets,
+  KeyboardTheme,
   KeyboardViews,
 } from "../../../src/desktop/keyboard/ports";
 import { Keyboard, KeyboardLive } from "../../../src/desktop/keyboard/service";
@@ -56,12 +58,15 @@ async function createScenario(
   const platform = new InMemoryPlatform(directory);
   const boundsChanged = createEvent<{ workspaceBounds: ViewBounds }>();
   const stopped = createEvent<{ appId: string }>();
+  const themeChanged = createEvent<AppearanceState>();
+  let themeCss = "";
   let lift = 0;
   resources.push(async () => {
     await runtime.dispose();
     for (const window of platform.windows.windows) window.close();
     boundsChanged.dispose();
     stopped.dispose();
+    themeChanged.dispose();
     await fs.rm(directory, { recursive: true, force: true });
   });
   for (const folder of ["keyboard-ui", "foundation"])
@@ -98,6 +103,10 @@ async function createScenario(
     buildService(Keyboard, KeyboardLive).pipe(
       Effect.provideService(KeyboardAssets, createKeyboardAssets(directory)),
       Effect.provideService(Settings, settings),
+      Effect.provideService(KeyboardTheme, {
+        stylesheet: () => themeCss,
+        changed: themeChanged,
+      }),
       Effect.provideService(
         KeyboardViews,
         views ?? {
@@ -160,6 +169,10 @@ async function createScenario(
     set,
     boundsChanged,
     stopped,
+    setTheme(css: string) {
+      themeCss = css;
+      themeChanged.emit({} as AppearanceState);
+    },
     lift: () => lift,
   };
 }
@@ -351,6 +364,34 @@ describe("keyboard settings and native lifetime", () => {
       ).rejects.toThrow(message);
     }
     expect(await s.state()).toMatchObject({ visible: false });
+  });
+
+  it("applies the active theme's colors to the keyboard window", async () => {
+    const s = await createScenario();
+    const overlay = s.platform.windows.windows[1];
+    const sheets = () => [
+      ...(
+        overlay.webContents as unknown as { insertedCSS: Map<string, string> }
+      ).insertedCSS.values(),
+    ];
+    const pink = ":root { --eden-color-accent-primary: pink; }";
+    const teal = ":root { --eden-color-accent-primary: teal; }";
+    s.setTheme(pink);
+    await waitForState(s, () => sheets().includes(pink));
+    expect(sheets()).toEqual([pink]);
+
+    s.setTheme(teal);
+    await waitForState(s, () => !sheets().includes(pink));
+    expect(sheets()).toEqual([teal]);
+
+    // A reloaded page gets the theme again.
+    await overlay.loadFile("index.html");
+    await waitForState(s, () => sheets().length === 1);
+    expect(sheets()).toEqual([teal]);
+
+    s.setTheme("");
+    await waitForState(s, () => sheets().length === 0);
+    expect(sheets()).toEqual([]);
   });
 
   it("drains an uncancellable native renderer load before destroying its overlay", async () => {

@@ -51,6 +51,14 @@ A color set to `undefined` also uses the built-in color.
 
 Primary actions, such as primary buttons, active tab pills, and progress bars,
 use `accent-primary` and `accent-primary-active`.
+If a theme sets `accent-primary` but not `accent-primary-hover` or
+`accent-primary-active`, Eden makes those shades from the theme's accent.
+Text on accent and status fills uses `text-on-accent`, which is white by default.
+Keep at least 4.5:1 contrast between `text-on-accent` and the fills
+(`accent-primary`, `success`, and `danger`), and between text colors such as
+`info` or `accent-blue` and the background.
+
+The theme colors also apply to the app title bar and the on-screen keyboard.
 
 A value must be one CSS color: a hex color, a color keyword such as `teal`,
 or one call to `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`,

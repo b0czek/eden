@@ -28,6 +28,7 @@ export type EdenThemeColorToken =
   | "text-muted"
   | "text-inverse"
   | "text-on-dark"
+  | "text-on-accent"
   | "accent-primary"
   | "accent-primary-hover"
   | "accent-primary-active"

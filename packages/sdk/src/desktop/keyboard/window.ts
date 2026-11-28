@@ -35,6 +35,8 @@ export function createKeyboardOverlay({
     let keyboardWindow: PlatformWindow | null = null;
     let mainListeners: (() => void) | undefined;
     let overlayListeners: (() => void) | undefined;
+    // The theme stylesheet in the keyboard's current page.
+    let themeSheet: { key: string; css: string } | undefined;
     const { frontendPath, preloadPath } = assets;
     const loaded = yield* scopedEvent<void>();
     const moved = yield* scopedEvent<void>();
@@ -115,7 +117,11 @@ export function createKeyboardOverlay({
           webContents.setZoomFactor(scale);
           window.setMovable(placementMode === "floating");
           webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-          const onLoaded = () => loaded.emit();
+          const onLoaded = () => {
+            // A new page has none of the previous page's stylesheets.
+            themeSheet = undefined;
+            loaded.emit();
+          };
           const onClosed = () => {
             if (keyboardWindow === window) {
               closed.emit();
@@ -149,6 +155,27 @@ export function createKeyboardOverlay({
         });
       });
     }
+
+    /** Replaces the theme stylesheet. The new one goes in first, so no frame shows default colors. */
+    const applyTheme = (css: string) =>
+      Effect.gen(function* () {
+        const webContents = get()?.webContents;
+        if (!webContents || themeSheet?.css === css) return;
+        const previous = themeSheet;
+        themeSheet = undefined;
+        if (css) {
+          const key = yield* Effect.tryPromise({
+            try: () => webContents.insertCSS(css),
+            catch: (cause) =>
+              new KeyboardNativeFailure({ operation: "apply-theme", cause }),
+          });
+          themeSheet = { key, css };
+        }
+        if (previous)
+          yield* Effect.promise(() =>
+            webContents.removeInsertedCSS(previous.key),
+          ).pipe(Effect.ignore);
+      });
 
     const bounds = () => get()?.getBounds();
     const visible = () => get()?.isVisible() ?? false;
@@ -203,6 +230,7 @@ export function createKeyboardOverlay({
       show,
       hide,
       send,
+      applyTheme,
       loaded,
       moved,
       closed,

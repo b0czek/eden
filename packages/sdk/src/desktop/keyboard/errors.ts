@@ -13,7 +13,8 @@ export class KeyboardNativeFailure extends Data.TaggedError(
     | "set-movable"
     | "show"
     | "hide"
-    | "send-state";
+    | "send-state"
+    | "apply-theme";
   cause: unknown;
 }> {
   get message(): string {

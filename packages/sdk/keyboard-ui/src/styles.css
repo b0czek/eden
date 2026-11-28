@@ -1,34 +1,52 @@
 :root {
-  /* Follows the active Eden theme's scheme through prefers-color-scheme. */
+  /*
+   * Follows the active Eden theme: its scheme through prefers-color-scheme,
+   * and the colors a theme sets through the injected theme stylesheet.
+   */
   color-scheme: light dark;
-  --osk-shell-top: light-dark(
-    rgba(246, 247, 250, 0.95),
-    rgba(25, 30, 38, 0.94)
+  --osk-shell-top: var(
+    --eden-color-bg-primary,
+    light-dark(rgba(246, 247, 250, 0.95), rgba(25, 30, 38, 0.94))
   );
-  --osk-shell-bottom: light-dark(
-    rgba(228, 231, 238, 0.96),
-    rgba(12, 15, 20, 0.96)
+  --osk-shell-bottom: var(
+    --eden-color-bg-secondary,
+    light-dark(rgba(228, 231, 238, 0.96), rgba(12, 15, 20, 0.96))
   );
-  --osk-shell-border: light-dark(
-    rgba(0, 0, 0, 0.08),
-    rgba(255, 255, 255, 0.08)
+  --osk-shell-border: var(
+    --eden-color-border-light,
+    light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08))
   );
   --osk-shell-shadow: light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.28));
   --osk-key-bg: light-dark(
     rgba(255, 255, 255, 0.92),
     rgba(255, 255, 255, 0.09)
   );
-  --osk-key-pressed: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.16));
-  --osk-key-text: light-dark(rgba(20, 22, 28, 0.92), rgba(255, 255, 255, 0.95));
+  --osk-key-pressed: var(
+    --eden-color-surface-active,
+    light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.16))
+  );
+  --osk-key-text: var(
+    --eden-color-text-primary,
+    light-dark(rgba(20, 22, 28, 0.92), rgba(255, 255, 255, 0.95))
+  );
   --osk-key-edge: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.06));
   --osk-function-bg: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.14));
   --osk-mode-bg: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.13));
   --osk-drag-bg: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
   --osk-drag-pressed: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
-  --osk-drag-text: light-dark(rgba(20, 22, 28, 0.6), rgba(255, 255, 255, 0.72));
-  --osk-close-bg: light-dark(rgba(200, 52, 36, 0.9), rgba(162, 56, 39, 0.78));
-  --osk-enter-bg: light-dark(rgba(31, 122, 224, 0.92), rgba(49, 97, 162, 0.85));
-  --osk-on-accent: rgba(255, 255, 255, 0.98);
+  --osk-drag-text: var(
+    --eden-color-text-secondary,
+    light-dark(rgba(20, 22, 28, 0.6), rgba(255, 255, 255, 0.72))
+  );
+  --osk-close-bg: var(
+    --eden-color-danger,
+    light-dark(rgba(200, 52, 36, 0.9), rgba(162, 56, 39, 0.78))
+  );
+  --osk-enter-bg: var(
+    --eden-color-accent-primary,
+    light-dark(rgba(26, 111, 209, 0.92), rgba(49, 97, 162, 0.85))
+  );
+  --osk-on-accent: var(--eden-color-text-on-accent, rgba(255, 255, 255, 0.98));
 }
 
 html,

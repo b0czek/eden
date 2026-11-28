@@ -67,14 +67,19 @@
     var(--eden-color-accent-primary-active)
   );
   border-color: transparent;
-  color: white;
+  color: var(--eden-color-text-on-accent);
   box-shadow: var(--eden-shadow-md);
   font-weight: var(--eden-font-weight-semibold);
 }
 
 @media (hover: hover) {
+  /* Keeps the fill: the base button hover would replace it with glass. */
   .eden-btn-primary:hover {
-    filter: brightness(1.15);
+    background: linear-gradient(
+      135deg,
+      var(--eden-color-accent-primary-hover),
+      var(--eden-color-accent-primary-active)
+    );
     box-shadow: var(--eden-shadow-lg);
     border-color: transparent;
   }
@@ -94,7 +99,7 @@
 .eden-btn-success {
   background: var(--eden-color-success);
   border-color: transparent;
-  color: white;
+  color: var(--eden-color-text-on-accent);
   font-weight: var(--eden-font-weight-semibold);
 }
 
@@ -108,7 +113,7 @@
 .eden-btn-danger {
   background: var(--eden-color-danger);
   border-color: transparent;
-  color: white;
+  color: var(--eden-color-text-on-accent);
   font-weight: var(--eden-font-weight-semibold);
 }
 

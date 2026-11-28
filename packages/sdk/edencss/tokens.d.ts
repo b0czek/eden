@@ -21,6 +21,7 @@ export const EdenColorTextTertiary: string;
 export const EdenColorTextMuted: string;
 export const EdenColorTextInverse: string;
 export const EdenColorTextOnDark: string;
+export const EdenColorTextOnAccent: string;
 export const EdenColorAccentPrimary: string;
 export const EdenColorAccentPrimaryHover: string;
 export const EdenColorAccentPrimaryActive: string;

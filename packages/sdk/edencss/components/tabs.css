@@ -155,7 +155,7 @@
     var(--eden-color-accent-primary-active)
   );
   border-color: transparent;
-  color: white;
+  color: var(--eden-color-text-on-accent);
 }
 
 /* ===== Vertical Tabs ===== */
@@ -197,7 +197,7 @@
   padding: 2px var(--eden-space-xs);
   border-radius: var(--eden-radius-xs);
   background: var(--eden-color-danger);
-  color: white;
+  color: var(--eden-color-text-on-accent);
   font-size: 10px;
   font-weight: var(--eden-font-weight-bold);
 }

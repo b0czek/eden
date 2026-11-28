@@ -396,7 +396,9 @@ describe("themes", () => {
           expect(appearance.getThemeStylesheet()).toBe(
             "@media (prefers-color-scheme: light) {\n:root {\n" +
               "  --eden-color-bg-primary: #fff0f5;\n" +
-              "  --eden-color-accent-primary: #ff69b4;\n}\n}",
+              "  --eden-color-accent-primary: #ff69b4;\n" +
+              "  --eden-color-accent-primary-hover: color-mix(in srgb, #ff69b4 88%, black);\n" +
+              "  --eden-color-accent-primary-active: color-mix(in srgb, #ff69b4 78%, black);\n}\n}",
           );
         }),
       ),

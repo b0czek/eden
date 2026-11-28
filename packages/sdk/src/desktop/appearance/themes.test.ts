@@ -22,7 +22,28 @@ it("uses the inherited color for a color set to undefined", () => {
 
   expect(acme.colors).toEqual({ success: "#00aa00" });
   expect(themeStylesheet(acme)).not.toContain("undefined");
-  expect(resolveTheme(acme).colors["accent-primary"]).toBe("#1f7ae0");
+  expect(resolveTheme(acme).colors["accent-primary"]).toBe("#1a6fd1");
+});
+
+it("shades a theme's own accent when it sets no accent shades", () => {
+  const accentOnly = theme({ "accent-primary": "#e5484d" });
+  const resolved = resolveTheme(accentOnly).colors;
+  expect(resolved["accent-primary-hover"]).toBe(
+    "color-mix(in srgb, #e5484d 88%, black)",
+  );
+  expect(resolved["accent-primary-active"]).toBe(
+    "color-mix(in srgb, #e5484d 78%, black)",
+  );
+  expect(themeStylesheet(accentOnly)).toContain(
+    "--eden-color-accent-primary-active: color-mix(in srgb, #e5484d 78%, black);",
+  );
+
+  const shaded = theme({
+    "accent-primary": "#e5484d",
+    "accent-primary-active": "#991b1b",
+  });
+  expect(resolveTheme(shaded).colors["accent-primary-active"]).toBe("#991b1b");
+  expect(themeStylesheet(theme({}))).toBe("");
 });
 
 it.each([

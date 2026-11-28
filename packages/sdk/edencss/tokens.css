@@ -64,23 +64,24 @@
   );
   --eden-color-text-inverse: light-dark(#ffffff, #1a1a1a);
   --eden-color-text-on-dark: #ffffff;
-  --eden-color-accent-primary: light-dark(#1f7ae0, #4a9eff);
-  --eden-color-accent-primary-hover: light-dark(#2f86ea, #5ca8ff);
-  --eden-color-accent-primary-active: light-dark(#1866c2, #3b8ee8);
-  --eden-color-accent-blue: light-dark(rgb(31, 122, 224), rgb(82, 163, 255));
+  --eden-color-text-on-accent: #ffffff;
+  --eden-color-accent-primary: light-dark(#1a6fd1, #4a9eff);
+  --eden-color-accent-primary-hover: light-dark(#1769c7, #5ca8ff);
+  --eden-color-accent-primary-active: light-dark(#145cb0, #3b8ee8);
+  --eden-color-accent-blue: light-dark(rgb(23, 105, 199), rgb(82, 163, 255));
   --eden-color-accent-blue-dark: light-dark(
-    rgb(20, 92, 200),
+    rgb(20, 92, 176),
     rgb(54, 123, 255)
   );
   --eden-color-accent-purple: light-dark(#5466d6, #667eea);
-  --eden-color-accent-purple-light: light-dark(#6a7ce0, #7c92f0);
-  --eden-color-success: light-dark(#2f9e44, #51cf66);
-  --eden-color-success-hover: light-dark(#37b24d, #69db7c);
-  --eden-color-danger: light-dark(#e03131, #ff3b30);
-  --eden-color-danger-hover: light-dark(#f03e3e, #ff6b6b);
+  --eden-color-accent-purple-light: light-dark(#4f5fd0, #7c92f0);
+  --eden-color-success: light-dark(#277a38, #51cf66);
+  --eden-color-success-hover: light-dark(#1e6f30, #69db7c);
+  --eden-color-danger: light-dark(#c92a2a, #ff3b30);
+  --eden-color-danger-hover: light-dark(#a51d1d, #ff6b6b);
   --eden-color-danger-bg: rgba(255, 59, 48, 0.1);
   --eden-color-warning: light-dark(#a16207, #ffd93d);
-  --eden-color-info: light-dark(#1c7ed6, #4dabf7);
+  --eden-color-info: light-dark(#1971c2, #4dabf7);
   --eden-color-border-light: light-dark(
     rgba(0, 0, 0, 0.06),
     rgba(255, 255, 255, 0.06)

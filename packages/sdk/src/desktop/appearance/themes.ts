@@ -161,18 +161,38 @@ export function createThemeCatalog(
  * theme's scheme so it never colors the other scheme while switching.
  */
 export function themeStylesheet(theme: EdenTheme) {
-  const declarations = Object.entries(theme.colors).map(
+  const declarations = Object.entries(themeColors(theme)).map(
     ([token, value]) => `  --eden-color-${token}: ${value};`,
   );
   if (declarations.length === 0) return "";
   return `@media (prefers-color-scheme: ${theme.colorScheme}) {\n:root {\n${declarations.join("\n")}\n}\n}`;
 }
 
+/**
+ * The theme's colors. A theme that sets only its accent gets hover and
+ * pressed shades of that accent, not the shades of Eden's default accent.
+ */
+function themeColors(theme: EdenTheme): EdenTheme["colors"] {
+  const colors = { ...theme.colors };
+  const accent = colors["accent-primary"];
+  if (accent) {
+    const hoverMix = theme.colorScheme === "light" ? "black" : "white";
+    colors["accent-primary-hover"] ??=
+      `color-mix(in srgb, ${accent} 88%, ${hoverMix})`;
+    colors["accent-primary-active"] ??=
+      `color-mix(in srgb, ${accent} 78%, black)`;
+  }
+  return colors;
+}
+
 /** The theme with the colors it inherits from its scheme's defaults. */
 export function resolveTheme(theme: EdenTheme): EdenTheme {
   return {
     ...theme,
-    colors: { ...THEME_COLOR_DEFAULTS[theme.colorScheme], ...theme.colors },
+    colors: {
+      ...THEME_COLOR_DEFAULTS[theme.colorScheme],
+      ...themeColors(theme),
+    },
   };
 }
 
