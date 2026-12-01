@@ -38,6 +38,7 @@ const view = (): SettingsPanelView => ({
           label: "Status",
           value: "Ready",
           badge: { label: "Online", tone: "success" },
+          progress: { completed: 1, total: 4 },
         },
         {
           kind: "toggle",
@@ -225,6 +226,14 @@ describe("settings panel views", () => {
   ])("rejects %s", (_name, mutate) => {
     const candidate = view();
     mutate(candidate);
+    expect(() => cloneAndValidatePanelView(definition(), candidate)).toThrow();
+  });
+
+  it("rejects progress with more done than the total", () => {
+    const candidate = view();
+    const node = candidate.sections[0]?.nodes[0];
+    if (node?.kind !== "status") throw new Error("missing status node");
+    node.progress = { completed: 5, total: 4 };
     expect(() => cloneAndValidatePanelView(definition(), candidate)).toThrow();
   });
 });

@@ -126,6 +126,32 @@ Settings shows each text of a node one time:
 
 A select list shows only option labels. Use a radio input for options that need a description.
 
+## Show progress
+
+A status row can show work in progress:
+
+```ts
+{
+  kind: "status",
+  id: "update",
+  label: "Downloading update",
+  progress: { completed: 42, total: 100 }, // or "indeterminate"
+}
+```
+
+| Progress | Settings shows |
+| --- | --- |
+| `{ completed, total }` | A bar filled to `completed / total`. Assistive technology reads the row label and the amount. |
+| `"indeterminate"` | A short bar that moves across the track, without an amount. With reduced motion, a full dimmed bar that does not move. It never looks finished. |
+
+`total` must be greater than 0, and `completed` must be from 0 to `total`.
+Eden rejects a view with other values.
+
+Progress updates arrive as all panel state does: call `registration.invalidate()`, and Settings loads the view again.
+Invalidate when the work changes phase or advances by a few percent, not for each unit.
+Keep `load` cheap, because each invalidation runs it.
+Remove `progress`, or the row, when the work ends.
+
 ## Refresh and release a panel
 
 Call `registration.invalidate()` after a host change outside a panel action.
