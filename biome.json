@@ -77,7 +77,7 @@
                 "patterns": [
                   {
                     "group": ["**", "!@edenapp/types"],
-                    "message": "The Settings app bundles this module. Import only types from @edenapp/types."
+                    "message": "The Settings app bundles this module. Import only from @edenapp/types: no other packages and no relative imports, including sibling modules in src/settings/."
                   }
                 ]
               }

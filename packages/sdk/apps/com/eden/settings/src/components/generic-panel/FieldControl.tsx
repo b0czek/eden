@@ -50,6 +50,14 @@ export default function FieldControl(props: FieldControlProps) {
       const current = value();
       // The control keeps text that is not a number so it can be corrected.
       if (typeof current === "number" && Number.isNaN(current)) return;
+      // Keep the operator's text, such as "1." or "1.0", while it still
+      // means the same number.
+      if (
+        typeof current === "number" &&
+        control.value !== "" &&
+        Number(control.value) === current
+      )
+        return;
       if (control instanceof HTMLInputElement && control.type === "checkbox")
         control.checked = current === true;
       else if (control instanceof HTMLInputElement && control.type === "radio")
@@ -178,7 +186,6 @@ export default function FieldControl(props: FieldControlProps) {
             props.field.input === "password" ? "password" : props.field.input
           }
           disabled={props.disabled}
-          value={String(value() ?? "")}
           min={props.field.validation?.min}
           max={props.field.validation?.max}
           step={props.field.validation?.step}

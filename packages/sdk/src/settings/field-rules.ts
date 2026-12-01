@@ -10,8 +10,11 @@ export interface SettingsFieldRules {
   required?: boolean;
   minLength?: number;
   maxLength?: number;
-  /** A regular expression that must match part of a text value. */
-  pattern?: string;
+  /**
+   * Must match a text value. Each consumer compiles its own pattern meaning,
+   * such as a partial match or a match of the whole value.
+   */
+  pattern?: RegExp;
   min?: number;
   max?: number;
   /** Numbers must be a multiple of `step` above `min`, or above 0 without `min`. */
@@ -58,7 +61,7 @@ export function checkSettingsFieldValue(
       return { code: "minLength", limit: rules.minLength };
     if (rules.maxLength !== undefined && value.length > rules.maxLength)
       return { code: "maxLength", limit: rules.maxLength };
-    if (rules.pattern !== undefined && !new RegExp(rules.pattern).test(value))
+    if (rules.pattern !== undefined && !rules.pattern.test(value))
       return { code: "pattern" };
   }
   if (typeof value === "number") {

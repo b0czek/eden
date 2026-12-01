@@ -1,6 +1,6 @@
 import path from "node:path";
 import solidPlugin from "vite-plugin-solid";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [solidPlugin()],
@@ -25,6 +25,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    exclude: [...configDefaults.exclude, "**/*.electron.spec.ts"],
     clearMocks: true,
     setupFiles: ["./src/test/setup.ts"],
     server: {

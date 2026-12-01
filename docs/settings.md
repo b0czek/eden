@@ -218,7 +218,7 @@ The rules have the meaning of the HTML attributes with the same names:
 | --- | --- |
 | `required` | It is not empty. An empty text is not a value. |
 | `minLength`, `maxLength` | Its text length is in the limits. |
-| `pattern` | The regular expression matches the whole text. |
+| `pattern` | The regular expression matches the whole text. Settings compiles it with the `v` flag and ignores a pattern that does not compile. |
 | `min`, `max` | The number is in the limits. |
 | `step` | The number is a multiple of `step` above `min`, or above 0 without `min`. |
 

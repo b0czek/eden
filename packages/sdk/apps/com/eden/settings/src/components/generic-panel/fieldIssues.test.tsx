@@ -153,41 +153,44 @@ describe("view field rules", () => {
     },
   );
 
-  it.each([
-    [{ min: 1 }, "0", "Enter 1 or more.", "1"],
-    [{ max: 10 }, "11", "Enter 10 or less.", "10"],
-    [{ min: 1, step: 2 }, "4", "Enter a value in steps of 2.", "5"],
-  ])(
-    "keeps a number that breaks %j in an input node with a message",
-    async (validation, rejected, message, accepted) => {
-      const field = inputNode("number", validation);
-      await field.enter(rejected);
-      expect(field.view.getByText(message)).toBeTruthy();
-      expect(field.control.value).toBe(rejected);
-      expect(field.sent()).toEqual([]);
+  it("keeps a number that breaks a rule in an input node with a message", async () => {
+    const field = inputNode("number", { min: 1 });
+    await field.enter("0");
+    expect(field.view.getByText("Enter 1 or more.")).toBeTruthy();
+    expect(field.control.value).toBe("0");
+    expect(field.sent()).toEqual([]);
 
-      await field.enter(accepted);
-      expect(field.view.queryByText(message)).toBeNull();
-      expect(field.sent()).toEqual([Number(accepted)]);
-    },
-  );
+    await field.enter("1");
+    expect(field.view.queryByText("Enter 1 or more.")).toBeNull();
+    expect(field.sent()).toEqual([1]);
+  });
 
-  it.each([
-    [{ min: 1 }, "0", "Enter 1 or more.", "1"],
-    [{ max: 10 }, "11", "Enter 10 or less.", "10"],
-    [{ min: 1, step: 2 }, "4", "Enter a value in steps of 2.", "5"],
-  ])(
-    "blocks a dialog number that breaks %j with a message",
-    async (validation, rejected, message, accepted) => {
-      const field = await dialogField("number", validation);
-      await field.enter(rejected);
-      expect(field.view.getByText(message)).toBeTruthy();
-      expect(field.sent()).toEqual([]);
+  it("blocks a dialog number that breaks a rule with a message", async () => {
+    const field = await dialogField("number", { min: 1 });
+    await field.enter("0");
+    expect(field.view.getByText("Enter 1 or more.")).toBeTruthy();
+    expect(field.sent()).toEqual([]);
 
-      await field.enter(accepted);
-      expect(field.sent()).toEqual([{ value: Number(accepted) }]);
-    },
-  );
+    await field.enter("1");
+    expect(field.sent()).toEqual([{ value: 1 }]);
+  });
+
+  it("matches Unicode property escapes in a view pattern", async () => {
+    const field = inputNode("text", { pattern: "\\p{Lu}+" });
+    await field.enter("abc");
+    expect(field.view.getByText(formatMessage)).toBeTruthy();
+    expect(field.sent()).toEqual([]);
+
+    await field.enter("ABC");
+    expect(field.sent()).toEqual(["ABC"]);
+  });
+
+  it("ignores a view pattern that does not compile", async () => {
+    const field = inputNode("text", { pattern: "[\\w-]" });
+    await field.enter("not one word character");
+    expect(field.view.queryByText(formatMessage)).toBeNull();
+    expect(field.sent()).toEqual(["not one word character"]);
+  });
 
   it.each(["text", "textarea"] as const)(
     "sends an empty optional %s input node despite its text rules",

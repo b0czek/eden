@@ -75,7 +75,7 @@ export function validatePanelActionInput(
     return ruleFailures(value, path, {
       minLength: schema.minLength,
       maxLength: schema.maxLength,
-      pattern: schema.pattern || undefined,
+      pattern: schema.pattern ? new RegExp(schema.pattern) : undefined,
       choice: schema.enum,
     });
   }

@@ -42,10 +42,21 @@ export const fieldIssue = (
 ): string | undefined => {
   // Like HTML, text rules do not apply to an empty field that is not required.
   if (value === "" && !rules?.required) return undefined;
-  // Like HTML's pattern attribute, a view's pattern must match the whole value.
-  const issue = checkSettingsFieldValue(
-    value,
-    rules?.pattern ? { ...rules, pattern: `^(?:${rules.pattern})$` } : rules,
-  );
+  const issue = checkSettingsFieldValue(value, {
+    ...rules,
+    pattern: rules?.pattern ? viewPattern(rules.pattern) : undefined,
+  });
   return issue && issueMessage(issue);
+};
+
+/**
+ * Compiles a view pattern like HTML's pattern attribute: it must match the
+ * whole value, and a pattern that does not compile is ignored.
+ */
+const viewPattern = (pattern: string): RegExp | undefined => {
+  try {
+    return new RegExp(`^(?:${pattern})$`, "v");
+  } catch {
+    return undefined;
+  }
 };
