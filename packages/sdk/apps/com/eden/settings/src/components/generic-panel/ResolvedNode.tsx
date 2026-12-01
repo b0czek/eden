@@ -5,11 +5,13 @@ import type {
   SettingsPanelRowNode,
   SettingsPanelStatusNode,
   SettingsPanelToggleNode,
+  SettingsPanelValue,
 } from "@edenapp/types";
-import { type Accessor, Show } from "solid-js";
+import { type Accessor, createSignal, Show } from "solid-js";
 import type { PanelAction } from "../../types";
 import DialogNode from "./DialogNode";
 import FieldControl from "./FieldControl";
+import { fieldIssue } from "./fieldIssues";
 import { badgeClass, localized, withParams } from "./utils";
 
 export interface ResolvedNodeProps {
@@ -124,39 +126,57 @@ const InputNode = (props: {
   disabled: boolean;
   busy: boolean;
   onAction: PanelAction;
-}) => (
-  <>
-    <div class="setting-info">
-      <label
-        id={`${props.path}-label`}
-        class="setting-label"
-        for={`${props.path}-input`}
-      >
-        {localized(props.node.label)}
-      </label>
-      <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
-      </Show>
-    </div>
-    <FieldControl
-      field={props.node}
-      inputId={`${props.path}-input`}
-      value={props.node.value}
-      disabled={props.disabled || props.busy}
-      deferCommit={
-        props.node.input !== "checkbox" &&
-        props.node.input !== "select" &&
-        props.node.input !== "radio"
-      }
-      onInput={(value) =>
-        props.onAction(props.path, props.node.action.actionId, {
-          ...withParams(props.node.action),
-          value,
-        })
-      }
-    />
-  </>
-);
+}) => {
+  const [issue, setIssue] = createSignal<string>();
+  const issueId = () => (issue() ? `${props.path}-issue` : undefined);
+  const check = (value: SettingsPanelValue) => {
+    const message = fieldIssue(value, props.node.validation);
+    setIssue(message);
+    return message === undefined;
+  };
+  return (
+    <>
+      <div class="setting-info">
+        <label
+          id={`${props.path}-label`}
+          class="setting-label"
+          for={`${props.path}-input`}
+        >
+          {localized(props.node.label)}
+        </label>
+        <Show when={props.node.description}>
+          {(value) => <p class="setting-description">{localized(value())}</p>}
+        </Show>
+        <Show when={issue()}>
+          {(message) => (
+            <p id={issueId()} class="field-error">
+              {message()}
+            </p>
+          )}
+        </Show>
+      </div>
+      <FieldControl
+        field={props.node}
+        inputId={`${props.path}-input`}
+        value={props.node.value}
+        disabled={props.disabled || props.busy}
+        describedBy={issueId()}
+        check={check}
+        deferCommit={
+          props.node.input !== "checkbox" &&
+          props.node.input !== "select" &&
+          props.node.input !== "radio"
+        }
+        onInput={(value) =>
+          props.onAction(props.path, props.node.action.actionId, {
+            ...withParams(props.node.action),
+            value,
+          })
+        }
+      />
+    </>
+  );
+};
 
 const NodeByKind = (props: ResolvedNodeProps) => {
   const busy = () => props.busyActions().has(props.path);

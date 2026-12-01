@@ -21,9 +21,15 @@ export const en = {
       session_changed: "Session changed",
     },
     validation: {
+      number: "Enter a number.",
       required: "This field is required.",
       minLength: "Enter at least {count} characters.",
       maxLength: "Enter no more than {count} characters.",
+      pattern: "Enter a value in the expected format.",
+      min: "Enter {limit} or more.",
+      max: "Enter {limit} or less.",
+      step: "Enter a value in steps of {step}.",
+      choice: "Select one of the available options.",
     },
     daemons: {
       bootHint:

@@ -22,6 +22,10 @@ interface FieldControlProps {
   disabled?: boolean;
   onInput(value: SettingsPanelValue): unknown;
   deferCommit?: boolean;
+  /** Returns false to keep a value from being committed. */
+  check?: (value: SettingsPanelValue) => boolean;
+  /** The ID of the element that describes the field's current issue. */
+  describedBy?: string;
 }
 
 export default function FieldControl(props: FieldControlProps) {
@@ -44,6 +48,8 @@ export default function FieldControl(props: FieldControlProps) {
     createEffect(() => {
       completed();
       const current = value();
+      // The control keeps text that is not a number so it can be corrected.
+      if (typeof current === "number" && Number.isNaN(current)) return;
       if (control instanceof HTMLInputElement && control.type === "checkbox")
         control.checked = current === true;
       else if (control instanceof HTMLInputElement && control.type === "radio")
@@ -58,23 +64,34 @@ export default function FieldControl(props: FieldControlProps) {
       setCompleted((count) => count + 1);
     }
   };
+  const accepts = (next: SettingsPanelValue) => props.check?.(next) !== false;
   const update = (next: SettingsPanelValue) => {
-    if (!props.deferCommit) return void submit(next);
+    if (!props.deferCommit) {
+      if (accepts(next)) void submit(next);
+      else setCompleted((count) => count + 1);
+      return;
+    }
     batch(() => {
       setDraft(next);
       setDirty(true);
     });
   };
+  // A rejected draft stays in the control so that the operator can correct it.
+  // An emptied number field that is not required shows the panel's value again.
   const commit = (next = draft()) => {
-    if (props.deferCommit && dirty()) {
-      setDirty(false);
-      void submit(next);
-    }
+    if (!props.deferCommit || !dirty() || !accepts(next)) return;
+    setDirty(false);
+    if (next === null) setCompleted((count) => count + 1);
+    else void submit(next);
   };
-  const parse = (raw: string) =>
-    props.field.input === "number" || props.field.input === "range"
-      ? Number(raw)
-      : raw;
+  // An empty number field holds no value. The browser also reports text that
+  // is not a number as empty, so that is told apart as NaN.
+  const parse = (control: HTMLInputElement): SettingsPanelValue => {
+    if (props.field.input !== "number" && props.field.input !== "range")
+      return control.value;
+    if (control.validity.badInput) return Number.NaN;
+    return control.value === "" ? null : Number(control.value);
+  };
 
   return (
     <Switch>
@@ -84,9 +101,11 @@ export default function FieldControl(props: FieldControlProps) {
           id={props.inputId}
           name={props.field.id}
           class="eden-select"
+          aria-describedby={props.describedBy}
+          aria-invalid={props.describedBy ? true : undefined}
           disabled={props.disabled}
           value={String(value() ?? "")}
-          onChange={(event) => void submit(event.currentTarget.value)}
+          onChange={(event) => update(event.currentTarget.value)}
         >
           <For each={"options" in props.field ? props.field.options : []}>
             {(option) => (
@@ -112,7 +131,7 @@ export default function FieldControl(props: FieldControlProps) {
                   value={option.value}
                   disabled={props.disabled}
                   checked={String(value() ?? "") === option.value}
-                  onChange={() => void submit(option.value)}
+                  onChange={() => update(option.value)}
                 />
                 <span>{localized(option.label)}</span>
               </label>
@@ -126,6 +145,8 @@ export default function FieldControl(props: FieldControlProps) {
           id={props.inputId}
           name={props.field.id}
           class="eden-textarea"
+          aria-describedby={props.describedBy}
+          aria-invalid={props.describedBy ? true : undefined}
           disabled={props.disabled}
           value={String(value() ?? "")}
           placeholder={localized(props.field.placeholder)}
@@ -142,7 +163,7 @@ export default function FieldControl(props: FieldControlProps) {
           type="checkbox"
           disabled={props.disabled}
           checked={value() === true}
-          onChange={(event) => void submit(event.currentTarget.checked)}
+          onChange={(event) => update(event.currentTarget.checked)}
         />
       </Match>
       <Match when={true}>
@@ -151,6 +172,8 @@ export default function FieldControl(props: FieldControlProps) {
           id={props.inputId}
           name={props.field.id}
           class="eden-input"
+          aria-describedby={props.describedBy}
+          aria-invalid={props.describedBy ? true : undefined}
           type={
             props.field.input === "password" ? "password" : props.field.input
           }
@@ -161,19 +184,18 @@ export default function FieldControl(props: FieldControlProps) {
           step={props.field.validation?.step}
           minlength={props.field.validation?.minLength}
           maxlength={props.field.validation?.maxLength}
-          pattern={props.field.validation?.pattern}
           required={props.field.validation?.required}
           autocomplete={
             "autocomplete" in props.field ? props.field.autocomplete : undefined
           }
           placeholder={localized(props.field.placeholder)}
-          onInput={(event) => update(parse(event.currentTarget.value))}
+          onInput={(event) => update(parse(event.currentTarget))}
           onChange={
             props.field.input === "range" || props.field.input === "color"
-              ? (event) => commit(parse(event.currentTarget.value))
+              ? (event) => commit(parse(event.currentTarget))
               : undefined
           }
-          onBlur={(event) => commit(parse(event.currentTarget.value))}
+          onBlur={(event) => commit(parse(event.currentTarget))}
         />
       </Match>
     </Switch>

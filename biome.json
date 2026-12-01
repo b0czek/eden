@@ -64,6 +64,29 @@
       }
     },
     {
+      "includes": [
+        "packages/sdk/src/settings/**/*.ts",
+        "!packages/sdk/src/settings/**/*.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!@edenapp/types"],
+                    "message": "The Settings app bundles this module. Import only types from @edenapp/types."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/sdk/apps/**/*icon.svg"],
       "linter": {
         "rules": {

@@ -5,6 +5,11 @@ import type {
   SettingsPanelValue,
 } from "@edenapp/types";
 import * as v from "valibot";
+import {
+  checkSettingsFieldValue,
+  type SettingsFieldIssue,
+  type SettingsFieldRules,
+} from "../../../../settings/field-rules";
 import { cloneRendererValue } from "../serialization";
 import { issuePath, jsonValue } from "./primitives";
 
@@ -19,6 +24,38 @@ const invocationSchema = v.strictObject({
   fields: v.optional(v.record(v.string(), jsonValue)),
 });
 
+const issueMessage = (issue: SettingsFieldIssue): string => {
+  switch (issue.code) {
+    case "number":
+      return "Expected a number.";
+    case "required":
+      return "This value is required.";
+    case "minLength":
+      return `Minimum length is ${issue.limit}.`;
+    case "maxLength":
+      return `Maximum length is ${issue.limit}.`;
+    case "pattern":
+      return "The value has an invalid format.";
+    case "min":
+      return `Minimum value is ${issue.limit}.`;
+    case "max":
+      return `Maximum value is ${issue.limit}.`;
+    case "step":
+      return `The value must be a multiple of ${issue.step}.`;
+    case "choice":
+      return "The value is not an allowed option.";
+  }
+};
+
+const ruleFailures = (
+  value: string | number,
+  path: string,
+  rules: SettingsFieldRules,
+): ValidationFailure[] => {
+  const issue = checkSettingsFieldValue(value, rules);
+  return issue ? [{ path, message: issueMessage(issue) }] : [];
+};
+
 export function validatePanelActionInput(
   value: SettingsPanelValue | undefined,
   schema: SettingsPanelActionInputSchema | undefined,
@@ -30,31 +67,26 @@ export function validatePanelActionInput(
       : [{ path, message: "This action does not accept this member." }];
   if (value === undefined || value === null)
     return schema.required
-      ? [{ path, message: "This value is required." }]
+      ? [{ path, message: issueMessage({ code: "required" }) }]
       : [];
   if (schema.type === "any") return [];
   if (schema.type === "string") {
     if (typeof value !== "string") return [{ path, message: "Expected text." }];
-    if (schema.minLength !== undefined && value.length < schema.minLength)
-      return [{ path, message: `Minimum length is ${schema.minLength}.` }];
-    if (schema.maxLength !== undefined && value.length > schema.maxLength)
-      return [{ path, message: `Maximum length is ${schema.maxLength}.` }];
-    if (schema.pattern && !new RegExp(schema.pattern).test(value))
-      return [{ path, message: "The value has an invalid format." }];
-    if (schema.enum && !schema.enum.includes(value))
-      return [{ path, message: "The value is not an allowed option." }];
-    return [];
+    return ruleFailures(value, path, {
+      minLength: schema.minLength,
+      maxLength: schema.maxLength,
+      pattern: schema.pattern || undefined,
+      choice: schema.enum,
+    });
   }
   if (schema.type === "number") {
     if (typeof value !== "number" || !Number.isFinite(value))
       return [{ path, message: "Expected a number." }];
-    if (schema.min !== undefined && value < schema.min)
-      return [{ path, message: `Minimum value is ${schema.min}.` }];
-    if (schema.max !== undefined && value > schema.max)
-      return [{ path, message: `Maximum value is ${schema.max}.` }];
-    if (schema.enum && !schema.enum.includes(value))
-      return [{ path, message: "The value is not an allowed option." }];
-    return [];
+    return ruleFailures(value, path, {
+      min: schema.min,
+      max: schema.max,
+      choice: schema.enum,
+    });
   }
   if (schema.type === "boolean")
     return typeof value === "boolean"
