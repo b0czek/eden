@@ -6,7 +6,12 @@ import { getLocalizedValue, locale, t } from "../i18n";
 /** The selected panel's action failure. */
 export default function ActionNotice(props: { error: SettingsPanelError }) {
   const failure = () => props.error.failure;
-  const warning = () => failure()?.outcome === "unknown";
+  // Only an action that did not happen is a danger; a refusal or an unknown
+  // result is a warning.
+  const warning = () => {
+    const outcome = failure()?.outcome;
+    return outcome === "rejected" || outcome === "unknown";
+  };
   return (
     <div
       class={`operation-notice eden-notice ${warning() ? "eden-notice-warning" : "eden-notice-danger"}`}

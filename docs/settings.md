@@ -197,25 +197,22 @@ Unauthorized manifest settings are omitted.
 
 ## Confirm an action
 
-Set `confirmation` on a button, toggle, input, or dialog node.
-Settings asks before it runs the action.
-Text becomes the dialog body, with the node label as title:
+Set `confirm` on a button, toggle, input, or dialog node.
+Settings asks before it runs the action:
 
 ```ts
-{ kind: "button", id: "forget", label: "Forget", confirmation: "Forget this network?", action }
-```
-
-Use an object to set every part of the dialog:
-
-```ts
-confirmation: {
+confirm: {
   title: "Turn off Wi-Fi?",
-  body: "You lose the connection to this device.",
-  tone: "danger",
+  body: "You lose the connection to this device.", // optional
+  tone: "danger", // optional, "neutral" by default
   confirmLabel: "Turn off",
   cancelLabel: "Keep on", // optional
 }
 ```
+
+Buttons also accept the deprecated `confirmation` text.
+Settings shows it as the body, with the button label as title and confirm label.
+Use `confirm` for new panels. A node cannot have both.
 
 A confirmation is presentation only.
 Check the action's conditions again in the handler.
@@ -241,8 +238,8 @@ import { SettingsPanelActionFailure } from "@edenapp/sdk";
 
 Set `outcome` to one of these values:
 
-- `rejected`: the action was not allowed now.
-- `failed`: the action did not happen.
+- `rejected`: the action was not allowed now. Settings shows a warning.
+- `failed`: the action did not happen. Settings shows an error.
 - `unknown`: the action may have happened. Settings shows a warning. Use `detail` to tell the operator where to check.
 
 `fields` keys are dialog field IDs, or `value` for a toggle or input.

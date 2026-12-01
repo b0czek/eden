@@ -12,7 +12,6 @@ export const en = {
     emptyPanel: "This panel has no available settings.",
     operationError: "Operation failed",
     operationPending: "Working…",
-    confirmChange: "Continue",
     showMore: "Show full value",
     showLess: "Show less",
     errors: {

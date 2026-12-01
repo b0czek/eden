@@ -1,4 +1,11 @@
 import { createDialogs, DialogHost } from "@edenapp/solid-kit/dialogs";
+import type {
+  SettingsPanelCollectionNode,
+  SettingsPanelConfirmation,
+  SettingsPanelLocalizedText,
+  SettingsPanelNode,
+  SettingsPanelStatusNode,
+} from "@edenapp/types";
 import {
   createContext,
   createSignal,
@@ -8,6 +15,7 @@ import {
   useContext,
 } from "solid-js";
 import { Portal } from "solid-js/web";
+import { getLocalizedValue, locale } from "./i18n";
 
 /** What the operator must accept before an action runs. */
 export interface ActionConfirmation {
@@ -16,6 +24,42 @@ export interface ActionConfirmation {
   tone: "neutral" | "danger";
   confirmLabel: string;
   cancelLabel?: string;
+}
+
+type InteractiveNode = Exclude<
+  SettingsPanelNode,
+  SettingsPanelStatusNode | SettingsPanelCollectionNode
+>;
+
+const text = (value: SettingsPanelLocalizedText) =>
+  getLocalizedValue(value, locale());
+
+/**
+ * The confirmation a panel node asks for before its action runs, if any. A
+ * button's deprecated `confirmation` text becomes the body, with the button
+ * label as title and confirm label.
+ */
+export function nodeConfirmation(
+  node: InteractiveNode,
+): ActionConfirmation | undefined {
+  const confirm: SettingsPanelConfirmation | undefined =
+    node.confirm ??
+    (node.kind === "button" && node.confirmation !== undefined
+      ? {
+          title: node.label,
+          body: node.confirmation,
+          tone: node.tone === "danger" ? "danger" : "neutral",
+          confirmLabel: node.label,
+        }
+      : undefined);
+  if (!confirm) return undefined;
+  return {
+    title: text(confirm.title),
+    body: confirm.body && text(confirm.body),
+    tone: confirm.tone ?? "neutral",
+    confirmLabel: text(confirm.confirmLabel),
+    cancelLabel: confirm.cancelLabel && text(confirm.cancelLabel),
+  };
 }
 
 type Confirm = (confirmation: ActionConfirmation) => Promise<boolean>;

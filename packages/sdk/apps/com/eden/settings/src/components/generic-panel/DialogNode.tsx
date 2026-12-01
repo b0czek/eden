@@ -14,19 +14,14 @@ import {
   Show,
 } from "solid-js";
 import { Portal } from "solid-js/web";
-import { useConfirmedAction } from "../../actionConfirmation";
+import { nodeConfirmation, useConfirmedAction } from "../../actionConfirmation";
 import { placedFieldIssues } from "../../actionFailure";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
 import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
 import { fieldIssue } from "./fieldIssues";
-import {
-  disabledReasonId,
-  localized,
-  nodeConfirmation,
-  withParams,
-} from "./utils";
+import { disabledReasonId, localized, withParams } from "./utils";
 
 interface DialogNodeProps {
   node: SettingsPanelDialogNode;

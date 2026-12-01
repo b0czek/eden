@@ -104,10 +104,7 @@ export interface SettingsPanelActionInvocation {
   fields?: Record<string, SettingsPanelValue>;
 }
 
-/**
- * A dialog that the operator accepts before an action runs. Settings tells it
- * from localized text by its `confirmLabel` member.
- */
+/** A dialog that the operator accepts before an action runs. */
 export interface SettingsPanelConfirmation {
   title: SettingsPanelLocalizedText;
   body?: SettingsPanelLocalizedText;
@@ -128,11 +125,8 @@ interface SettingsPanelInteractiveNode extends SettingsPanelNodeBase {
   disabled?: boolean;
   /** Shown with the control while it is disabled. */
   disabledReason?: SettingsPanelLocalizedText;
-  /**
-   * Asked before the action runs. Text becomes the dialog body, with the
-   * node's label as title.
-   */
-  confirmation?: SettingsPanelLocalizedText | SettingsPanelConfirmation;
+  /** Asked before the action runs. */
+  confirm?: SettingsPanelConfirmation;
 }
 
 /** Work in progress. `indeterminate` when the amount is not known. */
@@ -159,6 +153,12 @@ export interface SettingsPanelToggleNode extends SettingsPanelInteractiveNode {
 export interface SettingsPanelButtonNode extends SettingsPanelInteractiveNode {
   kind: "button";
   tone?: SettingsPanelBadgeTone;
+  /**
+   * Asked before the action runs, as the dialog body with the button label as
+   * title. Do not combine it with `confirm`.
+   * @deprecated Use `confirm`.
+   */
+  confirmation?: SettingsPanelLocalizedText;
 }
 
 interface SettingsPanelInputNodeBase extends SettingsPanelInteractiveNode {

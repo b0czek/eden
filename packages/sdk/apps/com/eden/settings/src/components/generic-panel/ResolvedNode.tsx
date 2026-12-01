@@ -8,7 +8,7 @@ import type {
   SettingsPanelValue,
 } from "@edenapp/types";
 import { type Accessor, createSignal, Show } from "solid-js";
-import { useConfirmedAction } from "../../actionConfirmation";
+import { nodeConfirmation, useConfirmedAction } from "../../actionConfirmation";
 import { placedFieldIssues } from "../../actionFailure";
 import type { PanelAction } from "../../types";
 import DialogNode from "./DialogNode";
@@ -16,13 +16,7 @@ import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
 import { fieldIssue } from "./fieldIssues";
 import StatusNode from "./StatusNode";
-import {
-  describedBy,
-  disabledReasonId,
-  localized,
-  nodeConfirmation,
-  withParams,
-} from "./utils";
+import { describedBy, disabledReasonId, localized, withParams } from "./utils";
 
 export interface ResolvedNodeProps {
   node: SettingsPanelNode | SettingsPanelRowNode;

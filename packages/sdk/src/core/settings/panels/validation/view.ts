@@ -28,6 +28,7 @@ const badge = v.strictObject({
   tone: v.optional(
     v.picklist(["neutral", "info", "success", "warning", "danger"]),
   ),
+  confirmation: v.optional(localized),
 });
 
 const option = v.strictObject({
@@ -45,27 +46,19 @@ const nodeBase = {
   label: localized,
   description: v.optional(localized),
 };
-// Localized text is also a record of strings, so `confirmLabel` tells the
-// object form apart.
-const confirmation = v.union([
-  v.strictObject({
-    title: localized,
-    body: v.optional(localized),
-    tone: v.optional(v.picklist(["neutral", "danger"])),
-    confirmLabel: localized,
-    cancelLabel: v.optional(localized),
-  }),
-  v.pipe(
-    localized,
-    v.check((value) => typeof value === "string" || !("confirmLabel" in value)),
-  ),
-]);
+const confirm = v.strictObject({
+  title: localized,
+  body: v.optional(localized),
+  tone: v.optional(v.picklist(["neutral", "danger"])),
+  confirmLabel: localized,
+  cancelLabel: v.optional(localized),
+});
 const interactive = {
   ...nodeBase,
   action: binding,
   disabled: v.optional(v.boolean()),
   disabledReason: v.optional(localized),
-  confirmation: v.optional(confirmation),
+  confirm: v.optional(confirm),
 };
 const fieldBase = {
   id: itemId,
@@ -132,6 +125,7 @@ const buttonNode = v.strictObject({
   tone: v.optional(
     v.picklist(["neutral", "info", "success", "warning", "danger"]),
   ),
+  confirmation: v.optional(localized),
 });
 const toggleNode = v.strictObject({
   ...interactive,
@@ -244,6 +238,8 @@ const validateNode = (
 ): void => {
   if (value.kind !== "status" && value.kind !== "collection")
     validateBinding(value.action, definition, `${path}.action`);
+  if (value.kind === "button" && value.confirm && value.confirmation)
+    throw invalidPanelView(`${path}.confirmation`);
   if (value.kind === "input") {
     try {
       validateRules(value.validation, `${path}.validation`);

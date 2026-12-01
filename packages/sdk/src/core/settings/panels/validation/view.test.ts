@@ -48,7 +48,7 @@ const view = (): SettingsPanelView => ({
           value: true,
           disabled: true,
           disabledReason: { en: "Managed by your organization" },
-          confirmation: {
+          confirm: {
             title: "Turn off?",
             body: "Devices lose access.",
             tone: "danger",
@@ -240,11 +240,27 @@ describe("settings panel views", () => {
       (value) => {
         const node = value.sections[0]?.nodes[1];
         if (node?.kind === "toggle")
-          node.confirmation = {
+          node.confirm = {
             title: "Turn off?",
             confirmLabel: "Turn off",
             tone: "warning" as never,
           };
+      },
+    ],
+    [
+      "confirmations without a confirm label",
+      (value) => {
+        const node = value.sections[0]?.nodes[1];
+        if (node?.kind === "toggle")
+          node.confirm = { title: "Turn off?" } as never;
+      },
+    ],
+    [
+      "buttons with both confirmation forms",
+      (value) => {
+        const node = value.sections[0]?.nodes[2];
+        if (node?.kind === "button")
+          node.confirm = { title: "Reset?", confirmLabel: "Reset" };
       },
     ],
     [
