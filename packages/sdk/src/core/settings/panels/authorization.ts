@@ -40,33 +40,39 @@ export const actionAuthorization = (
     authorized: !action.grant || hasUserGrant(user, action.grant),
   }));
 
+const noGrantReason: SettingsPanelLocalizedText = {
+  en: "You do not have permission to change this.",
+  pl: "Nie masz uprawnień, aby to zmienić.",
+};
+
 export function applyActionAuthorization(
   view: SettingsPanelView,
   access: ReadonlyMap<string, boolean>,
 ): SettingsPanelView {
-  const authorize = (node: SettingsPanelNode): SettingsPanelNode => {
-    if (node.kind === "collection") {
-      return {
-        ...node,
-        items: node.items.map((item) => ({
-          ...item,
-          nodes: item.nodes.map((child) =>
-            child.kind === "status" ||
-            access.get(child.action.actionId) !== false
-              ? child
-              : { ...child, disabled: true },
-          ),
-        })),
-      };
-    }
-    return node.kind === "status" || access.get(node.action.actionId) !== false
+  const authorize = <Node extends SettingsPanelNode>(node: Node): Node =>
+    node.kind === "status" ||
+    node.kind === "collection" ||
+    access.get(node.action.actionId) !== false
       ? node
-      : { ...node, disabled: true };
-  };
+      : {
+          ...node,
+          disabled: true,
+          disabledReason: node.disabledReason ?? noGrantReason,
+        };
   return {
     sections: view.sections.map((section) => ({
       ...section,
-      nodes: section.nodes.map(authorize),
+      nodes: section.nodes.map((node) =>
+        node.kind === "collection"
+          ? {
+              ...node,
+              items: node.items.map((item) => ({
+                ...item,
+                nodes: item.nodes.map(authorize),
+              })),
+            }
+          : authorize(node),
+      ),
     })),
   };
 }

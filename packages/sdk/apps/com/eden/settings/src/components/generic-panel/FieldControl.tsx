@@ -24,8 +24,10 @@ interface FieldControlProps {
   deferCommit?: boolean;
   /** Returns false to keep a value from being committed. */
   check?: (value: SettingsPanelValue) => boolean;
-  /** The ID of the element that describes the field's current issue. */
+  /** The IDs of the elements that describe the field. */
   describedBy?: string;
+  /** Whether the field has an issue. */
+  invalid?: boolean;
 }
 
 export default function FieldControl(props: FieldControlProps) {
@@ -99,7 +101,7 @@ export default function FieldControl(props: FieldControlProps) {
           name={props.field.id}
           class="eden-select"
           aria-describedby={props.describedBy}
-          aria-invalid={props.describedBy ? true : undefined}
+          aria-invalid={props.invalid || undefined}
           disabled={props.disabled}
           value={String(value() ?? "")}
           onChange={(event) => update(event.currentTarget.value)}
@@ -143,7 +145,7 @@ export default function FieldControl(props: FieldControlProps) {
           name={props.field.id}
           class="eden-textarea"
           aria-describedby={props.describedBy}
-          aria-invalid={props.describedBy ? true : undefined}
+          aria-invalid={props.invalid || undefined}
           disabled={props.disabled}
           value={String(value() ?? "")}
           placeholder={localized(props.field.placeholder)}
@@ -170,7 +172,7 @@ export default function FieldControl(props: FieldControlProps) {
           name={props.field.id}
           class="eden-input"
           aria-describedby={props.describedBy}
-          aria-invalid={props.describedBy ? true : undefined}
+          aria-invalid={props.invalid || undefined}
           type={
             props.field.input === "password" ? "password" : props.field.input
           }

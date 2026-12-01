@@ -2,6 +2,7 @@ import type { SettingsPanelCollectionNode } from "@edenapp/types";
 import { type Accessor, For, Show } from "solid-js";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
+import DisabledReason from "./DisabledReason";
 import ResolvedNode from "./ResolvedNode";
 import { badgeClass, localized } from "./utils";
 
@@ -49,6 +50,10 @@ export default function CollectionNode(props: CollectionNodeProps) {
                     </p>
                   )}
                 </Show>
+                <DisabledReason
+                  id={`${props.path}/item:${item.id}-disabled-reason`}
+                  reason={item.disabled ? item.disabledReason : undefined}
+                />
               </div>
               <div class="settings-collection-actions">
                 <For each={item.nodes}>

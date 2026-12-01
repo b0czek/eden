@@ -1,19 +1,28 @@
 import type {
   SettingsPanelButtonNode,
   SettingsPanelInputNode,
+  SettingsPanelLocalizedText,
   SettingsPanelNode,
   SettingsPanelRowNode,
-  SettingsPanelStatusNode,
   SettingsPanelToggleNode,
   SettingsPanelValue,
 } from "@edenapp/types";
 import { type Accessor, createSignal, Show } from "solid-js";
 import { useConfirmedAction } from "../../actionConfirmation";
+import { placedFieldIssues } from "../../actionFailure";
 import type { PanelAction } from "../../types";
 import DialogNode from "./DialogNode";
+import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
 import { fieldIssue } from "./fieldIssues";
-import { badgeClass, localized, nodeConfirmation, withParams } from "./utils";
+import StatusNode from "./StatusNode";
+import {
+  describedBy,
+  disabledReasonId,
+  localized,
+  nodeConfirmation,
+  withParams,
+} from "./utils";
 
 export interface ResolvedNodeProps {
   node: SettingsPanelNode | SettingsPanelRowNode;
@@ -23,44 +32,21 @@ export interface ResolvedNodeProps {
   onAction: PanelAction;
 }
 
-const StatusNode = (props: { node: SettingsPanelStatusNode }) => (
-  <>
-    <div class="setting-info">
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
-      <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
-      </Show>
-      <Show when={props.node.detail}>
-        {(value) => (
-          <p class="eden-text-sm eden-text-muted">{localized(value())}</p>
-        )}
-      </Show>
-    </div>
-    <div class="setting-value">
-      <Show when={props.node.value}>
-        {(value) => <span>{localized(value())}</span>}
-      </Show>
-      <Show when={props.node.badge}>
-        {(value) => (
-          <span class={`eden-badge${badgeClass(value().tone)}`}>
-            {localized(value().label)}
-          </span>
-        )}
-      </Show>
-    </div>
-  </>
-);
-
-const ButtonNode = (props: {
-  node: SettingsPanelButtonNode;
+interface InteractiveProps<Node> {
+  node: Node;
   path: string;
   disabled: boolean;
+  /** Shown while the node itself is disabled. */
+  reason?: SettingsPanelLocalizedText;
   busy: boolean;
   onAction: PanelAction;
-}) => {
+}
+
+const ButtonNode = (props: InteractiveProps<SettingsPanelButtonNode>) => {
   const confirmed = useConfirmedAction();
   const descriptionId = () =>
     props.node.description ? `${props.path}-description` : undefined;
+  const reasonId = () => disabledReasonId(props.path, props.reason);
   return (
     <>
       <div class="setting-info">
@@ -71,11 +57,15 @@ const ButtonNode = (props: {
             </p>
           )}
         </Show>
+        <DisabledReason
+          id={`${props.path}-disabled-reason`}
+          reason={props.reason}
+        />
       </div>
       <button
         type="button"
         class={`eden-btn ${props.node.tone === "danger" ? "eden-btn-danger" : "eden-btn-secondary"}`}
-        aria-describedby={descriptionId()}
+        aria-describedby={describedBy(descriptionId(), reasonId())}
         disabled={props.disabled || props.busy}
         onClick={() => {
           // The operator confirms this action; a reload while the dialog is
@@ -95,54 +85,66 @@ const ButtonNode = (props: {
   );
 };
 
-const ToggleNode = (props: {
-  node: SettingsPanelToggleNode;
-  path: string;
-  disabled: boolean;
-  busy: boolean;
-  onAction: PanelAction;
-}) => (
-  <>
-    <label class="setting-info" for={`${props.path}-toggle`}>
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
-      <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
-      </Show>
-    </label>
-    <input
-      id={`${props.path}-toggle`}
-      class="eden-toggle"
-      type="checkbox"
-      checked={props.node.value}
-      disabled={props.disabled || props.busy}
-      onChange={async (event) => {
-        const control = event.currentTarget;
-        try {
-          await props.onAction(props.path, props.node.action.actionId, {
-            ...withParams(props.node.action),
-            value: control.checked,
-          });
-        } finally {
-          control.checked = props.node.value;
-        }
-      }}
-    />
-  </>
-);
+const ToggleNode = (props: InteractiveProps<SettingsPanelToggleNode>) => {
+  const confirmed = useConfirmedAction();
+  return (
+    <>
+      <label class="setting-info" for={`${props.path}-toggle`}>
+        <h4 class="setting-label">{localized(props.node.label)}</h4>
+        <Show when={props.node.description}>
+          {(value) => <p class="setting-description">{localized(value())}</p>}
+        </Show>
+        <DisabledReason
+          id={`${props.path}-disabled-reason`}
+          reason={props.reason}
+        />
+      </label>
+      <input
+        id={`${props.path}-toggle`}
+        class="eden-toggle"
+        type="checkbox"
+        checked={props.node.value}
+        aria-describedby={disabledReasonId(props.path, props.reason)}
+        disabled={props.disabled || props.busy}
+        onChange={async (event) => {
+          const control = event.currentTarget;
+          const value = control.checked;
+          try {
+            await confirmed(nodeConfirmation(props.node), () =>
+              props.onAction(props.path, props.node.action.actionId, {
+                ...withParams(props.node.action),
+                value,
+              }),
+            );
+          } finally {
+            control.checked = props.node.value;
+          }
+        }}
+      />
+    </>
+  );
+};
 
-const InputNode = (props: {
-  node: SettingsPanelInputNode;
-  path: string;
-  disabled: boolean;
-  busy: boolean;
-  onAction: PanelAction;
-}) => {
+const InputNode = (props: InteractiveProps<SettingsPanelInputNode>) => {
+  const confirmed = useConfirmedAction();
   const [issue, setIssue] = createSignal<string>();
   const issueId = () => (issue() ? `${props.path}-issue` : undefined);
   const check = (value: SettingsPanelValue) => {
     const message = fieldIssue(value, props.node.validation);
     setIssue(message);
     return message === undefined;
+  };
+  const run = async (value: SettingsPanelValue) => {
+    const result = await confirmed(nodeConfirmation(props.node), () =>
+      props.onAction(
+        props.path,
+        props.node.action.actionId,
+        { ...withParams(props.node.action), value },
+        ["value"],
+      ),
+    );
+    const issues = placedFieldIssues(result?.error, ["value"]);
+    if (issues?.value) setIssue(localized(issues.value));
   };
   return (
     <>
@@ -157,6 +159,10 @@ const InputNode = (props: {
         <Show when={props.node.description}>
           {(value) => <p class="setting-description">{localized(value())}</p>}
         </Show>
+        <DisabledReason
+          id={`${props.path}-disabled-reason`}
+          reason={props.reason}
+        />
         <Show when={issue()}>
           {(message) => (
             <p id={issueId()} class="field-error">
@@ -170,19 +176,18 @@ const InputNode = (props: {
         inputId={`${props.path}-input`}
         value={props.node.value}
         disabled={props.disabled || props.busy}
-        describedBy={issueId()}
+        describedBy={describedBy(
+          disabledReasonId(props.path, props.reason),
+          issueId(),
+        )}
+        invalid={issue() !== undefined}
         check={check}
         deferCommit={
           props.node.input !== "checkbox" &&
           props.node.input !== "select" &&
           props.node.input !== "radio"
         }
-        onInput={(value) =>
-          props.onAction(props.path, props.node.action.actionId, {
-            ...withParams(props.node.action),
-            value,
-          })
-        }
+        onInput={run}
       />
     </>
   );
@@ -193,9 +198,13 @@ const NodeByKind = (props: ResolvedNodeProps) => {
   const disabled = () =>
     props.inheritedDisabled === true ||
     ("disabled" in props.node && props.node.disabled === true);
+  const reason = () =>
+    "disabled" in props.node && props.node.disabled
+      ? props.node.disabledReason
+      : undefined;
   switch (props.node.kind) {
     case "status":
-      return <StatusNode node={props.node} />;
+      return <StatusNode node={props.node} path={props.path} />;
     case "button":
       return (
         <ButtonNode
@@ -203,6 +212,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
           onAction={props.onAction}
         />
       );
@@ -213,6 +223,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
           onAction={props.onAction}
         />
       );
@@ -223,6 +234,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
           onAction={props.onAction}
         />
       );
@@ -233,6 +245,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
           onAction={props.onAction}
         />
       );

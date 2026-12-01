@@ -1,6 +1,12 @@
 import type { EventData } from "@edenapp/types";
 import type { EdenAPI } from "@edenapp/types/ipc";
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -400,6 +406,89 @@ describe("Settings app transport", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(view.queryByText("Apply first")).toBeNull();
       expect(view.getByText("Apply second")).toBeTruthy();
+    });
+    it("shows field failures next to their fields and other failures as one notice", async () => {
+      const { view } = mount(
+        async (id) => ({
+          panel: {
+            ...summary(id),
+            renderer: "generic",
+            view: {
+              sections: [
+                {
+                  id: "main",
+                  nodes: [
+                    {
+                      kind: "dialog",
+                      id: "rename",
+                      label: "Device name",
+                      buttonLabel: "Rename",
+                      action: { actionId: "rename" },
+                      dialog: {
+                        title: "Rename device",
+                        fields: [{ id: "name", label: "Name", input: "text" }],
+                        submitLabel: "Save",
+                        cancelLabel: "Cancel",
+                      },
+                    },
+                    {
+                      kind: "button",
+                      id: "restart",
+                      label: "Restart",
+                      action: { actionId: "restart" },
+                    },
+                  ],
+                },
+              ],
+            },
+            actions: [
+              { id: "rename", authorized: true },
+              { id: "restart", authorized: true },
+            ],
+          },
+        }),
+        async ({ actionId }) => ({
+          success: false,
+          error: {
+            code: "action_failed",
+            message: "The settings operation failed.",
+            failure:
+              actionId === "rename"
+                ? {
+                    outcome: "failed",
+                    title: "Name taken",
+                    fields: { name: "Choose another name." },
+                  }
+                : {
+                    outcome: "unknown",
+                    title: "Restart may not have finished",
+                    detail: "Check the status in a minute.",
+                  },
+          },
+        }),
+      );
+      await waitFor(() => expect(view.getByText("first")).toBeTruthy());
+      await fireEvent.click(view.getByText("first"));
+      await fireEvent.click(await view.findByText("Rename"));
+      const form = document.querySelector<HTMLFormElement>(
+        'form[role="dialog"]',
+      );
+      const input = form?.querySelector<HTMLInputElement>('input[name="name"]');
+      if (!form || !input) throw new Error("missing dialog");
+      await fireEvent.input(input, { target: { value: "Kitchen" } });
+      await fireEvent.submit(form);
+      const issue = await within(form).findByText("Choose another name.");
+      expect(input.getAttribute("aria-describedby")).toBe(issue.id);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(document.body.textContent).not.toContain("Name taken");
+      await fireEvent.click(within(form).getByText("Cancel"));
+
+      await fireEvent.click(view.getByText("Restart"));
+      const notice = await screen.findByRole("alert");
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(notice.textContent).toContain("Restart may not have finished");
+      expect(notice.textContent).toContain("Check the status in a minute.");
+      expect(notice.classList.contains("eden-notice-warning")).toBe(true);
     });
   });
 });

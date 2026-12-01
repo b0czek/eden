@@ -170,12 +170,8 @@ body {
   color: var(--eden-color-text-muted);
 }
 
-.operation-error {
-  padding: var(--eden-space-md);
-  border: 1px solid var(--eden-color-danger);
-  border-radius: var(--eden-radius-md);
-  background: var(--eden-color-danger-bg);
-  color: var(--eden-color-danger);
+.operation-notice .eden-notice-detail {
+  font-size: var(--eden-font-size-base);
 }
 
 .field-error {
@@ -217,6 +213,41 @@ body {
   font-size: var(--eden-font-size-sm);
   color: var(--eden-color-text-muted);
   margin-top: var(--eden-space-xs);
+}
+
+.setting-reason {
+  font-size: var(--eden-font-size-base);
+  color: var(--eden-color-text-secondary);
+  margin-top: var(--eden-space-xs);
+}
+
+.setting-progress {
+  margin-top: var(--eden-space-sm);
+}
+
+.setting-code {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--eden-space-xs);
+  text-align: start;
+}
+
+.setting-code-value {
+  max-width: 100%;
+  font-family: var(--eden-font-family-mono);
+  font-size: var(--eden-font-size-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.setting-code-collapsed {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
 }
 
 .setting-value {

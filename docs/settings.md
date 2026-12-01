@@ -110,7 +110,30 @@ It uses the same rules as panel and action access, including [vendor access](use
 Each load returns the complete current view.
 Sections contain status rows, toggles, buttons, inputs, dialogs, or collections.
 Omit a node when it should be hidden. Use `disabled` when it should remain visible but unavailable.
+Add `disabledReason` to tell the operator why. Settings shows it as text with the control.
+Collection items accept `disabled` and `disabledReason` too.
 Resolve select/radio options in the returned view.
+
+A status row can show work in progress and long technical values:
+
+```ts
+{
+  kind: "status",
+  id: "update",
+  label: "Downloading update",
+  progress: { completed: 42, total: 100 }, // or "indeterminate"
+}
+{
+  kind: "status",
+  id: "fingerprint",
+  label: "Host key",
+  value: hostKey,
+  format: "code",
+}
+```
+
+`format: "code"` shows the value in a monospace font and wraps it.
+The operator can expand a long value, so the panel does not need an action to show it.
 
 ## Refresh and release a panel
 
@@ -169,7 +192,63 @@ A resource can disappear after the panel loads.
 An action can require its own `grant`.
 Supply a stable action `label` when declaring that grant.
 Unauthorized host action nodes remain visible but disabled.
+Eden adds a standard `disabledReason` to them unless the node has its own.
 Unauthorized manifest settings are omitted.
+
+## Confirm an action
+
+Set `confirmation` on a button, toggle, input, or dialog node.
+Settings asks before it runs the action.
+Text becomes the dialog body, with the node label as title:
+
+```ts
+{ kind: "button", id: "forget", label: "Forget", confirmation: "Forget this network?", action }
+```
+
+Use an object to set every part of the dialog:
+
+```ts
+confirmation: {
+  title: "Turn off Wi-Fi?",
+  body: "You lose the connection to this device.",
+  tone: "danger",
+  confirmLabel: "Turn off",
+  cancelLabel: "Keep on", // optional
+}
+```
+
+A confirmation is presentation only.
+Check the action's conditions again in the handler.
+
+## Report action failures
+
+Fail a handler with `SettingsPanelActionFailure` to tell the operator what happened:
+
+```ts
+import { SettingsPanelActionFailure } from "@edenapp/sdk";
+
+"connect": ({ fields }) =>
+  connect(fields).pipe(
+    Effect.catchTag("WrongPassword", () =>
+      Effect.fail(new SettingsPanelActionFailure({
+        outcome: "failed",
+        title: { en: "Could not connect", pl: "Nie można połączyć" },
+        fields: { password: { en: "The password is wrong.", pl: "Hasło jest nieprawidłowe." } },
+      })),
+    ),
+  ),
+```
+
+Set `outcome` to one of these values:
+
+- `rejected`: the action was not allowed now.
+- `failed`: the action did not happen.
+- `unknown`: the action may have happened. Settings shows a warning. Use `detail` to tell the operator where to check.
+
+`fields` keys are dialog field IDs, or `value` for a toggle or input.
+When all keys name fields of the node that ran the action, Settings shows each text next to its field.
+Otherwise it shows `title` and `detail` as one notice for the panel.
+Eden logs other handler errors without their message or the action input, and Settings shows a generic failure.
 
 ## Show a collection
 

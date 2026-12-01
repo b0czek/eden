@@ -9,6 +9,7 @@ import type {
   SettingsPanelView,
 } from "@edenapp/types";
 import type * as Effect from "effect/Effect";
+import type { SettingsPanelActionFailure } from "../../../api/settings";
 
 export type PanelRenderer = "generic" | SettingsPanelCustomSnapshot["renderer"];
 export type PanelSource = SettingsPanelSummary["source"];
@@ -25,7 +26,7 @@ export interface InternalSettingsPanelProvider {
     (
       invocation: SettingsPanelActionInvocation,
       context: SettingsPanelProviderContext,
-    ) => Effect.Effect<void, Error>
+    ) => Effect.Effect<void, SettingsPanelActionFailure | Error>
   >;
 }
 

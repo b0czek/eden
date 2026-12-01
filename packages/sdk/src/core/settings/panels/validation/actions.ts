@@ -1,5 +1,6 @@
 import type {
   SettingsPanelActionDefinition,
+  SettingsPanelActionFailureData,
   SettingsPanelActionInputSchema,
   SettingsPanelActionInvocation,
   SettingsPanelValue,
@@ -11,7 +12,7 @@ import {
   type SettingsFieldRules,
 } from "../../../../settings/field-rules";
 import { cloneRendererValue } from "../serialization";
-import { issuePath, jsonValue } from "./primitives";
+import { issuePath, jsonValue, localized } from "./primitives";
 
 export interface ValidationFailure {
   path: string;
@@ -152,4 +153,31 @@ export function cloneAndValidatePanelActionInvocation(
       ...validatePanelActionInput(cloned.fields, definition.fields, "fields"),
     ],
   };
+}
+
+const failureSchema = v.strictObject({
+  outcome: v.picklist(["rejected", "failed", "unknown"]),
+  title: localized,
+  detail: v.optional(localized),
+  fields: v.optional(v.record(v.string(), localized)),
+});
+
+/**
+ * Copies the data of a handler's `SettingsPanelActionFailure` for the
+ * renderer, or returns `undefined` when the data is not valid.
+ */
+export function cloneAndValidateActionFailure(
+  failure: SettingsPanelActionFailureData,
+): SettingsPanelActionFailureData | undefined {
+  try {
+    const cloned = cloneRendererValue({
+      outcome: failure.outcome,
+      title: failure.title,
+      detail: failure.detail,
+      fields: failure.fields,
+    });
+    return v.safeParse(failureSchema, cloned).success ? cloned : undefined;
+  } catch {
+    return undefined;
+  }
 }

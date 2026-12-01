@@ -1,6 +1,7 @@
 import type {
   SettingsPanelDialogField,
   SettingsPanelDialogNode,
+  SettingsPanelLocalizedText,
   SettingsPanelValue,
 } from "@edenapp/types";
 import { FiX } from "solid-icons/fi";
@@ -13,16 +14,26 @@ import {
   Show,
 } from "solid-js";
 import { Portal } from "solid-js/web";
+import { useConfirmedAction } from "../../actionConfirmation";
+import { placedFieldIssues } from "../../actionFailure";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
+import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
 import { fieldIssue } from "./fieldIssues";
-import { localized, withParams } from "./utils";
+import {
+  disabledReasonId,
+  localized,
+  nodeConfirmation,
+  withParams,
+} from "./utils";
 
 interface DialogNodeProps {
   node: SettingsPanelDialogNode;
   path: string;
   disabled: boolean;
+  /** Shown while the node itself is disabled. */
+  reason?: SettingsPanelLocalizedText;
   busy: boolean;
   onAction: PanelAction;
 }
@@ -36,6 +47,7 @@ const fieldErrors = (fields: Record<string, string>) =>
   );
 
 export default function DialogNode(props: DialogNodeProps) {
+  const confirmed = useConfirmedAction();
   const [open, setOpen] = createSignal(false);
   const [values, setValues] = createSignal<Record<string, SettingsPanelValue>>(
     {},
@@ -149,20 +161,31 @@ export default function DialogNode(props: DialogNodeProps) {
     const form = event.currentTarget as HTMLFormElement;
     const fields = readFields(form);
     if (!validate(fields)) return;
+    const fieldIds = props.node.dialog.fields.map((field) => field.id);
     try {
-      const result = await props.onAction(
-        props.path,
-        props.node.action.actionId,
-        {
-          ...withParams(props.node.action),
-          ...(Object.keys(fields).length ? { fields } : {}),
-        },
+      const result = await confirmed(nodeConfirmation(props.node), () =>
+        props.onAction(
+          props.path,
+          props.node.action.actionId,
+          {
+            ...withParams(props.node.action),
+            ...(Object.keys(fields).length ? { fields } : {}),
+          },
+          fieldIds,
+        ),
       );
-      if (result.success) {
+      const issues = placedFieldIssues(result?.error, fieldIds);
+      if (result?.success) {
         setValues({});
         setErrors({});
         setOpen(false);
-      } else if (result.error?.fields)
+      } else if (issues)
+        setErrors(
+          Object.fromEntries(
+            Object.entries(issues).map(([id, text]) => [id, localized(text)]),
+          ),
+        );
+      else if (result?.error?.fields)
         setErrors(fieldErrors(result.error.fields));
     } finally {
       for (const password of form.querySelectorAll<HTMLInputElement>(
@@ -180,10 +203,15 @@ export default function DialogNode(props: DialogNodeProps) {
         <Show when={props.node.description}>
           {(value) => <p class="setting-description">{localized(value())}</p>}
         </Show>
+        <DisabledReason
+          id={`${props.path}-disabled-reason`}
+          reason={props.reason}
+        />
       </div>
       <button
         type="button"
         class="eden-btn eden-btn-secondary"
+        aria-describedby={disabledReasonId(props.path, props.reason)}
         disabled={props.busy || props.disabled}
         onClick={openDialog}
       >
@@ -238,6 +266,7 @@ export default function DialogNode(props: DialogNodeProps) {
                           describedBy={
                             errors()[field.id] ? `${inputId}-error` : undefined
                           }
+                          invalid={errors()[field.id] !== undefined}
                           onInput={(value) => {
                             fieldKinds.set(field.id, field.input);
                             setValues((current) => ({

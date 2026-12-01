@@ -2,7 +2,7 @@ import type {
   SettingsPanelGenericSnapshot,
   SettingsPanelView,
 } from "@edenapp/types";
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import type { JSX } from "solid-js";
 import { createSignal } from "solid-js";
 import { assert, describe, expect, it, vi } from "vitest";
@@ -375,10 +375,14 @@ describe("GenericPanel", () => {
     if (!input) throw new Error("missing input");
     await fireEvent.input(input, { target: { value: "Eden" } });
     await fireEvent.blur(input);
-    expect(onAction).toHaveBeenCalledWith("section:main/node:name", "save", {
-      params: { scope: "profile" },
-      value: "Eden",
-    });
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith(
+        "section:main/node:name",
+        "save",
+        { params: { scope: "profile" }, value: "Eden" },
+        ["value"],
+      ),
+    );
     expect(
       (
         view
@@ -472,12 +476,15 @@ describe("GenericPanel", () => {
           params: { accountId: "one" },
           fields: { note: "draft", password: "secret" },
         },
+        ["note", "password"],
       ),
     );
-    expect(
-      activeDialog.querySelector<HTMLInputElement>('input[type="password"]')
-        ?.value,
-    ).toBe("");
+    await waitFor(() =>
+      expect(
+        activeDialog.querySelector<HTMLInputElement>('input[type="password"]')
+          ?.value,
+      ).toBe(""),
+    );
     setLoaded(panel(dialog("Updated again", false)));
     await waitFor(() =>
       expect(
@@ -655,7 +662,7 @@ describe("GenericPanel", () => {
       await fireEvent.click(
         view.getByRole("button", { name: "Reset network" }),
       );
-      const dialog = await view.findByRole("dialog");
+      const dialog = await screen.findByRole("dialog");
       expect(dialog.textContent).toContain("Forget every saved network?");
       return dialog;
     };
@@ -666,7 +673,7 @@ describe("GenericPanel", () => {
         (button) => button.textContent === "Cancel",
       ) as HTMLButtonElement,
     );
-    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onAction).not.toHaveBeenCalled();
 
     const accepted = await confirmDialog();
@@ -783,9 +790,12 @@ describe("GenericPanel", () => {
     await fireEvent.input(input, { target: { value: "valid-name" } });
     await fireEvent.submit(form);
     await waitFor(() =>
-      expect(onAction).toHaveBeenCalledWith("section:main/node:host", "save", {
-        fields: { name: "valid-name" },
-      }),
+      expect(onAction).toHaveBeenCalledWith(
+        "section:main/node:host",
+        "save",
+        { fields: { name: "valid-name" } },
+        ["name"],
+      ),
     );
     view.unmount();
   });
@@ -825,12 +835,13 @@ describe("GenericPanel", () => {
 
     await fireEvent.input(input, { target: { value: "7" } });
     await fireEvent.blur(input);
-    expect(onAction).toHaveBeenCalledWith(
-      "section:main/node:volume",
-      "set-volume",
-      {
-        value: 7,
-      },
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith(
+        "section:main/node:volume",
+        "set-volume",
+        { value: 7 },
+        ["value"],
+      ),
     );
     await waitFor(() =>
       expect(view.queryByText("Enter 10 or less.")).toBeNull(),

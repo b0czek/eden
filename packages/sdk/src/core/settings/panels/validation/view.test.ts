@@ -38,18 +38,30 @@ const view = (): SettingsPanelView => ({
           label: "Status",
           value: "Ready",
           badge: { label: "Online", tone: "success" },
+          progress: { completed: 1, total: 4 },
+          format: "code",
         },
         {
           kind: "toggle",
           id: "toggle",
           label: "Enabled",
           value: true,
+          disabled: true,
+          disabledReason: { en: "Managed by your organization" },
+          confirmation: {
+            title: "Turn off?",
+            body: "Devices lose access.",
+            tone: "danger",
+            confirmLabel: "Turn off",
+            cancelLabel: "Keep on",
+          },
           action: { actionId: "toggle" },
         },
         {
           kind: "button",
           id: "button",
           label: "Reset",
+          confirmation: "Reset the device?",
           action: { actionId: "button", params: { deviceId: "one" } },
         },
         {
@@ -82,6 +94,8 @@ const view = (): SettingsPanelView => ({
             {
               id: "one",
               title: "One",
+              disabled: true,
+              disabledReason: "Offline",
               nodes: [
                 {
                   kind: "status",
@@ -212,6 +226,25 @@ describe("settings panel views", () => {
       (value) => {
         const node = value.sections[0]?.nodes[2];
         if (node?.kind === "button") node.action = { actionId: "missing" };
+      },
+    ],
+    [
+      "progress beyond its total",
+      (value) => {
+        const node = value.sections[0]?.nodes[0];
+        if (node?.kind === "status") node.progress = { completed: 5, total: 4 };
+      },
+    ],
+    [
+      "unknown confirmation tones",
+      (value) => {
+        const node = value.sections[0]?.nodes[1];
+        if (node?.kind === "toggle")
+          node.confirmation = {
+            title: "Turn off?",
+            confirmLabel: "Turn off",
+            tone: "warning" as never,
+          };
       },
     ],
     [

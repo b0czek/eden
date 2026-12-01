@@ -72,7 +72,7 @@ describe("SettingsPanelAuthorization", () => {
     );
   });
 
-  it("disables denied generic action nodes including collection rows", () => {
+  it("disables denied generic action nodes including collection rows with a reason", () => {
     const authorized = applyActionAuthorization(
       {
         sections: [
@@ -101,6 +101,13 @@ describe("SettingsPanelAuthorization", () => {
                         label: "Remove",
                         action: { actionId: "toggle" },
                       },
+                      {
+                        kind: "button",
+                        id: "reset",
+                        label: "Reset",
+                        disabledReason: "Device is offline",
+                        action: { actionId: "toggle" },
+                      },
                     ],
                   },
                 ],
@@ -111,9 +118,23 @@ describe("SettingsPanelAuthorization", () => {
       },
       new Map([["toggle", false]]),
     );
-    expect(authorized.sections[0]?.nodes[0]).toMatchObject({ disabled: true });
+    const noGrant = expect.objectContaining({
+      en: expect.stringContaining("permission"),
+      pl: expect.any(String),
+    });
+    expect(authorized.sections[0]?.nodes[0]).toMatchObject({
+      disabled: true,
+      disabledReason: noGrant,
+    });
     expect(authorized.sections[0]?.nodes[1]).toMatchObject({
-      items: [{ nodes: [{ disabled: true }] }],
+      items: [
+        {
+          nodes: [
+            { disabled: true, disabledReason: noGrant },
+            { disabled: true, disabledReason: "Device is offline" },
+          ],
+        },
+      ],
     });
   });
 });

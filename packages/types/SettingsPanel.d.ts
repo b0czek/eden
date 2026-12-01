@@ -104,6 +104,20 @@ export interface SettingsPanelActionInvocation {
   fields?: Record<string, SettingsPanelValue>;
 }
 
+/**
+ * A dialog that the operator accepts before an action runs. Settings tells it
+ * from localized text by its `confirmLabel` member.
+ */
+export interface SettingsPanelConfirmation {
+  title: SettingsPanelLocalizedText;
+  body?: SettingsPanelLocalizedText;
+  /** Defaults to `neutral`. Use `danger` for destructive actions. */
+  tone?: "neutral" | "danger";
+  confirmLabel: SettingsPanelLocalizedText;
+  /** Defaults to Eden's "Cancel" label. */
+  cancelLabel?: SettingsPanelLocalizedText;
+}
+
 interface SettingsPanelNodeBase {
   id: string;
   label: SettingsPanelLocalizedText;
@@ -112,13 +126,31 @@ interface SettingsPanelNodeBase {
 interface SettingsPanelInteractiveNode extends SettingsPanelNodeBase {
   action: SettingsPanelActionBinding;
   disabled?: boolean;
+  /** Shown with the control while it is disabled. */
+  disabledReason?: SettingsPanelLocalizedText;
+  /**
+   * Asked before the action runs. Text becomes the dialog body, with the
+   * node's label as title.
+   */
+  confirmation?: SettingsPanelLocalizedText | SettingsPanelConfirmation;
 }
+
+/** Work in progress. `indeterminate` when the amount is not known. */
+export type SettingsPanelProgress =
+  | "indeterminate"
+  | { completed: number; total: number };
 
 export interface SettingsPanelStatusNode extends SettingsPanelNodeBase {
   kind: "status";
   value?: SettingsPanelLocalizedText;
   detail?: SettingsPanelLocalizedText;
   badge?: SettingsPanelBadge;
+  progress?: SettingsPanelProgress;
+  /**
+   * `code` shows the value in a monospace font, wraps it, and lets the
+   * operator expand a long value. Defaults to `text`.
+   */
+  format?: "text" | "code";
 }
 export interface SettingsPanelToggleNode extends SettingsPanelInteractiveNode {
   kind: "toggle";
@@ -127,7 +159,6 @@ export interface SettingsPanelToggleNode extends SettingsPanelInteractiveNode {
 export interface SettingsPanelButtonNode extends SettingsPanelInteractiveNode {
   kind: "button";
   tone?: SettingsPanelBadgeTone;
-  confirmation?: SettingsPanelLocalizedText;
 }
 
 interface SettingsPanelInputNodeBase extends SettingsPanelInteractiveNode {
@@ -228,6 +259,8 @@ export interface SettingsPanelCollectionItem {
   detail?: SettingsPanelLocalizedText;
   badge?: SettingsPanelBadge;
   disabled?: boolean;
+  /** Shown with the item while it is disabled. */
+  disabledReason?: SettingsPanelLocalizedText;
   nodes: SettingsPanelRowNode[];
 }
 export interface SettingsPanelCollectionNode extends SettingsPanelNodeBase {
@@ -314,6 +347,24 @@ export type SettingsPanelSnapshot =
   | SettingsPanelGenericSnapshot
   | SettingsPanelCustomSnapshot;
 
+/**
+ * How an action failed: `rejected` when it was not allowed now, `failed` when
+ * it did not happen, and `unknown` when it may have happened.
+ */
+export type SettingsPanelActionOutcome = "rejected" | "failed" | "unknown";
+
+/** The plain data of a provider's `SettingsPanelActionFailure`. */
+export interface SettingsPanelActionFailureData {
+  outcome: SettingsPanelActionOutcome;
+  title: SettingsPanelLocalizedText;
+  detail?: SettingsPanelLocalizedText;
+  /**
+   * Text for each invocation member that caused the failure: a dialog field
+   * ID, or `value` for a toggle or input.
+   */
+  fields?: Record<string, SettingsPanelLocalizedText>;
+}
+
 export interface SettingsPanelError {
   code:
     | "authorization"
@@ -324,6 +375,8 @@ export interface SettingsPanelError {
     | "session_changed";
   message: string;
   fields?: Record<string, string>;
+  /** Present when an action handler failed with a `SettingsPanelActionFailure`. */
+  failure?: SettingsPanelActionFailureData;
 }
 export interface SettingsPanelResponse {
   panel?: SettingsPanelSnapshot;

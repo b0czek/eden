@@ -91,7 +91,12 @@ const App: Component = () => {
     void eden.settings.unsubscribe("panels-changed", refresh);
   });
 
-  const runAction: PanelAction = async (instancePath, actionId, invocation) => {
+  const runAction: PanelAction = async (
+    instancePath,
+    actionId,
+    invocation,
+    fields,
+  ) => {
     const current = visit();
     if (current) {
       const { panelId } = current;
@@ -103,7 +108,8 @@ const App: Component = () => {
         invocation,
         async (result) => {
           const latest = visit();
-          if (latest?.panelId === panelId) await latest.settleAction(result);
+          if (latest?.panelId === panelId)
+            await latest.settleAction(result, fields);
         },
       );
     }

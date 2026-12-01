@@ -5,6 +5,8 @@ import {
   panelDefinition as definition,
   panelUser as user,
 } from "../../../../tests/support/settings/panels";
+import { SettingsPanelActionFailure } from "../../../api/settings";
+import { log } from "../../../platform/logging/logger";
 import { fromPromise } from "../../effects/io";
 
 const emptyProvider = () => ({
@@ -355,5 +357,51 @@ describe("SettingsPanels snapshots and actions", () => {
     setSession("session-2");
     finish?.({ sections: [] });
     expect(await result).toMatchObject({ error: { code: "session_changed" } });
+  });
+
+  it("passes an action failure's data to the renderer and keeps other errors generic", async () => {
+    const { panels } = harness();
+    const warn = jest.spyOn(log, "warn").mockImplementation(() => undefined);
+    let failure: Error = new Error("unused");
+    panels.registerPanel(definition(), {
+      load: () => fromPromise(async () => ({ sections: [] })),
+      actions: { toggle: () => Effect.fail(failure) },
+    });
+    const invoke = () =>
+      Effect.runPromise(
+        panels.invokeAction("vendor.network", "toggle", { value: true }),
+      );
+
+    failure = new SettingsPanelActionFailure({
+      outcome: "rejected",
+      title: { en: "Cable unplugged", pl: "Kabel odłączony" },
+      fields: { value: "Connect the cable first." },
+    });
+    expect(await invoke()).toEqual({
+      success: false,
+      error: {
+        code: "action_failed",
+        message: "The settings operation failed.",
+        failure: {
+          outcome: "rejected",
+          title: { en: "Cable unplugged", pl: "Kabel odłączony" },
+          fields: { value: "Connect the cable first." },
+        },
+      },
+    });
+
+    const generic = {
+      success: false,
+      error: {
+        code: "action_failed",
+        message: "The settings operation failed.",
+      },
+    };
+    failure = new SettingsPanelActionFailure({ outcome: "failed", title: "" });
+    expect(await invoke()).toEqual(generic);
+    failure = new Error("token=hunter2 rejected");
+    expect(await invoke()).toEqual(generic);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/hunter2|true/);
+    warn.mockRestore();
   });
 });

@@ -18,6 +18,7 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { SettingsPanelActionFailure } from "../../../api/settings";
 import { PackageCatalog } from "../../../applications/packages/catalog";
 import { SessionContext } from "../../../desktop/session/context";
 import { log } from "../../../platform/logging/logger";
@@ -47,7 +48,10 @@ import type {
   PanelRenderer,
   SettingsPanelRecord,
 } from "./types";
-import { cloneAndValidatePanelActionInvocation } from "./validation/actions";
+import {
+  cloneAndValidateActionFailure,
+  cloneAndValidatePanelActionInvocation,
+} from "./validation/actions";
 import {
   cloneAndValidatePanelDefinition,
   validatePanelProvider,
@@ -336,15 +340,23 @@ export const SettingsPanelsLive = Layer.effect(
         }
         return { success: true };
       }).pipe(
-        Effect.catch(() =>
+        Effect.catch((error) =>
           Effect.sync((): SettingsPanelActionResponse => {
-            // Action input is deliberately never included in diagnostics.
-            log.warn(`Settings panel "${panelId}" action "${actionId}" failed`);
+            const failure =
+              error instanceof SettingsPanelActionFailure
+                ? cloneAndValidateActionFailure(error)
+                : undefined;
+            // Action input and error messages are deliberately never included
+            // in diagnostics.
+            log.warn(
+              `Settings panel "${panelId}" action "${actionId}" failed${failure ? ` (${failure.outcome})` : ""}`,
+            );
             return {
               success: false,
               error: {
                 code: "action_failed",
                 message: "The settings operation failed.",
+                ...(failure ? { failure } : {}),
               },
             };
           }),

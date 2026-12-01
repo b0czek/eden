@@ -1,5 +1,13 @@
 import { createDialogs, DialogHost } from "@edenapp/solid-kit/dialogs";
-import { createContext, type JSX, onCleanup, useContext } from "solid-js";
+import {
+  createContext,
+  createSignal,
+  type JSX,
+  onCleanup,
+  Show,
+  useContext,
+} from "solid-js";
+import { Portal } from "solid-js/web";
 
 /** What the operator must accept before an action runs. */
 export interface ActionConfirmation {
@@ -14,21 +22,36 @@ type Confirm = (confirmation: ActionConfirmation) => Promise<boolean>;
 
 const ConfirmContext = createContext<Confirm>();
 
-/** Owns the Settings app's confirmation dialog. */
+/**
+ * Owns the Settings app's confirmation dialog. The dialog mounts at the end of
+ * the document while a confirmation is open, so it covers a panel dialog that
+ * asks for one.
+ */
 export function ActionConfirmationProvider(props: { children: JSX.Element }) {
   const dialogs = createDialogs();
-  const confirm: Confirm = (confirmation) =>
-    dialogs.confirm({
-      title: confirmation.title,
-      message: confirmation.body,
-      tone: confirmation.tone === "danger" ? "danger" : "default",
-      confirmLabel: confirmation.confirmLabel,
-      cancelLabel: confirmation.cancelLabel,
-    });
+  const [open, setOpen] = createSignal(0);
+  const confirm: Confirm = async (confirmation) => {
+    setOpen((count) => count + 1);
+    try {
+      return await dialogs.confirm({
+        title: confirmation.title,
+        message: confirmation.body,
+        tone: confirmation.tone === "danger" ? "danger" : "default",
+        confirmLabel: confirmation.confirmLabel,
+        cancelLabel: confirmation.cancelLabel,
+      });
+    } finally {
+      setOpen((count) => count - 1);
+    }
+  };
   return (
     <ConfirmContext.Provider value={confirm}>
       {props.children}
-      <DialogHost dialogs={dialogs} />
+      <Show when={open() > 0}>
+        <Portal>
+          <DialogHost dialogs={dialogs} />
+        </Portal>
+      </Show>
     </ConfirmContext.Provider>
   );
 }

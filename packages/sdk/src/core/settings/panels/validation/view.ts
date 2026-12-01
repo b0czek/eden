@@ -45,10 +45,27 @@ const nodeBase = {
   label: localized,
   description: v.optional(localized),
 };
+// Localized text is also a record of strings, so `confirmLabel` tells the
+// object form apart.
+const confirmation = v.union([
+  v.strictObject({
+    title: localized,
+    body: v.optional(localized),
+    tone: v.optional(v.picklist(["neutral", "danger"])),
+    confirmLabel: localized,
+    cancelLabel: v.optional(localized),
+  }),
+  v.pipe(
+    localized,
+    v.check((value) => typeof value === "string" || !("confirmLabel" in value)),
+  ),
+]);
 const interactive = {
   ...nodeBase,
   action: binding,
   disabled: v.optional(v.boolean()),
+  disabledReason: v.optional(localized),
+  confirmation: v.optional(confirmation),
 };
 const fieldBase = {
   id: itemId,
@@ -95,6 +112,19 @@ const statusNode = v.strictObject({
   value: v.optional(localized),
   detail: v.optional(localized),
   badge: v.optional(badge),
+  progress: v.optional(
+    v.union([
+      v.literal("indeterminate"),
+      v.pipe(
+        v.strictObject({ completed: finite, total: finite }),
+        v.check(
+          ({ completed, total }) =>
+            total > 0 && completed >= 0 && completed <= total,
+        ),
+      ),
+    ]),
+  ),
+  format: v.optional(v.picklist(["text", "code"])),
 });
 const buttonNode = v.strictObject({
   ...interactive,
@@ -102,7 +132,6 @@ const buttonNode = v.strictObject({
   tone: v.optional(
     v.picklist(["neutral", "info", "success", "warning", "danger"]),
   ),
-  confirmation: v.optional(localized),
 });
 const toggleNode = v.strictObject({
   ...interactive,
@@ -168,6 +197,7 @@ const collectionNode = v.strictObject({
       detail: v.optional(localized),
       badge: v.optional(badge),
       disabled: v.optional(v.boolean()),
+      disabledReason: v.optional(localized),
       nodes: v.array(rowNode),
     }),
   ),

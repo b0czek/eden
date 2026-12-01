@@ -4,6 +4,7 @@ import { VsSettings } from "solid-icons/vs";
 import { type Accessor, type Component, For, Show } from "solid-js";
 import { getLocalizedValue, locale, t } from "../i18n";
 import type { LoadedPanel, PanelAction } from "../types";
+import ActionNotice from "./ActionNotice";
 import AppearanceTab from "./AppearanceTab";
 import AppsTab from "./apps";
 import DaemonsTab from "./daemons/DaemonsTab";
@@ -168,11 +169,7 @@ const SettingsContent: Component<SettingsContentProps> = (props) => {
                 </Show>
               </header>
               <Show when={props.operationError()}>
-                {(error) => (
-                  <div class="operation-error" role="alert">
-                    {t(`settings.errors.${error().code}`)}
-                  </div>
-                )}
+                {(error) => <ActionNotice error={error()} />}
               </Show>
               <Show when={children().length > 0}>
                 <div class="settings-children">
