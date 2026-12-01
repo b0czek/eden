@@ -11,6 +11,7 @@ import type { PanelAction } from "../../types";
 import CodeValue from "./CodeValue";
 import DialogNode from "./DialogNode";
 import FieldControl from "./FieldControl";
+import StatusProgress from "./StatusProgress";
 import { badgeClass, localized, withParams } from "./utils";
 
 export interface ResolvedNodeProps {
@@ -33,6 +34,11 @@ const StatusNode = (props: { node: SettingsPanelStatusNode; path: string }) => (
       <Show when={props.node.detail}>
         {(value) => (
           <p class="eden-text-sm eden-text-muted">{localized(value())}</p>
+        )}
+      </Show>
+      <Show when={props.node.progress}>
+        {(progress) => (
+          <StatusProgress label={props.node.label} progress={progress()} />
         )}
       </Show>
     </div>

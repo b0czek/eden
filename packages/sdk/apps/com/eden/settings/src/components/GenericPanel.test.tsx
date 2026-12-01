@@ -645,4 +645,31 @@ describe("GenericPanel", () => {
     expect(view.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
     view.unmount();
   });
+
+  it("shows a status's known progress as a filled share of its total", () => {
+    const view = render(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "status",
+                  id: "upload",
+                  label: "Uploading logs",
+                  progress: { completed: 1, total: 4 },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={async () => ({ success: true })}
+      />
+    ));
+    const bar = view.getByRole("progressbar", { name: "Uploading logs" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("1");
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe("25%");
+  });
 });

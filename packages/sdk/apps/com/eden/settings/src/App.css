@@ -519,3 +519,51 @@ body {
 .setting-row {
   animation: eden-fade-in 0.2s ease-out;
 }
+
+.setting-progress {
+  margin-top: var(--eden-space-sm);
+}
+
+/* A progress bar needs the row's width, not its label's, to be readable. */
+.settings-collection-item:has(.setting-progress) {
+  flex-wrap: wrap;
+}
+
+.settings-collection-actions:has(.setting-progress) {
+  width: 100%;
+}
+
+.settings-row-node:has(.setting-progress) {
+  flex-basis: 100%;
+}
+
+.settings-row-node:has(.setting-progress) .setting-info {
+  flex: 1 1 auto;
+}
+
+.settings-row-node:has(.setting-progress) .setting-value {
+  flex-basis: auto;
+}
+
+/* Work of unknown amount: a short bar sweeps across, so it never looks done. */
+.setting-progress-indeterminate .eden-progress-bar {
+  width: 30%;
+  animation: setting-progress-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes setting-progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-progress-indeterminate .eden-progress-bar {
+    width: 100%;
+    opacity: 0.4;
+    animation: none;
+  }
+}

@@ -147,12 +147,48 @@ Settings applies these rules to a code value:
 The panel does not need an action only to show a long value.
 The default format, `text`, shows the value as plain text.
 
+## Show progress
+
+A status row can show work in progress:
+
+```ts
+{
+  kind: "status",
+  id: "update",
+  label: "Downloading update",
+  progress: { completed: 42, total: 100 }, // or "indeterminate"
+}
+```
+
+| Progress | Settings shows |
+| --- | --- |
+| `{ completed, total }` | A bar filled to `completed / total`. Assistive technology reads the row label and the amount. |
+| `"indeterminate"` | A short bar that moves across the track, without an amount. With reduced motion, a full dimmed bar that does not move. It never looks finished. |
+
+`total` must be greater than 0, and `completed` must be from 0 to `total`.
+Eden rejects a view with other values.
+
+Progress updates arrive as all panel state does: call `registration.invalidate()`, and Settings loads the view again.
+Invalidate when the work changes phase or advances by a few percent, not for each unit.
+Keep `load` cheap, because each invalidation runs it.
+Remove `progress`, or the row, when the work ends.
+
 ## Refresh and release a panel
 
 Call `registration.invalidate()` after a host change outside a panel action.
 Settings reloads the selected panel without reloading the panel catalog.
 Use stable IDs so controls and compatible dialog drafts survive refreshes.
 Changing a node's kind resets its local component state.
+
+Settings limits the panel and catalog reads that refreshes and actions cause:
+
+- Only one read of each panel and one read of the catalog run at a time.
+- Requests made during a read share one next read.
+  That read starts after the current read ends,
+  so a read requested after an action or invalidation shows the state after it.
+- A failed read does not stop the next read.
+- A slow read of one panel does not delay reads of other panels.
+  Settings shows only the selected panel's loading state and read results.
 
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
