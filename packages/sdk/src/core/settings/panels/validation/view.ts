@@ -49,6 +49,7 @@ const interactive = {
   ...nodeBase,
   action: binding,
   disabled: v.optional(v.boolean()),
+  disabledReason: v.optional(localized),
 };
 const fieldBase = {
   id: itemId,
@@ -181,6 +182,7 @@ const collectionNode = v.strictObject({
       detail: v.optional(localized),
       badge: v.optional(badge),
       disabled: v.optional(v.boolean()),
+      disabledReason: v.optional(localized),
       nodes: v.array(rowNode),
     }),
   ),

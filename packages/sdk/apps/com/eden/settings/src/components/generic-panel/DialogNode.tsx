@@ -1,6 +1,7 @@
 import type {
   SettingsPanelDialogField,
   SettingsPanelDialogNode,
+  SettingsPanelLocalizedText,
   SettingsPanelValue,
 } from "@edenapp/types";
 import { FiX } from "solid-icons/fi";
@@ -15,14 +16,21 @@ import {
 import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
+import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
 import { fieldIssue } from "./fieldIssues";
-import { localized, withParams } from "./utils";
+import { describedBy, disabledReasonId, localized, withParams } from "./utils";
 
 interface DialogNodeProps {
   node: SettingsPanelDialogNode;
   path: string;
   disabled: boolean;
+  /** Shown while the node itself is disabled. */
+  reason?: SettingsPanelLocalizedText;
+  /** False when the enclosing item shows the reason instead of the node. */
+  showReason: boolean;
+  /** The elements that say why the control is disabled. */
+  reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
 }
@@ -186,15 +194,21 @@ export default function DialogNode(props: DialogNodeProps) {
             </p>
           )}
         </Show>
+        <Show when={props.showReason}>
+          <DisabledReason
+            id={`${props.path}-disabled-reason`}
+            reason={props.reason}
+          />
+        </Show>
       </div>
       <button
         type="button"
         class="eden-btn eden-btn-secondary"
-        aria-describedby={
-          props.node.description
-            ? `${props.path}/label ${props.path}/description`
-            : `${props.path}/label`
-        }
+        aria-describedby={describedBy(
+          `${props.path}/label`,
+          props.node.description ? `${props.path}/description` : undefined,
+          props.reasonId,
+        )}
         disabled={props.busy || props.disabled}
         onClick={openDialog}
       >
@@ -249,6 +263,7 @@ export default function DialogNode(props: DialogNodeProps) {
                           describedBy={
                             errors()[field.id] ? `${inputId}-error` : undefined
                           }
+                          invalid={Boolean(errors()[field.id])}
                           onInput={(value) => {
                             fieldKinds.set(field.id, field.input);
                             setValues((current) => ({
@@ -280,6 +295,10 @@ export default function DialogNode(props: DialogNodeProps) {
                     );
                   }}
                 </For>
+                <DisabledReason
+                  id={`${props.path}-dialog-disabled-reason`}
+                  reason={props.reason}
+                />
               </div>
               <div class="eden-modal-footer">
                 <button
@@ -293,6 +312,10 @@ export default function DialogNode(props: DialogNodeProps) {
                 <button
                   type="submit"
                   class="eden-btn eden-btn-primary"
+                  aria-describedby={disabledReasonId(
+                    `${props.path}-dialog`,
+                    props.reason,
+                  )}
                   disabled={props.busy || props.disabled}
                 >
                   {props.busy

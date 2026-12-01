@@ -21,12 +21,14 @@ interface FieldControlProps {
   inputId: string;
   value: SettingsPanelValue | undefined;
   disabled?: boolean;
+  /** The IDs of the elements that describe the control. */
+  describedBy?: string;
   onInput(value: SettingsPanelValue): unknown;
   deferCommit?: boolean;
   /** Returns false to keep a value from being committed. */
   check?: (value: SettingsPanelValue) => boolean;
-  /** The ID of the element that describes the field's current issue. */
-  describedBy?: string;
+  /** True while the field shows an issue with its value. */
+  invalid?: boolean;
 }
 
 export default function FieldControl(props: FieldControlProps) {
@@ -111,7 +113,7 @@ export default function FieldControl(props: FieldControlProps) {
           name={props.field.id}
           class="eden-select"
           aria-describedby={props.describedBy}
-          aria-invalid={props.describedBy ? true : undefined}
+          aria-invalid={props.invalid ? true : undefined}
           disabled={props.disabled}
           value={String(value() ?? "")}
           onChange={(event) => update(event.currentTarget.value)}
@@ -128,6 +130,7 @@ export default function FieldControl(props: FieldControlProps) {
           class="eden-radio-group"
           role="radiogroup"
           aria-labelledby={`${props.inputId}-label`}
+          aria-describedby={props.describedBy}
         >
           <For each={"options" in props.field ? props.field.options : []}>
             {(option, index) => {
@@ -176,7 +179,7 @@ export default function FieldControl(props: FieldControlProps) {
           name={props.field.id}
           class="eden-textarea"
           aria-describedby={props.describedBy}
-          aria-invalid={props.describedBy ? true : undefined}
+          aria-invalid={props.invalid ? true : undefined}
           disabled={props.disabled}
           value={String(value() ?? "")}
           placeholder={localized(props.field.placeholder)}
@@ -190,6 +193,7 @@ export default function FieldControl(props: FieldControlProps) {
           id={props.inputId}
           name={props.field.id}
           class="eden-checkbox"
+          aria-describedby={props.describedBy}
           type="checkbox"
           disabled={props.disabled}
           checked={value() === true}
@@ -203,7 +207,7 @@ export default function FieldControl(props: FieldControlProps) {
           name={props.field.id}
           class="eden-input"
           aria-describedby={props.describedBy}
-          aria-invalid={props.describedBy ? true : undefined}
+          aria-invalid={props.invalid ? true : undefined}
           type={
             props.field.input === "password" ? "password" : props.field.input
           }

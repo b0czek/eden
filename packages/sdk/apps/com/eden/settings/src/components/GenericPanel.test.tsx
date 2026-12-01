@@ -17,6 +17,13 @@ const panel = (view: SettingsPanelView): SettingsPanelGenericSnapshot => ({
   view,
 });
 
+/** The text of the elements that describe a control. */
+const description = (control: HTMLElement) =>
+  (control.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? "");
+
 describe("GenericPanel", () => {
   it.each(["toggle", "checkbox", "select", "radio", "text"] as const)(
     "restores an unchanged %s after action completion",
@@ -614,6 +621,91 @@ describe("GenericPanel", () => {
       expect(nextPassword?.type).toBe("password");
       expect(nextPassword?.value).toBe("");
     });
+    view.unmount();
+  });
+
+  it("states why a disabled control is disabled", () => {
+    const view = render(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "toggle",
+                  id: "dhcp",
+                  label: "DHCP",
+                  value: false,
+                  disabled: true,
+                  disabledReason: "No controller is connected.",
+                  action: { actionId: "dhcp" },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={vi.fn<PanelAction>()}
+      />
+    ));
+    // An exact name match shows that the reason is not part of the label.
+    expect(description(view.getByRole("checkbox", { name: "DHCP" }))).toEqual([
+      "No controller is connected.",
+    ]);
+    view.unmount();
+  });
+
+  it("states each distinct reason of a list item's controls once on the item", () => {
+    const offline = "Restart offline to change ports.";
+    const managed = "Managed by the controller.";
+    const button = (id: string, disabledReason: string) => ({
+      kind: "button" as const,
+      id,
+      label: id,
+      disabled: true,
+      disabledReason,
+      action: { actionId: id },
+    });
+    const view = render(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "collection",
+                  id: "ports",
+                  label: "Ports",
+                  items: [
+                    {
+                      id: "eth0",
+                      title: "eth0",
+                      nodes: [
+                        button("Use", offline),
+                        button("Reset", offline),
+                        button("Rename", managed),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={vi.fn<PanelAction>()}
+      />
+    ));
+    expect(view.getAllByText(offline)).toHaveLength(1);
+    expect(view.getAllByText(managed)).toHaveLength(1);
+    expect(description(view.getByRole("button", { name: "Reset" }))).toEqual([
+      offline,
+    ]);
+    expect(description(view.getByRole("button", { name: "Rename" }))).toEqual([
+      managed,
+    ]);
     view.unmount();
   });
 

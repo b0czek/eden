@@ -110,6 +110,7 @@ It uses the same rules as panel and action access, including [vendor access](use
 Each load returns the complete current view.
 Sections contain status rows, toggles, buttons, inputs, dialogs, or collections.
 Omit a node when it should be hidden. Use `disabled` when it should remain visible but unavailable.
+Add `disabledReason` to tell the operator why, as described in [Explain disabled controls](#explain-disabled-controls).
 Resolve select/radio options in the returned view.
 
 Settings shows each text of a node one time:
@@ -239,8 +240,36 @@ A resource can disappear after the panel loads.
 
 An action can require its own `grant`.
 Supply a stable action `label` when declaring that grant.
-Unauthorized host action nodes remain visible but disabled.
+Unauthorized host action nodes remain visible but disabled, with Eden's standard reason.
 Unauthorized manifest settings are omitted.
+
+## Explain disabled controls
+
+Button, toggle, input, and dialog nodes and collection items accept `disabledReason`:
+
+```ts
+{
+  kind: "button",
+  id: "pair",
+  label: "Pair",
+  disabled: !controller,
+  disabledReason: { en: "No controller is connected.", pl: "Nie podłączono sterownika." },
+  action: { actionId: "pair" },
+}
+```
+
+Settings applies these rules:
+
+| Case | Behavior |
+| --- | --- |
+| A disabled node has a reason | Settings shows the reason as text with the control. The control's description refers to that text. The reason is not part of the control's label. |
+| A node is not disabled | Settings does not show its reason. |
+| A disabled collection item has a reason | Settings shows the reason once on the item. Each control in the item refers to it. |
+| A disabled control in a collection item has a reason | Settings shows the reason under the item's title, not next to the control. Settings shows each different reason of an item one time. Each control refers to the text of its reason. |
+| A dialog node becomes disabled while its dialog is open | Settings also shows the node's reason next to the dialog's submit button. |
+| The user does not have an action's grant | Eden disables the node and adds a standard reason. A node that the provider already disabled keeps the provider's reason. |
+
+Write the reason as a full sentence that tells the operator what is missing.
 
 ## Show a collection
 

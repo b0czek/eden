@@ -116,4 +116,45 @@ describe("SettingsPanelAuthorization", () => {
       items: [{ nodes: [{ disabled: true }] }],
     });
   });
+
+  it("states why a node is disabled for a missing grant", () => {
+    const button = (
+      id: string,
+      extra: { disabled?: boolean; disabledReason?: string } = {},
+    ) => ({
+      kind: "button" as const,
+      id,
+      label: id,
+      action: { actionId: "denied" },
+      ...extra,
+    });
+    const offline = "Device is offline";
+    const authorized = applyActionAuthorization(
+      {
+        sections: [
+          {
+            id: "main",
+            nodes: [
+              button("plain"),
+              button("provider-disabled", {
+                disabled: true,
+                disabledReason: offline,
+              }),
+              button("provider-enabled", { disabledReason: offline }),
+            ],
+          },
+        ],
+      },
+      new Map([["denied", false]]),
+    );
+    const missingGrant = {
+      disabled: true,
+      disabledReason: { en: expect.any(String), pl: expect.any(String) },
+    };
+    expect(authorized.sections[0]?.nodes).toMatchObject([
+      missingGrant,
+      { disabled: true, disabledReason: offline },
+      missingGrant,
+    ]);
+  });
 });

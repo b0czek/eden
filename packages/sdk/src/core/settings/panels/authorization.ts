@@ -40,6 +40,25 @@ export const actionAuthorization = (
     authorized: !action.grant || hasUserGrant(user, action.grant),
   }));
 
+const missingGrantReason: SettingsPanelLocalizedText = {
+  en: "You do not have permission to change this.",
+  pl: "Nie masz uprawnień, aby to zmienić.",
+};
+
+const deny = <
+  Node extends Exclude<SettingsPanelNode, { kind: "status" | "collection" }>,
+>(
+  node: Node,
+): Node => ({
+  ...node,
+  disabled: true,
+  // A provider's reason explains its own refusal. On a node it did not
+  // disable, the reason explains some other condition.
+  disabledReason: node.disabled
+    ? (node.disabledReason ?? missingGrantReason)
+    : missingGrantReason,
+});
+
 export function applyActionAuthorization(
   view: SettingsPanelView,
   access: ReadonlyMap<string, boolean>,
@@ -54,14 +73,14 @@ export function applyActionAuthorization(
             child.kind === "status" ||
             access.get(child.action.actionId) !== false
               ? child
-              : { ...child, disabled: true },
+              : deny(child),
           ),
         })),
       };
     }
     return node.kind === "status" || access.get(node.action.actionId) !== false
       ? node
-      : { ...node, disabled: true };
+      : deny(node);
   };
   return {
     sections: view.sections.map((section) => ({

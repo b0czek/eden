@@ -46,6 +46,8 @@ const view = (): SettingsPanelView => ({
           id: "toggle",
           label: "Enabled",
           value: true,
+          disabled: true,
+          disabledReason: { en: "Managed by your organization" },
           action: { actionId: "toggle" },
         },
         {
@@ -84,6 +86,8 @@ const view = (): SettingsPanelView => ({
             {
               id: "one",
               title: "One",
+              disabled: true,
+              disabledReason: "Offline",
               nodes: [
                 {
                   kind: "status",

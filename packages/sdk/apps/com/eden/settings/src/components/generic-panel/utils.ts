@@ -12,3 +12,13 @@ export const badgeClass = (tone?: string) =>
 
 export const withParams = (binding: SettingsPanelActionBinding) =>
   binding.params === undefined ? {} : { params: binding.params };
+
+/** The ID of the text that says why a node or item is disabled, if it shows one. */
+export const disabledReasonId = (
+  path: string,
+  reason: SettingsPanelLocalizedText | undefined,
+) => (reason ? `${path}-disabled-reason` : undefined);
+
+/** Joins the IDs of the elements that describe a control. */
+export const describedBy = (...ids: (string | undefined)[]) =>
+  [...new Set(ids.filter(Boolean))].join(" ") || undefined;

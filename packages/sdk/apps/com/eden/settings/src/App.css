@@ -219,6 +219,12 @@ body {
   margin-top: var(--eden-space-xs);
 }
 
+.setting-reason {
+  font-size: var(--eden-font-size-base);
+  color: var(--eden-color-text-secondary);
+  margin-top: var(--eden-space-xs);
+}
+
 .settings-radio-choice {
   display: grid;
   grid-template-columns: auto 1fr;
