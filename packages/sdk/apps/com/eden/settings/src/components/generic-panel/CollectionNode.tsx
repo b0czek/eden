@@ -2,8 +2,9 @@ import type { SettingsPanelCollectionNode } from "@edenapp/types";
 import { type Accessor, For, Show } from "solid-js";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
+import DisabledReason from "./DisabledReason";
 import ResolvedNode from "./ResolvedNode";
-import { badgeClass, localized } from "./utils";
+import { badgeClass, disabledReasonId, localized } from "./utils";
 
 interface CollectionNodeProps {
   node: SettingsPanelCollectionNode;
@@ -49,6 +50,10 @@ export default function CollectionNode(props: CollectionNodeProps) {
                     </p>
                   )}
                 </Show>
+                <DisabledReason
+                  id={`${props.path}/item:${item.id}-disabled-reason`}
+                  reason={item.disabled ? item.disabledReason : undefined}
+                />
               </div>
               <div class="settings-collection-actions">
                 <For each={item.nodes}>
@@ -58,6 +63,10 @@ export default function CollectionNode(props: CollectionNodeProps) {
                         node={node}
                         path={`${props.path}/item:${item.id}/node:${node.id}`}
                         inheritedDisabled={item.disabled}
+                        inheritedReasonId={disabledReasonId(
+                          `${props.path}/item:${item.id}`,
+                          item.disabled ? item.disabledReason : undefined,
+                        )}
                         busyActions={props.busyActions}
                         onAction={props.onAction}
                       />

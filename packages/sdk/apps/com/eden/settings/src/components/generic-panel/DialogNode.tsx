@@ -1,6 +1,7 @@
 import type {
   SettingsPanelDialogField,
   SettingsPanelDialogNode,
+  SettingsPanelLocalizedText,
   SettingsPanelValue,
 } from "@edenapp/types";
 import { FiX } from "solid-icons/fi";
@@ -15,13 +16,18 @@ import {
 import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
+import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
-import { localized, withParams } from "./utils";
+import { disabledReasonId, localized, withParams } from "./utils";
 
 interface DialogNodeProps {
   node: SettingsPanelDialogNode;
   path: string;
   disabled: boolean;
+  /** Shown while the node itself is disabled. */
+  reason?: SettingsPanelLocalizedText;
+  /** The elements that say why the control is disabled. */
+  reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
 }
@@ -186,9 +192,18 @@ export default function DialogNode(props: DialogNodeProps) {
 
   return (
     <>
+      <Show when={props.reason}>
+        <div class="setting-info">
+          <DisabledReason
+            id={`${props.path}-disabled-reason`}
+            reason={props.reason}
+          />
+        </div>
+      </Show>
       <button
         type="button"
         class="eden-btn eden-btn-secondary"
+        aria-describedby={props.reasonId}
         disabled={props.busy || props.disabled}
         onClick={openDialog}
       >
@@ -268,6 +283,10 @@ export default function DialogNode(props: DialogNodeProps) {
                     );
                   }}
                 </For>
+                <DisabledReason
+                  id={`${props.path}-dialog-disabled-reason`}
+                  reason={props.reason}
+                />
               </div>
               <div class="eden-modal-footer">
                 <button
@@ -281,6 +300,10 @@ export default function DialogNode(props: DialogNodeProps) {
                 <button
                   type="submit"
                   class="eden-btn eden-btn-primary"
+                  aria-describedby={disabledReasonId(
+                    `${props.path}-dialog`,
+                    props.reason,
+                  )}
                   disabled={props.busy || props.disabled}
                 >
                   {props.busy

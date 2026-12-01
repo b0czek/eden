@@ -1,8 +1,10 @@
 import type {
+  SettingsPanelDialogNode,
   SettingsPanelGenericSnapshot,
+  SettingsPanelNode,
   SettingsPanelView,
 } from "@edenapp/types";
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { assert, describe, expect, it, vi } from "vitest";
 import type { PanelAction } from "../types";
@@ -15,6 +17,30 @@ const panel = (view: SettingsPanelView): SettingsPanelGenericSnapshot => ({
   renderer: "generic",
   actions: [],
   view,
+});
+
+/** The text of the elements that describe a control. */
+const description = (control: HTMLElement) =>
+  (control.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? "");
+
+const dialogNode = (
+  extra: Partial<SettingsPanelDialogNode> = {},
+): SettingsPanelDialogNode => ({
+  kind: "dialog",
+  id: "rename",
+  label: "Name",
+  buttonLabel: "Rename",
+  action: { actionId: "rename" },
+  dialog: {
+    title: "Rename",
+    fields: [{ id: "name", label: "New name", input: "text" }],
+    submitLabel: "Save",
+    cancelLabel: "Cancel",
+  },
+  ...extra,
 });
 
 describe("GenericPanel", () => {
@@ -614,6 +640,196 @@ describe("GenericPanel", () => {
       expect(nextPassword?.type).toBe("password");
       expect(nextPassword?.value).toBe("");
     });
+    view.unmount();
+  });
+  const reasonCases = [
+    ["button", "button", "Restart"],
+    ["toggle", "checkbox", "Enabled"],
+    ["text", "textbox", "Host"],
+    ["textarea", "textbox", "Notes"],
+    ["select", "combobox", "Mode"],
+    ["radio", "radiogroup", "Band"],
+    ["checkbox", "checkbox", "Metered"],
+    ["dialog", "button", "Rename"],
+  ] as const;
+  const reasonNode = (
+    kind: (typeof reasonCases)[number][0],
+    label: string,
+    disabled: boolean,
+  ): SettingsPanelNode => {
+    const state = {
+      disabled,
+      disabledReason: "No controller is connected.",
+      action: { actionId: "change" },
+    };
+    const options = [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+    ];
+    switch (kind) {
+      case "button":
+        return { kind, id: "node", label, ...state };
+      case "toggle":
+        return { kind, id: "node", label, value: false, ...state };
+      case "dialog":
+        return dialogNode(state);
+      case "checkbox":
+        return {
+          kind: "input",
+          input: kind,
+          id: "node",
+          label,
+          value: false,
+          ...state,
+        };
+      case "select":
+      case "radio":
+        return {
+          kind: "input",
+          input: kind,
+          id: "node",
+          label,
+          value: "a",
+          options,
+          ...state,
+        };
+      default:
+        return {
+          kind: "input",
+          input: kind,
+          id: "node",
+          label,
+          value: "",
+          ...state,
+        };
+    }
+  };
+
+  it.each(reasonCases)(
+    "states why a disabled %s is disabled, once and outside its name",
+    (kind, role, name) => {
+      const [disabled, setDisabled] = createSignal(true);
+      const view = render(() => (
+        <GenericPanel
+          panel={panel({
+            sections: [
+              { id: "main", nodes: [reasonNode(kind, name, disabled())] },
+            ],
+          })}
+          busyActions={() => new Set()}
+          onAction={vi.fn<PanelAction>()}
+        />
+      ));
+      // An exact name match shows that the reason is not part of the label.
+      // The radio group has no accessible name to match.
+      const query = kind === "radio" ? {} : { name };
+      const control = view.getByRole(role, query);
+      expect(view.getAllByText("No controller is connected.")).toHaveLength(1);
+      expect(description(control)).toEqual(["No controller is connected."]);
+
+      setDisabled(false);
+      expect(view.queryByText("No controller is connected.")).toBeNull();
+      expect(description(view.getByRole(role, query))).toEqual([]);
+      view.unmount();
+    },
+  );
+
+  it("states on a disabled list item why each of its controls is disabled", () => {
+    const itemReason = "Restart offline to change ports.";
+    const view = render(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "collection",
+                  id: "ports",
+                  label: "Ports",
+                  items: [
+                    {
+                      id: "eth0",
+                      title: "eth0",
+                      disabled: true,
+                      disabledReason: itemReason,
+                      nodes: [
+                        {
+                          kind: "button",
+                          id: "use",
+                          label: "Use",
+                          action: { actionId: "use" },
+                        },
+                        {
+                          kind: "toggle",
+                          id: "dhcp",
+                          label: "DHCP",
+                          value: false,
+                          disabled: true,
+                          disabledReason: "Managed by the controller.",
+                          action: { actionId: "dhcp" },
+                        },
+                        dialogNode(),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={vi.fn<PanelAction>()}
+      />
+    ));
+    expect(view.getAllByText(itemReason)).toHaveLength(1);
+    for (const control of [
+      view.getByRole("button", { name: "Use" }),
+      view.getByRole("button", { name: "Rename" }),
+    ])
+      expect(description(control)).toEqual([itemReason]);
+    expect(description(view.getByRole("checkbox", { name: "DHCP" }))).toEqual([
+      "Managed by the controller.",
+      itemReason,
+    ]);
+    view.unmount();
+  });
+
+  it("states by an open dialog's submit button why its node became disabled", async () => {
+    const [disabled, setDisabled] = createSignal(false);
+    const view = render(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                dialogNode({
+                  disabled: disabled(),
+                  disabledReason: "No controller is connected.",
+                }),
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={vi.fn<PanelAction>()}
+      />
+    ));
+    await fireEvent.click(view.getByRole("button", { name: "Rename" }));
+    // The dialog opens in a portal outside the panel.
+    const dialog = screen.getByRole("dialog");
+    const submit = screen.getByRole("button", { name: "Save" });
+    expect(description(submit)).toEqual([]);
+
+    setDisabled(true);
+    expect(submit).toHaveProperty("disabled", true);
+    expect(description(submit)).toEqual(["No controller is connected."]);
+    expect(
+      dialog.contains(
+        document.getElementById(submit.getAttribute("aria-describedby") ?? ""),
+      ),
+    ).toBe(true);
     view.unmount();
   });
 });

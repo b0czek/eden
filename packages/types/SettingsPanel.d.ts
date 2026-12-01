@@ -112,6 +112,8 @@ interface SettingsPanelNodeBase {
 interface SettingsPanelInteractiveNode extends SettingsPanelNodeBase {
   action: SettingsPanelActionBinding;
   disabled?: boolean;
+  /** Why the node is disabled. Shown with the control while `disabled` is true. */
+  disabledReason?: SettingsPanelLocalizedText;
 }
 
 export interface SettingsPanelStatusNode extends SettingsPanelNodeBase {
@@ -228,6 +230,8 @@ export interface SettingsPanelCollectionItem {
   detail?: SettingsPanelLocalizedText;
   badge?: SettingsPanelBadge;
   disabled?: boolean;
+  /** Why the item is disabled. Shown with the item while `disabled` is true. */
+  disabledReason?: SettingsPanelLocalizedText;
   nodes: SettingsPanelRowNode[];
 }
 export interface SettingsPanelCollectionNode extends SettingsPanelNodeBase {

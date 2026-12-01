@@ -1,6 +1,7 @@
 import type {
   SettingsPanelButtonNode,
   SettingsPanelInputNode,
+  SettingsPanelLocalizedText,
   SettingsPanelNode,
   SettingsPanelRowNode,
   SettingsPanelStatusNode,
@@ -9,13 +10,22 @@ import type {
 import { type Accessor, Show } from "solid-js";
 import type { PanelAction } from "../../types";
 import DialogNode from "./DialogNode";
+import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
-import { badgeClass, localized, withParams } from "./utils";
+import {
+  badgeClass,
+  describedBy,
+  disabledReasonId,
+  localized,
+  withParams,
+} from "./utils";
 
 export interface ResolvedNodeProps {
   node: SettingsPanelNode | SettingsPanelRowNode;
   path: string;
   inheritedDisabled?: boolean;
+  /** The element that says why the enclosing item is disabled. */
+  inheritedReasonId?: string;
   busyActions: Accessor<Set<string>>;
   onAction: PanelAction;
 }
@@ -52,6 +62,10 @@ const ButtonNode = (props: {
   node: SettingsPanelButtonNode;
   path: string;
   disabled: boolean;
+  /** Shown while the node itself is disabled. */
+  reason?: SettingsPanelLocalizedText;
+  /** The elements that say why the control is disabled. */
+  reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
 }) => (
@@ -61,10 +75,15 @@ const ButtonNode = (props: {
       <Show when={props.node.description}>
         {(value) => <p class="setting-description">{localized(value())}</p>}
       </Show>
+      <DisabledReason
+        id={`${props.path}-disabled-reason`}
+        reason={props.reason}
+      />
     </div>
     <button
       type="button"
       class={`eden-btn ${props.node.tone === "danger" ? "eden-btn-danger" : "eden-btn-secondary"}`}
+      aria-describedby={props.reasonId}
       disabled={props.disabled || props.busy}
       onClick={() => {
         if (
@@ -87,20 +106,31 @@ const ToggleNode = (props: {
   node: SettingsPanelToggleNode;
   path: string;
   disabled: boolean;
+  /** Shown while the node itself is disabled. */
+  reason?: SettingsPanelLocalizedText;
+  /** The elements that say why the control is disabled. */
+  reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
 }) => (
   <>
-    <label class="setting-info" for={`${props.path}-toggle`}>
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
-      <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
-      </Show>
-    </label>
+    <div class="setting-info">
+      <label for={`${props.path}-toggle`}>
+        <h4 class="setting-label">{localized(props.node.label)}</h4>
+        <Show when={props.node.description}>
+          {(value) => <p class="setting-description">{localized(value())}</p>}
+        </Show>
+      </label>
+      <DisabledReason
+        id={`${props.path}-disabled-reason`}
+        reason={props.reason}
+      />
+    </div>
     <input
       id={`${props.path}-toggle`}
       class="eden-toggle"
       type="checkbox"
+      aria-describedby={props.reasonId}
       checked={props.node.value}
       disabled={props.disabled || props.busy}
       onChange={async (event) => {
@@ -122,6 +152,10 @@ const InputNode = (props: {
   node: SettingsPanelInputNode;
   path: string;
   disabled: boolean;
+  /** Shown while the node itself is disabled. */
+  reason?: SettingsPanelLocalizedText;
+  /** The elements that say why the control is disabled. */
+  reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
 }) => (
@@ -137,12 +171,17 @@ const InputNode = (props: {
       <Show when={props.node.description}>
         {(value) => <p class="setting-description">{localized(value())}</p>}
       </Show>
+      <DisabledReason
+        id={`${props.path}-disabled-reason`}
+        reason={props.reason}
+      />
     </div>
     <FieldControl
       field={props.node}
       inputId={`${props.path}-input`}
       value={props.node.value}
       disabled={props.disabled || props.busy}
+      describedBy={props.reasonId}
       deferCommit={
         props.node.input !== "checkbox" &&
         props.node.input !== "select" &&
@@ -163,6 +202,15 @@ const NodeByKind = (props: ResolvedNodeProps) => {
   const disabled = () =>
     props.inheritedDisabled === true ||
     ("disabled" in props.node && props.node.disabled === true);
+  const reason = () =>
+    "disabled" in props.node && props.node.disabled === true
+      ? props.node.disabledReason
+      : undefined;
+  const reasonId = () =>
+    describedBy(
+      disabledReasonId(props.path, reason()),
+      props.inheritedReasonId,
+    );
   switch (props.node.kind) {
     case "status":
       return <StatusNode node={props.node} />;
@@ -173,6 +221,8 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
+          reasonId={reasonId()}
           onAction={props.onAction}
         />
       );
@@ -183,6 +233,8 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
+          reasonId={reasonId()}
           onAction={props.onAction}
         />
       );
@@ -193,6 +245,8 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
+          reasonId={reasonId()}
           onAction={props.onAction}
         />
       );
@@ -203,6 +257,8 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
+          reason={reason()}
+          reasonId={reasonId()}
           onAction={props.onAction}
         />
       );
