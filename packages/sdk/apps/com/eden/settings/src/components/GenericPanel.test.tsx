@@ -2,7 +2,7 @@ import type {
   SettingsPanelGenericSnapshot,
   SettingsPanelView,
 } from "@edenapp/types";
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { assert, describe, expect, it, vi } from "vitest";
 import type { PanelAction } from "../types";
@@ -763,5 +763,52 @@ describe("GenericPanel", () => {
     const bar = view.getByRole("progressbar", { name: "Uploading logs" });
     expect(bar.getAttribute("aria-valuenow")).toBe("1");
     expect((bar.firstElementChild as HTMLElement).style.width).toBe("25%");
+  });
+
+  it("runs the confirmed button's action as tapped and drops the question when the button goes away", async () => {
+    const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
+    const removeButton = (deviceId: string) =>
+      panel({
+        sections: [
+          {
+            id: "main",
+            nodes: [
+              {
+                kind: "button",
+                id: "remove",
+                label: "Remove",
+                confirmation: "Remove this device?",
+                action: { actionId: "remove", params: { deviceId } },
+              },
+            ],
+          },
+        ],
+      });
+    const [loaded, setLoaded] = createSignal(removeButton("a"));
+    const view = render(() => (
+      <GenericPanel
+        panel={loaded()}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+
+    await fireEvent.click(view.getByRole("button", { name: "Remove" }));
+    setLoaded(removeButton("b"));
+    const dialog = await view.findByRole("dialog");
+    await fireEvent.click(
+      within(dialog).getByRole("button", { name: "Remove" }),
+    );
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(
+      "section:main/node:remove",
+      "remove",
+      { params: { deviceId: "a" } },
+    );
+
+    await fireEvent.click(view.getByRole("button", { name: "Remove" }));
+    await view.findByRole("dialog");
+    setLoaded(panel({ sections: [{ id: "main", nodes: [] }] }));
+    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+    expect(onAction).toHaveBeenCalledOnce();
   });
 });

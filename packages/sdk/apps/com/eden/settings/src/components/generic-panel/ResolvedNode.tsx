@@ -9,6 +9,8 @@ import type {
   SettingsPanelValue,
 } from "@edenapp/types";
 import { type Accessor, createSignal, Show } from "solid-js";
+import { unwrap } from "solid-js/store";
+import { useConfirm } from "../../confirmation";
 import type { PanelAction } from "../../types";
 import CodeValue from "./CodeValue";
 import DialogNode from "./DialogNode";
@@ -95,47 +97,66 @@ const ButtonNode = (props: {
   reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
-}) => (
-  <>
-    <Show when={props.node.description || props.reason}>
-      <div class="setting-info">
-        <Show when={props.node.description}>
-          {(value) => (
-            <p id={`${props.path}/description`} class="setting-description">
-              {localized(value())}
-            </p>
-          )}
-        </Show>
-        <DisabledReason
-          id={`${props.path}-disabled-reason`}
-          reason={props.reason}
-        />
-      </div>
-    </Show>
-    <button
-      type="button"
-      class={`eden-btn ${props.node.tone === "danger" ? "eden-btn-danger" : "eden-btn-secondary"}`}
-      aria-describedby={describedBy(
-        props.node.description ? `${props.path}/description` : undefined,
-        props.reasonId,
-      )}
-      disabled={props.disabled || props.busy}
-      onClick={() => {
-        if (
-          !props.node.confirmation ||
-          window.confirm(localized(props.node.confirmation))
-        )
-          void props.onAction(
-            props.path,
-            props.node.action.actionId,
-            withParams(props.node.action),
-          );
-      }}
-    >
-      {localized(props.node.label)}
-    </button>
-  </>
-);
+}) => {
+  const confirm = useConfirm();
+  let confirming = false;
+  const press = async () => {
+    // A reload can change the node while the operator reads the question.
+    // The action that runs is the one the operator tapped.
+    const path = props.path;
+    const actionId = props.node.action.actionId;
+    const invocation = structuredClone(unwrap(withParams(props.node.action)));
+    const confirmation = props.node.confirmation;
+    if (confirmation) {
+      if (confirming) return;
+      confirming = true;
+      try {
+        const label = localized(props.node.label);
+        const accepted = await confirm({
+          title: label,
+          message: localized(confirmation),
+          confirmLabel: label,
+          tone: props.node.tone === "danger" ? "danger" : "default",
+        });
+        if (!accepted) return;
+      } finally {
+        confirming = false;
+      }
+    }
+    void props.onAction(path, actionId, invocation);
+  };
+  return (
+    <>
+      <Show when={props.node.description || props.reason}>
+        <div class="setting-info">
+          <Show when={props.node.description}>
+            {(value) => (
+              <p id={`${props.path}/description`} class="setting-description">
+                {localized(value())}
+              </p>
+            )}
+          </Show>
+          <DisabledReason
+            id={`${props.path}-disabled-reason`}
+            reason={props.reason}
+          />
+        </div>
+      </Show>
+      <button
+        type="button"
+        class={`eden-btn ${props.node.tone === "danger" ? "eden-btn-danger" : "eden-btn-secondary"}`}
+        aria-describedby={describedBy(
+          props.node.description ? `${props.path}/description` : undefined,
+          props.reasonId,
+        )}
+        disabled={props.disabled || props.busy}
+        onClick={() => void press()}
+      >
+        {localized(props.node.label)}
+      </button>
+    </>
+  );
+};
 
 const ToggleNode = (props: {
   node: SettingsPanelToggleNode;

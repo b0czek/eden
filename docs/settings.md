@@ -243,6 +243,34 @@ Supply a stable action `label` when declaring that grant.
 Unauthorized host action nodes remain visible but disabled, with Eden's standard reason.
 Unauthorized manifest settings are omitted.
 
+## Ask before an action runs
+
+Add `confirmation` to a button to make the operator confirm its action:
+
+```ts
+{
+  kind: "button",
+  id: "remove",
+  label: { en: "Remove", pl: "Usuń" },
+  tone: "danger",
+  confirmation: { en: "Remove this device?", pl: "Usunąć to urządzenie?" },
+  action: { actionId: "remove-device", params: { deviceId: device.id } },
+}
+```
+
+Settings applies these rules:
+
+- Settings asks the question in a dialog in the app.
+  The button's label is the dialog's title and the label of its confirm button.
+  A `danger` button gets a danger confirm button.
+- The action runs only after the operator confirms.
+  When the operator cancels, nothing runs.
+- The action runs with the binding that the button had when the operator tapped it,
+  also when a refresh changes the binding while the dialog is open.
+- When the button goes away while the dialog is open, for example because a refresh
+  removes it or the panel fails to load, the dialog closes and the action does not run.
+- One tap asks one time.
+
 ## Explain disabled controls
 
 Button, toggle, input, and dialog nodes and collection items accept `disabledReason`:
