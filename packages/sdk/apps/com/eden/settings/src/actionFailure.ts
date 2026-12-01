@@ -2,6 +2,7 @@ import type {
   SettingsPanelError,
   SettingsPanelLocalizedText,
 } from "@edenapp/types";
+import { onCleanup } from "solid-js";
 
 /** What the node that ran an action shows of the action's failure itself. */
 export interface FailureDisplay {
@@ -9,6 +10,27 @@ export interface FailureDisplay {
   fields: readonly string[];
   /** The node shows the failure's title and detail itself, as an open dialog does. */
   notice?: boolean;
+  /**
+   * Whether the node can still show the failure. An action can end after its
+   * node is gone, for example after the operator left the panel and returned.
+   */
+  shown: () => boolean;
+}
+
+/**
+ * The failure display of the calling component. It stops being shown when
+ * the component unmounts, or when `open` turns false.
+ */
+export function useFailureDisplay(
+  fields: () => readonly string[],
+  options: { notice?: boolean; open?: () => boolean } = {},
+): () => FailureDisplay {
+  let mounted = true;
+  onCleanup(() => {
+    mounted = false;
+  });
+  const shown = () => mounted && (options.open?.() ?? true);
+  return () => ({ fields: fields(), notice: options.notice, shown });
 }
 
 /**
@@ -43,10 +65,14 @@ export function needsFailureNotice(
   );
 }
 
-/** Whether the panel shows the failure as its notice. */
+/**
+ * Whether the panel shows the failure as its notice: everything the node that
+ * ran the action does not show, or all of it when that node is gone.
+ */
 export function panelShowsFailure(
   error: SettingsPanelError | undefined,
   display: FailureDisplay | undefined,
 ): boolean {
-  return display?.notice !== true && needsFailureNotice(error, display);
+  const node = display?.shown() ? display : undefined;
+  return node?.notice !== true && needsFailureNotice(error, node);
 }

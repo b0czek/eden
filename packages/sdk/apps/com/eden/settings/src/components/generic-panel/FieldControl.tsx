@@ -22,7 +22,8 @@ interface FieldControlProps {
   disabled?: boolean;
   /**
    * Sends a value. A deferred field keeps the entered value when this
-   * resolves to `false`, so the operator can correct it.
+   * resolves to `false` (the panel refused it), so the operator can correct
+   * it; otherwise the field shows the panel's value again.
    */
   onInput(value: SettingsPanelValue): unknown;
   deferCommit?: boolean;
@@ -82,10 +83,18 @@ export default function FieldControl(props: FieldControlProps) {
   };
   // A draft that a check or the panel rejects stays in the control so that
   // the operator can correct it.
+  // One commit at a time: a range or color field commits on both change and
+  // blur, and a confirmation dialog taking focus blurs it.
+  let committing = false;
   const commit = (next = draft()) => {
-    if (props.deferCommit && dirty() && accepts(next))
-      void submit(next).then((taken) => {
+    if (!props.deferCommit || !dirty() || committing || !accepts(next)) return;
+    committing = true;
+    void submit(next)
+      .then((taken) => {
         if (taken !== false) setDirty(false);
+      })
+      .finally(() => {
+        committing = false;
       });
   };
   // An empty number field holds no value. The browser also reports text that

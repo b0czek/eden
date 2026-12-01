@@ -9,7 +9,7 @@ import type {
 } from "@edenapp/types";
 import { type Accessor, createSignal, Show } from "solid-js";
 import { nodeConfirmation, useConfirmedAction } from "../../actionConfirmation";
-import { placedFieldIssues } from "../../actionFailure";
+import { placedFieldIssues, useFailureDisplay } from "../../actionFailure";
 import type { PanelAction } from "../../types";
 import DialogNode from "./DialogNode";
 import DisabledReason from "./DisabledReason";
@@ -83,10 +83,9 @@ const ButtonNode = (props: InteractiveProps<SettingsPanelButtonNode>) => {
   );
 };
 
-const VALUE_DISPLAY = { fields: ["value"] } as const;
-
 const ToggleNode = (props: InteractiveProps<SettingsPanelToggleNode>) => {
   const confirmed = useConfirmedAction();
+  const display = useFailureDisplay(() => ["value"]);
   const [issue, setIssue] = createSignal<string>();
   const issueId = () => (issue() ? `${props.path}-issue` : undefined);
   return (
@@ -130,11 +129,11 @@ const ToggleNode = (props: InteractiveProps<SettingsPanelToggleNode>) => {
                   props.path,
                   props.node.action.actionId,
                   { ...withParams(props.node.action), value },
-                  VALUE_DISPLAY,
+                  display(),
                 ),
               () => !props.disabled && !props.busy,
             );
-            const issues = placedFieldIssues(result?.error, VALUE_DISPLAY);
+            const issues = placedFieldIssues(result?.error, display());
             if (issues?.value) setIssue(localized(issues.value));
           } finally {
             control.checked = props.node.value;
@@ -147,6 +146,7 @@ const ToggleNode = (props: InteractiveProps<SettingsPanelToggleNode>) => {
 
 const InputNode = (props: InteractiveProps<SettingsPanelInputNode>) => {
   const confirmed = useConfirmedAction();
+  const display = useFailureDisplay(() => ["value"]);
   const [issue, setIssue] = createSignal<string>();
   const issueId = () => (issue() ? `${props.path}-issue` : undefined);
   const check = (value: SettingsPanelValue) => {
@@ -154,7 +154,10 @@ const InputNode = (props: InteractiveProps<SettingsPanelInputNode>) => {
     setIssue(message);
     return message === undefined;
   };
-  /** Resolves to whether the panel took the value. */
+  /**
+   * Resolves to `false` only when the panel refused the value; a declined
+   * confirmation drops the entered value like any other cancel.
+   */
   const run = async (value: SettingsPanelValue) => {
     const result = await confirmed(
       nodeConfirmation(props.node),
@@ -163,13 +166,13 @@ const InputNode = (props: InteractiveProps<SettingsPanelInputNode>) => {
           props.path,
           props.node.action.actionId,
           { ...withParams(props.node.action), value },
-          VALUE_DISPLAY,
+          display(),
         ),
       () => !props.disabled && !props.busy,
     );
-    const issues = placedFieldIssues(result?.error, VALUE_DISPLAY);
+    const issues = placedFieldIssues(result?.error, display());
     if (issues?.value) setIssue(localized(issues.value));
-    return result?.success === true;
+    return result?.success !== false;
   };
   return (
     <>

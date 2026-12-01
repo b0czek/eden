@@ -18,8 +18,17 @@ const failure = (
   message: "The settings operation failed.",
   failure: { outcome, title: "Not saved", fields },
 });
-const input: FailureDisplay = { fields: ["value"] };
-const dialog: FailureDisplay = { fields: ["name", "note"], notice: true };
+const shown = () => true;
+const input: FailureDisplay = { fields: ["value"], shown };
+const dialog: FailureDisplay = {
+  fields: ["name", "note"],
+  notice: true,
+  shown,
+};
+const gone = (display: FailureDisplay): FailureDisplay => ({
+  ...display,
+  shown: () => false,
+});
 
 describe("action failure display", () => {
   it("places field texts only when the node shows every named field", () => {
@@ -68,5 +77,14 @@ describe("action failure display", () => {
       true,
     );
     expect(panelShowsFailure(undefined, input)).toBe(false);
+  });
+
+  it("shows the whole failure on the panel when the node that ran it is gone", () => {
+    expect(
+      panelShowsFailure(failure("failed", { name: "x" }), gone(dialog)),
+    ).toBe(true);
+    expect(
+      panelShowsFailure(failure("failed", { value: "x" }), gone(input)),
+    ).toBe(true);
   });
 });

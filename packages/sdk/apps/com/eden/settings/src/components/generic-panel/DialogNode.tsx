@@ -17,9 +17,9 @@ import {
 import { Portal } from "solid-js/web";
 import { nodeConfirmation, useConfirmedAction } from "../../actionConfirmation";
 import {
-  type FailureDisplay,
   needsFailureNotice,
   placedFieldIssues,
+  useFailureDisplay,
 } from "../../actionFailure";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
@@ -52,6 +52,11 @@ const fieldErrors = (fields: Record<string, string>) =>
 export default function DialogNode(props: DialogNodeProps) {
   const confirmed = useConfirmedAction();
   const [open, setOpen] = createSignal(false);
+  // While it is open, the dialog shows its action's whole failure.
+  const failureDisplay = useFailureDisplay(
+    () => props.node.dialog.fields.map((field) => field.id),
+    { notice: true, open },
+  );
   const [values, setValues] = createSignal<Record<string, SettingsPanelValue>>(
     {},
   );
@@ -167,25 +172,23 @@ export default function DialogNode(props: DialogNodeProps) {
     const form = event.currentTarget as HTMLFormElement;
     const fields = readFields(form);
     if (!validate(fields)) return;
-    // While it is open, the dialog shows its action's whole failure.
-    const display: FailureDisplay = {
-      fields: props.node.dialog.fields.map((field) => field.id),
-      notice: true,
+    const display = failureDisplay();
+    // The operator confirms this action; a reload while the confirmation is
+    // open must not swap in another one.
+    const { actionId } = props.node.action;
+    const invocation = {
+      ...withParams(props.node.action),
+      ...(Object.keys(fields).length ? { fields } : {}),
     };
     setFailure(undefined);
+    let started = false;
     try {
       const result = await confirmed(
         nodeConfirmation(props.node),
-        () =>
-          props.onAction(
-            props.path,
-            props.node.action.actionId,
-            {
-              ...withParams(props.node.action),
-              ...(Object.keys(fields).length ? { fields } : {}),
-            },
-            display,
-          ),
+        () => {
+          started = true;
+          return props.onAction(props.path, actionId, invocation, display);
+        },
         () => !props.disabled && !props.busy,
       );
       if (result?.error && needsFailureNotice(result.error, display))
@@ -204,11 +207,15 @@ export default function DialogNode(props: DialogNodeProps) {
       else if (result?.error?.fields)
         setErrors(fieldErrors(result.error.fields));
     } finally {
-      for (const password of form.querySelectorAll<HTMLInputElement>(
-        'input[type="password"]',
-      ))
-        password.value = "";
-      clearPasswords();
+      // Passwords never outlive an attempt that reached the panel. A declined
+      // confirmation leaves them for the operator to submit again.
+      if (started) {
+        for (const password of form.querySelectorAll<HTMLInputElement>(
+          'input[type="password"]',
+        ))
+          password.value = "";
+        clearPasswords();
+      }
     }
   };
 
@@ -317,6 +324,10 @@ export default function DialogNode(props: DialogNodeProps) {
                     );
                   }}
                 </For>
+                <DisabledReason
+                  id={`${props.path}-dialog-disabled-reason`}
+                  reason={props.reason}
+                />
               </div>
               <div class="eden-modal-footer">
                 <button
@@ -330,6 +341,11 @@ export default function DialogNode(props: DialogNodeProps) {
                 <button
                   type="submit"
                   class="eden-btn eden-btn-primary"
+                  aria-describedby={
+                    props.reason
+                      ? `${props.path}-dialog-disabled-reason`
+                      : undefined
+                  }
                   disabled={props.busy || props.disabled}
                 >
                   {props.busy

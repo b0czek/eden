@@ -245,8 +245,10 @@ Set `outcome` to one of these values:
 
 `fields` keys are dialog field IDs, or `value` for a toggle or input.
 When all keys name fields of the node that ran the action, Settings shows each text next to its field.
-Otherwise, and always for `unknown`, it also shows `title` and `detail` as one notice.
-A dialog shows that notice inside itself while it is open; other nodes use the panel's notice.
+If any key names another field, Settings shows no field texts, so use only the node's own field IDs.
+Settings also shows `title` and `detail` as one notice when the field texts are not shown, and always for `unknown`.
+A dialog shows that notice inside itself while it is open; otherwise the panel shows it.
+If the node is gone when the action ends, for example after the operator left the panel, the panel shows the whole failure.
 An input keeps text that the action refused, so the operator can correct it.
 Eden logs other handler errors without their message or the action input, and Settings shows a generic failure.
 

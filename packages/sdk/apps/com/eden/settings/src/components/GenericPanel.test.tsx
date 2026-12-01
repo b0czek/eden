@@ -101,6 +101,8 @@ describe("GenericPanel", () => {
           await fireEvent.blur(control);
         }
         finish(success);
+        // Let the action settle before the next attempt.
+        await new Promise((resolve) => setTimeout(resolve, 0));
         await waitFor(() => {
           if (kind === "toggle" || kind === "checkbox" || kind === "radio")
             expect((control as HTMLInputElement).checked).toBe(false);
@@ -1018,7 +1020,7 @@ describe("GenericPanel", () => {
       />
     ));
     await fireEvent.click(view.getByRole("button", { name: "Service" }));
-    const dialog = await view.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Stop the service?");
 
     setLoaded(service(false));
@@ -1064,6 +1066,66 @@ describe("GenericPanel", () => {
 
     expect(await view.findByText("This field is required.")).toBeTruthy();
     expect(onAction).not.toHaveBeenCalled();
+    view.unmount();
+  });
+  it("confirms an input's change once, and a declined change shows the panel's value", async () => {
+    const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "input",
+                  id: "name",
+                  label: "Name",
+                  input: "text",
+                  value: "Lathe",
+                  confirm: {
+                    title: "Rename the machine?",
+                    confirmLabel: "Rename",
+                  },
+                  action: { actionId: "rename" },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+    const input =
+      view.container.querySelector<HTMLInputElement>('input[name="name"]');
+    assert(input, "Missing input");
+    const choose = async (label: string) => {
+      const dialog = await screen.findByRole("dialog");
+      await fireEvent.click(
+        Array.from(dialog.querySelectorAll("button")).find(
+          (button) => button.textContent === label,
+        ) as HTMLButtonElement,
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
+
+    await fireEvent.input(input, { target: { value: "Mill" } });
+    await fireEvent.blur(input);
+    await choose("Cancel");
+    expect(onAction).not.toHaveBeenCalled();
+    await waitFor(() => expect(input.value).toBe("Lathe"));
+
+    await fireEvent.input(input, { target: { value: "Mill" } });
+    await fireEvent.blur(input);
+    // The dialog takes focus, which blurs the input again.
+    await fireEvent.blur(input);
+    await choose("Rename");
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sent(onAction)).toEqual([
+      ["section:main/node:name", "rename", { value: "Mill" }],
+    ]);
     view.unmount();
   });
 });

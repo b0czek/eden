@@ -494,6 +494,68 @@ describe("Settings app transport", () => {
       expect(notice.classList.contains("eden-notice-warning")).toBe(true);
     });
 
+    it("shows a failure on the panel when the node that ran the action is gone", async () => {
+      let fail: (() => void) | undefined;
+      const { view } = mount(
+        async (id) => ({
+          panel: {
+            ...summary(id),
+            renderer: "generic",
+            view: {
+              sections: [
+                {
+                  id: "main",
+                  nodes: [
+                    {
+                      kind: "toggle",
+                      id: "radio",
+                      label: `Radio ${id}`,
+                      value: false,
+                      action: { actionId: "set-radio" },
+                    },
+                  ],
+                },
+              ],
+            },
+            actions: [{ id: "set-radio", authorized: true }],
+          },
+        }),
+        async () => {
+          await new Promise<void>((resolve) => {
+            fail = resolve;
+          });
+          return {
+            success: false,
+            error: {
+              code: "action_failed",
+              message: "The settings operation failed.",
+              failure: {
+                outcome: "failed",
+                title: "Radio not changed",
+                fields: { value: "The antenna is missing." },
+              },
+            },
+          };
+        },
+      );
+      await waitFor(() => expect(view.getByText("first")).toBeTruthy());
+      await fireEvent.click(view.getByText("first"));
+      await view.findByText("Radio first");
+      const toggle = view.container.querySelector<HTMLInputElement>(
+        'input[type="checkbox"]',
+      );
+      if (!toggle) throw new Error("missing toggle");
+      await fireEvent.click(toggle);
+      await fireEvent.click(view.getByText("second"));
+      await view.findByText("Radio second");
+      await fireEvent.click(view.getByText("first"));
+      await view.findByText("Radio first");
+
+      fail?.();
+      const notice = await screen.findByRole("alert");
+      expect(notice.textContent).toContain("Radio not changed");
+    });
+
     it("shows a dialog action's failure inside the open dialog", async () => {
       const { view } = mount(
         async (id) => ({

@@ -92,9 +92,10 @@ export function createPanelVisit(panelId: string): PanelVisit {
     display?: FailureDisplay,
   ) => {
     if (ended) return;
-    if (result.error && panelShowsFailure(result.error, display))
-      setActionError(result.error);
     await reload();
+    // After the reload, so that a node the reload removed counts as gone.
+    if (!ended && result.error && panelShowsFailure(result.error, display))
+      setActionError(result.error);
   };
 
   void reload();

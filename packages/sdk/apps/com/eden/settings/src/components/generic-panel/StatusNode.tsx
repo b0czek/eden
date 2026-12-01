@@ -46,7 +46,7 @@ const Progress = (props: {
     props.progress === "indeterminate" ? undefined : props.progress;
   return (
     <div
-      class={`setting-progress eden-progress${amount() ? "" : " eden-progress-animated"}`}
+      class={`setting-progress eden-progress${amount() ? "" : " setting-progress-indeterminate"}`}
       role="progressbar"
       aria-label={props.label}
       aria-valuemin={amount() ? 0 : undefined}
@@ -55,12 +55,13 @@ const Progress = (props: {
     >
       <div
         class="eden-progress-bar"
-        style={{
-          width: (() => {
-            const value = amount();
-            return value ? `${(value.completed / value.total) * 100}%` : "100%";
-          })(),
-        }}
+        style={(() => {
+          // An unknown amount moves a short bar across instead (App.css).
+          const value = amount();
+          return value
+            ? { width: `${(value.completed / value.total) * 100}%` }
+            : undefined;
+        })()}
       />
     </div>
   );
