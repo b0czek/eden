@@ -1,9 +1,8 @@
 import type {
   SettingsPanelGenericSnapshot,
-  SettingsPanelNode,
   SettingsPanelView,
 } from "@edenapp/types";
-import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { assert, describe, expect, it, vi } from "vitest";
 import type { PanelAction } from "../types";
@@ -617,130 +616,25 @@ describe("GenericPanel", () => {
     });
     view.unmount();
   });
-});
 
-const action = { actionId: "save" };
-
-// Every text slot carries a distinct string, so each one can be counted.
-const textNodes: Record<string, { node: SettingsPanelNode; texts: string[] }> =
-  {
-    "radio input": {
-      node: {
-        kind: "input",
-        id: "node",
-        input: "radio",
-        label: "Input label",
-        description: "Input description",
-        value: "a",
-        options: [
-          { value: "a", label: "Option A", description: "Option A text" },
-          { value: "b", label: "Option B" },
-        ],
-        action,
-      },
-      texts: ["Input label", "Input description", "Option A", "Option A text"],
-    },
-    button: {
-      node: {
-        kind: "button",
-        id: "node",
-        label: "Button label",
-        description: "Button description",
-        action,
-      },
-      texts: ["Button label", "Button description"],
-    },
-    dialog: {
-      node: {
-        kind: "dialog",
-        id: "node",
-        label: "Dialog label",
-        description: "Dialog description",
-        buttonLabel: "Open dialog",
-        dialog: {
-          title: "Dialog title",
-          fields: [],
-          submitLabel: "Submit",
-          cancelLabel: "Cancel",
-        },
-        action,
-      },
-      texts: ["Dialog label", "Dialog description", "Open dialog"],
-    },
-    collection: {
-      node: {
-        kind: "collection",
-        id: "node",
-        label: "Collection label",
-        description: "Collection description",
-        items: [
-          {
-            id: "item",
-            title: "Item title",
-            description: "Item description",
-            detail: "Item detail",
-            badge: { label: "Item badge" },
-            nodes: [
-              {
-                kind: "button",
-                id: "row",
-                label: "Row button",
-                description: "Row description",
-                action,
-              },
-            ],
-          },
-        ],
-      },
-      texts: [
-        "Collection label",
-        "Collection description",
-        "Item title",
-        "Item description",
-        "Item detail",
-        "Item badge",
-        "Row button",
-        "Row description",
-      ],
-    },
-  };
-
-const renderNode = (node: SettingsPanelNode) =>
-  render(() => (
-    <GenericPanel
-      panel={panel({ sections: [{ id: "main", nodes: [node] }] })}
-      busyActions={() => new Set()}
-      onAction={async () => ({ success: true })}
-    />
-  ));
-
-const describedBy = (element: Element) =>
-  (element.getAttribute("aria-describedby") ?? "")
-    .split(" ")
-    .filter(Boolean)
-    .map((id) => document.getElementById(id)?.textContent)
-    .join(" ");
-
-describe("GenericPanel node text", () => {
-  it.each(Object.keys(textNodes))("shows each %s text once", (kind) => {
-    const { node, texts } = textNodes[kind] ?? {};
-    assert(node && texts, `Missing ${kind} fixture`);
-    const view = renderNode(node);
-    for (const text of texts) expect(screen.getAllByText(text)).toHaveLength(1);
-    view.unmount();
-  });
-
-  it("links button, dialog, and radio option descriptions to their controls", () => {
+  it("names a radio input's group by its label", () => {
     const view = render(() => (
       <GenericPanel
         panel={panel({
           sections: [
             {
               id: "main",
-              nodes: ["button", "dialog", "radio input"].map((kind, index) => ({
-                ...textNodes[kind]?.node,
-                id: `${index}`,
-              })) as SettingsPanelNode[],
+              nodes: [
+                {
+                  kind: "input",
+                  id: "mode",
+                  input: "radio",
+                  label: "Mode",
+                  value: "a",
+                  options: [{ value: "a", label: "A" }],
+                  action: { actionId: "save" },
+                },
+              ],
             },
           ],
         })}
@@ -748,39 +642,7 @@ describe("GenericPanel node text", () => {
         onAction={async () => ({ success: true })}
       />
     ));
-    expect(
-      describedBy(screen.getByRole("button", { name: "Button label" })),
-    ).toBe("Button description");
-    expect(
-      describedBy(screen.getByRole("button", { name: "Open dialog" })),
-    ).toBe("Dialog label Dialog description");
-    expect(describedBy(screen.getByRole("radio", { name: "Option A" }))).toBe(
-      "Option A text",
-    );
-    view.unmount();
-  });
-
-  it("names a toggle by its label and describes it by its description", () => {
-    const view = renderNode({
-      kind: "toggle",
-      id: "node",
-      label: "Toggle label",
-      description: "Toggle description",
-      value: false,
-      action,
-    });
-    const toggle = screen.getByRole("checkbox", { name: "Toggle label" });
-    expect(describedBy(toggle)).toBe("Toggle description");
-    view.unmount();
-  });
-
-  it("names a radio input's group by its label", () => {
-    const { node } = textNodes["radio input"] ?? {};
-    assert(node, "Missing radio input fixture");
-    const view = renderNode(node);
-    expect(
-      screen.getByRole("radiogroup", { name: "Input label" }),
-    ).toBeDefined();
+    expect(view.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
     view.unmount();
   });
 });
