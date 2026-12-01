@@ -10,6 +10,7 @@ import type {
 import type { Component } from "solid-js";
 import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { unwrap } from "solid-js/store";
+import { coalesce } from "./coalesce";
 import SettingsContent from "./components/SettingsContent";
 import SettingsSidebar from "./components/SettingsSidebar";
 import { initLocale } from "./i18n";
@@ -31,7 +32,7 @@ const App: Component = () => {
     createSignal<SettingsPanelError | null>(null);
   const [busyActions, setBusyActions] = createSignal<Set<string>>(new Set());
   const [brandName, setBrandName] = createSignal("Eden");
-  let panelRequest = 0;
+  let panelLoadingRequested = false;
 
   const loadBranding = async () => {
     try {
@@ -42,7 +43,7 @@ const App: Component = () => {
     }
   };
 
-  const loadCatalog = async () => {
+  const loadCatalog = coalesce(async () => {
     try {
       const { panels } = await eden.settings.panels();
       setCatalog(panels);
@@ -63,22 +64,23 @@ const App: Component = () => {
     } finally {
       setLoadingCatalog(false);
     }
-  };
+  });
 
-  const loadSelectedPanel = async (showLoading = true) => {
+  const readSelectedPanel = coalesce(async () => {
+    const showLoading = panelLoadingRequested;
+    panelLoadingRequested = false;
     const panelId = selectedPanelId();
     if (!panelId) {
       setLoadedPanel(null);
+      if (showLoading && !panelLoadingRequested) setLoadingPanel(false);
       return;
     }
 
-    const request = ++panelRequest;
-    if (showLoading) setLoadingPanel(true);
     setPanelError(null);
     try {
       const response: SettingsPanelResponse =
         await eden.settings.panel(panelId);
-      if (request !== panelRequest || selectedPanelId() !== panelId) return;
+      if (selectedPanelId() !== panelId) return;
       if (response.error || !response.panel) {
         setLoadedPanel(null);
         setPanelError(
@@ -91,15 +93,23 @@ const App: Component = () => {
       }
       setLoadedPanel(response.panel);
     } catch {
-      if (request !== panelRequest) return;
+      if (selectedPanelId() !== panelId) return;
       setLoadedPanel(null);
       setPanelError({
         code: "load_failed",
         message: "The settings panel could not be loaded.",
       });
     } finally {
-      if (showLoading && request === panelRequest) setLoadingPanel(false);
+      if (showLoading && !panelLoadingRequested) setLoadingPanel(false);
     }
+  });
+
+  const loadSelectedPanel = (showLoading = true) => {
+    if (showLoading) {
+      panelLoadingRequested = true;
+      setLoadingPanel(true);
+    }
+    return readSelectedPanel();
   };
 
   const refresh = async (change?: EventData<"settings/panels-changed">) => {
