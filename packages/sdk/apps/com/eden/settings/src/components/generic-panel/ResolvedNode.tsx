@@ -8,6 +8,7 @@ import type {
 } from "@edenapp/types";
 import { type Accessor, Show } from "solid-js";
 import type { PanelAction } from "../../types";
+import CodeValue from "./CodeValue";
 import DialogNode from "./DialogNode";
 import FieldControl from "./FieldControl";
 import { badgeClass, localized, withParams } from "./utils";
@@ -20,7 +21,7 @@ export interface ResolvedNodeProps {
   onAction: PanelAction;
 }
 
-const StatusNode = (props: { node: SettingsPanelStatusNode }) => (
+const StatusNode = (props: { node: SettingsPanelStatusNode; path: string }) => (
   <>
     <div class="setting-info">
       <h4 class="setting-label">{localized(props.node.label)}</h4>
@@ -35,7 +36,14 @@ const StatusNode = (props: { node: SettingsPanelStatusNode }) => (
     </div>
     <div class="setting-value">
       <Show when={props.node.value}>
-        {(value) => <span>{localized(value())}</span>}
+        {(value) => (
+          <Show
+            when={props.node.format === "code"}
+            fallback={<span>{localized(value())}</span>}
+          >
+            <CodeValue id={`${props.path}-value`} text={localized(value())} />
+          </Show>
+        )}
       </Show>
       <Show when={props.node.badge}>
         {(value) => (
@@ -165,7 +173,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
     ("disabled" in props.node && props.node.disabled === true);
   switch (props.node.kind) {
     case "status":
-      return <StatusNode node={props.node} />;
+      return <StatusNode node={props.node} path={props.path} />;
     case "button":
       return (
         <ButtonNode

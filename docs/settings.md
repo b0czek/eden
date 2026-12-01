@@ -112,6 +112,26 @@ Sections contain status rows, toggles, buttons, inputs, dialogs, or collections.
 Omit a node when it should be hidden. Use `disabled` when it should remain visible but unavailable.
 Resolve select/radio options in the returned view.
 
+## Show a long technical value
+
+Set `format: "code"` on a status row to show a fingerprint, hash, or path:
+
+```ts
+{ kind: "status", id: "host-key", label: "Host key", value: hostKey, format: "code" }
+```
+
+Settings applies these rules to a code value:
+
+- It uses a monospace font, at the base font size or larger.
+- It wraps at any character, because these values often have no spaces.
+- If it needs more than three lines at the current width, Settings shows three lines and a "Show full value" button.
+  The button expands the value and then changes to "Show less".
+- The button shows only when the value needs more than three lines.
+  Settings checks again when the value or the available width changes.
+
+The panel does not need an action only to show a long value.
+The default format, `text`, shows the value as plain text.
+
 ## Refresh and release a panel
 
 Call `registration.invalidate()` after a host change outside a panel action.

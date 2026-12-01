@@ -95,6 +95,7 @@ const statusNode = v.strictObject({
   value: v.optional(localized),
   detail: v.optional(localized),
   badge: v.optional(badge),
+  format: v.optional(v.picklist(["text", "code"])),
 });
 const buttonNode = v.strictObject({
   ...interactive,

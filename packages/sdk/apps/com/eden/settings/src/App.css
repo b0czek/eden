@@ -230,6 +230,31 @@ body {
   text-align: right;
 }
 
+.setting-code {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--eden-space-xs);
+}
+
+.setting-code-value {
+  max-width: 100%;
+  font-family: var(--eden-font-family-mono);
+  font-size: var(--eden-font-size-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.setting-code-collapsed {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
 .setting-row > .eden-input,
 .setting-row > .eden-select,
 .setting-row > .eden-textarea,
