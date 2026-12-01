@@ -196,6 +196,15 @@ Its control stays busy until the action ends and Settings reads the panel again,
 also when the operator opens another panel and returns.
 Other panels do not show the action as busy.
 
+A failed action shows a notice on its own panel:
+
+- The notice belongs to the visit of the panel in which the action ended.
+  Opening another panel ends the visit and its notices.
+- If the action ends while the operator views another panel,
+  the notice appears once, on the next visit of the action's panel.
+- The notice stays until the same control runs its action again or the visit ends.
+  Other actions do not clear it.
+
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
 `unregister()` releases the registration.

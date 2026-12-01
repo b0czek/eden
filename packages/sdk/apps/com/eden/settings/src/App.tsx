@@ -8,7 +8,7 @@ import type {
   SettingsPanelSummary,
 } from "@edenapp/types";
 import type { Component } from "solid-js";
-import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { unwrap } from "solid-js/store";
 import { coalesce } from "./coalesce";
 import SettingsContent from "./components/SettingsContent";
@@ -30,8 +30,14 @@ const App: Component = () => {
   const [panelError, setPanelError] = createSignal<SettingsPanelError | null>(
     null,
   );
-  const [operationError, setOperationError] =
-    createSignal<SettingsPanelError | null>(null);
+  // Action failures of the current visit of the selected panel, by instance
+  // path. Each action replaces or clears only its own failure.
+  const [actionFailures, setActionFailures] = createSignal<
+    ReadonlyMap<string, SettingsPanelError>
+  >(new Map());
+  // Failures of actions that ended while their panel was not selected. The
+  // next visit of the panel shows them.
+  const failuresWhileAway = new Map<string, Map<string, SettingsPanelError>>();
   // The instance paths of running actions, per panel. An action belongs to
   // its panel, so only that panel shows it as busy, on every visit until it ends.
   const [runningActions, setRunningActions] = createSignal<
@@ -168,6 +174,37 @@ const App: Component = () => {
     void loadSelectedPanel();
   });
 
+  // Each selection starts a new visit of the panel.
+  createEffect(
+    on(selectedPanelId, (panelId) => {
+      const waiting = panelId ? failuresWhileAway.get(panelId) : undefined;
+      if (panelId) failuresWhileAway.delete(panelId);
+      setActionFailures(waiting ?? new Map());
+    }),
+  );
+
+  const setActionFailure = (
+    panelId: string,
+    instancePath: string,
+    error: SettingsPanelError | undefined,
+  ) => {
+    if (selectedPanelId() !== panelId) {
+      if (!error) return;
+      const waiting = failuresWhileAway.get(panelId) ?? new Map();
+      waiting.delete(instancePath);
+      failuresWhileAway.set(panelId, waiting.set(instancePath, error));
+      return;
+    }
+    setActionFailures((current) => {
+      const next = new Map(current);
+      next.delete(instancePath);
+      if (error) next.set(instancePath, error);
+      return next;
+    });
+  };
+  // The notice shows the most recent failure that still applies.
+  const operationError = () => [...actionFailures().values()].at(-1) ?? null;
+
   const setActionRunning = (
     panelId: string,
     instancePath: string,
@@ -205,13 +242,12 @@ const App: Component = () => {
     }
 
     setActionRunning(panelId, instancePath, true);
-    setOperationError(null);
+    setActionFailure(panelId, instancePath, undefined);
     let result: SettingsPanelActionResponse;
     try {
       result = await eden.settings.action(panelId, actionId, {
         invocation: unwrap(invocation),
       });
-      if (result.error) setOperationError(result.error);
     } catch {
       result = {
         success: false,
@@ -220,11 +256,13 @@ const App: Component = () => {
           message: "The settings operation failed.",
         },
       };
-      setOperationError(result.error ?? null);
-    } finally {
+    }
+    setActionFailure(panelId, instancePath, result.error);
+    try {
       // An action is never retried. State is always read again because the
       // operation may have completed before its response failed.
       await loadPanel(panelId, false);
+    } finally {
       setActionRunning(panelId, instancePath, false);
     }
     return result;
