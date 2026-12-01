@@ -257,6 +257,8 @@ export interface SettingsPanelProviderContext {
   panelId: string;
   sessionId: string;
   user: UserProfile;
+  /** Whether `user` holds `grant` under Eden's panel and action grant rules. */
+  hasGrant(grant: string): boolean;
 }
 export interface SettingsPanelRegistrationOptions {
   visible?: boolean;

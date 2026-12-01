@@ -442,6 +442,7 @@ export const SettingsPanelsLive = Layer.effect(
         panelId: record.definition.id,
         sessionId: snapshot.sessionId,
         user: snapshot.user,
+        hasGrant: (grant) => hasUserGrant(snapshot.user, grant),
       };
     }
     function ancestors(

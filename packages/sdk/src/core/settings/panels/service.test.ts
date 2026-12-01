@@ -1,3 +1,4 @@
+import type { SettingsPanelProviderContext } from "@edenapp/types";
 import * as Effect from "effect/Effect";
 import { createSettingsPanelHarness as harness } from "../../../../tests/support/settings/panel-harness";
 import {
@@ -302,6 +303,42 @@ describe("SettingsPanels snapshots and actions", () => {
       error: { code: "validation" },
     });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("answers provider grant checks for the session user, including vendor access", async () => {
+    const { panels, setUser } = harness(
+      user(["panels/network", "updates/approve"]),
+    );
+    const observed: Record<string, boolean>[] = [];
+    const check = (context: SettingsPanelProviderContext) =>
+      observed.push({
+        approve: context.hasGrant("updates/approve"),
+        install: context.hasGrant("updates/install"),
+      });
+    panels.registerPanel(definition(), {
+      load: (context) =>
+        Effect.sync(() => {
+          check(context);
+          return { sections: [] };
+        }),
+      actions: {
+        toggle: (_invocation, context) =>
+          Effect.sync(() => void check(context)),
+      },
+    });
+
+    await Effect.runPromise(panels.loadPanel("vendor.network"));
+    await Effect.runPromise(
+      panels.invokeAction("vendor.network", "toggle", { value: true }),
+    );
+    setUser(user([], { role: "vendor" }));
+    await Effect.runPromise(panels.loadPanel("vendor.network"));
+
+    expect(observed).toEqual([
+      { approve: true, install: false },
+      { approve: true, install: false },
+      { approve: true, install: true },
+    ]);
   });
 
   it("preserves session checks around loads and actions", async () => {
