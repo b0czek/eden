@@ -24,6 +24,11 @@ export const pl = {
       required: "To pole jest wymagane.",
       minLength: "Wprowadź co najmniej {count} znaków.",
       maxLength: "Wprowadź nie więcej niż {count} znaków.",
+      pattern: "Wprowadź wartość w oczekiwanym formacie.",
+      min: "Wprowadź wartość {limit} lub większą.",
+      max: "Wprowadź wartość {limit} lub mniejszą.",
+      step: "Wprowadź wartość w krokach co {step}.",
+      choice: "Wybierz jedną z dostępnych opcji.",
     },
     daemons: {
       bootHint:

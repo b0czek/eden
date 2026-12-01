@@ -207,4 +207,126 @@ describe("Settings app transport", () => {
       expect(view.container.textContent).not.toContain("Enabled"),
     );
   });
+
+  describe("panel visits", () => {
+    const summary = (id: string) => ({
+      id,
+      title: id,
+      source: "host" as const,
+    });
+    const snapshot = (id: string) => ({
+      panel: {
+        ...summary(id),
+        renderer: "generic",
+        view: {
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "button",
+                  id: "apply",
+                  label: `Apply ${id}`,
+                  action: { actionId: "apply" },
+                },
+              ],
+            },
+          ],
+        },
+        actions: [{ id: "apply", authorized: true }],
+      },
+    });
+    const mount = (
+      panel: (id: string) => Promise<unknown>,
+      action: () => Promise<unknown> = async () => ({ success: true }),
+    ) => {
+      let changed:
+        | ((event?: EventData<"settings/panels-changed">) => Promise<void>)
+        | undefined;
+      window.edenAPI = {
+        shellCommand: vi.fn(async (command: string, args: unknown) => {
+          if (command === "system/branding") return { name: "Eden" };
+          if (command === "settings/panels")
+            return { panels: [summary("first"), summary("second")] };
+          if (command === "settings/panel")
+            return panel((args as { panelId: string }).panelId);
+          if (command === "settings/action") return action();
+          throw new Error(`Unexpected command ${command}`);
+        }),
+        subscribe: vi.fn(async (_event, callback) => {
+          changed = callback as typeof changed;
+        }),
+        unsubscribe: vi.fn(),
+        getLaunchArgs: () => [],
+      } as unknown as EdenAPI;
+      const view = render(() => <App />);
+      return { view, changed: () => changed };
+    };
+
+    it("clears an action failure when another panel is selected", async () => {
+      const { view } = mount(
+        async (id) => snapshot(id),
+        async () => ({
+          success: false,
+          error: { code: "action_failed", message: "Failed" },
+        }),
+      );
+      await waitFor(() => expect(view.getByText("first")).toBeTruthy());
+      await fireEvent.click(view.getByText("first"));
+      await fireEvent.click(await view.findByText("Apply first"));
+      expect((await view.findByRole("alert")).textContent).toBe(
+        "Operation failed",
+      );
+
+      await fireEvent.click(view.getByText("second"));
+      await view.findByText("Apply second");
+      expect(view.queryByRole("alert")).toBeNull();
+    });
+
+    it("keeps one panel read in flight and queues one for concurrent changes", async () => {
+      const reads: (() => void)[] = [];
+      let hold = false;
+      const { view, changed } = mount(async (id) => {
+        if (hold) await new Promise<void>((resolve) => reads.push(resolve));
+        else reads.push(() => undefined);
+        return snapshot(id);
+      });
+      await waitFor(() => expect(changed()).toBeDefined());
+      await fireEvent.click(view.getByText("first"));
+      await view.findByText("Apply first");
+      const initialReads = reads.length;
+
+      hold = true;
+      const refreshes = [1, 2, 3].map(() =>
+        changed()?.({ reason: "state", panelId: "first" }),
+      );
+      await waitFor(() => expect(reads.length).toBe(initialReads + 1));
+      reads.at(-1)?.();
+      await waitFor(() => expect(reads.length).toBe(initialReads + 2));
+      reads.at(-1)?.();
+      await Promise.all(refreshes);
+      expect(reads.length).toBe(initialReads + 2);
+    });
+
+    it("does not show a load result for a panel that is no longer selected", async () => {
+      let releaseFirst: (() => void) | undefined;
+      const { view } = mount(async (id) => {
+        if (id === "first")
+          await new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          });
+        return snapshot(id);
+      });
+      await waitFor(() => expect(view.getByText("first")).toBeTruthy());
+      await fireEvent.click(view.getByText("first"));
+      await waitFor(() => expect(releaseFirst).toBeDefined());
+      await fireEvent.click(view.getByText("second"));
+      await view.findByText("Apply second");
+
+      releaseFirst?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(view.queryByText("Apply first")).toBeNull();
+      expect(view.getByText("Apply second")).toBeTruthy();
+    });
+  });
 });

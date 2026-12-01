@@ -4,8 +4,10 @@ import type {
   SettingsPanelValue,
 } from "@edenapp/types";
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import type { JSX } from "solid-js";
 import { createSignal } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
+import { ActionConfirmationProvider } from "../../actionConfirmation";
 import type { LoadedPanel } from "../../types";
 import AppsTab from "./AppsTab";
 
@@ -19,6 +21,9 @@ const manifest = {
   isRestricted: false,
   resolvedGrants: [],
 } as unknown as RuntimeAppManifest;
+
+const renderWithDialogs = (ui: () => JSX.Element) =>
+  render(ui, { wrapper: ActionConfirmationProvider });
 
 describe("AppsTab", () => {
   it("loads an app size only after that app is selected", async () => {
@@ -39,7 +44,7 @@ describe("AppsTab", () => {
         development: false,
       } as unknown as SettingsPanelValue,
     };
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <AppsTab
         panel={panel}
         busyActions={busy}
@@ -87,7 +92,7 @@ describe("AppsTab", () => {
         development: true,
       } as unknown as SettingsPanelValue,
     };
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <AppsTab
         panel={panel}
         busyActions={busy}

@@ -3,8 +3,10 @@ import type {
   SettingsPanelView,
 } from "@edenapp/types";
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import type { JSX } from "solid-js";
 import { createSignal } from "solid-js";
 import { assert, describe, expect, it, vi } from "vitest";
+import { ActionConfirmationProvider } from "../actionConfirmation";
 import type { PanelAction } from "../types";
 import GenericPanel from "./GenericPanel";
 
@@ -16,6 +18,9 @@ const panel = (view: SettingsPanelView): SettingsPanelGenericSnapshot => ({
   actions: [],
   view,
 });
+
+const renderWithDialogs = (ui: () => JSX.Element) =>
+  render(ui, { wrapper: ActionConfirmationProvider });
 
 describe("GenericPanel", () => {
   it.each(["toggle", "checkbox", "select", "radio", "text"] as const)(
@@ -59,7 +64,7 @@ describe("GenericPanel", () => {
         });
       const [loaded, setLoaded] = createSignal(snapshot());
       let finish!: (success: boolean) => void;
-      const view = render(() => (
+      const view = renderWithDialogs(() => (
         <GenericPanel
           panel={loaded()}
           busyActions={() => new Set()}
@@ -107,7 +112,7 @@ describe("GenericPanel", () => {
   );
 
   it("keeps same-ID radio groups in different sections independent", async () => {
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={panel({
           sections: ["one", "two"].map((id) => ({
@@ -165,7 +170,7 @@ describe("GenericPanel", () => {
       });
     const [loaded, setLoaded] = createSignal(snapshot("text", "initial"));
     const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={loaded()}
         busyActions={() => new Set()}
@@ -217,7 +222,7 @@ describe("GenericPanel", () => {
         ],
       }),
     );
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={loaded()}
         busyActions={() => new Set()}
@@ -307,7 +312,7 @@ describe("GenericPanel", () => {
         },
       ],
     });
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={loaded}
         busyActions={() => new Set([firstPath])}
@@ -354,7 +359,7 @@ describe("GenericPanel", () => {
         },
       ],
     });
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={loaded}
         busyActions={() => new Set()}
@@ -430,7 +435,7 @@ describe("GenericPanel", () => {
       ],
     });
     const [loaded, setLoaded] = createSignal(panel(dialog("Credentials")));
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={loaded()}
         busyActions={() => new Set()}
@@ -508,7 +513,7 @@ describe("GenericPanel", () => {
       ],
     });
     const [loaded, setLoaded] = createSignal(panel(dialog(true, "initial")));
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={loaded()}
         busyActions={() => new Set()}
@@ -577,7 +582,7 @@ describe("GenericPanel", () => {
       ],
     });
     const [loaded, setLoaded] = createSignal(panel(dialog("password")));
-    const view = render(() => (
+    const view = renderWithDialogs(() => (
       <GenericPanel
         panel={loaded()}
         busyActions={() => new Set()}
@@ -615,5 +620,214 @@ describe("GenericPanel", () => {
       expect(nextPassword?.value).toBe("");
     });
     view.unmount();
+  });
+
+  it("asks for a button's confirmation in the app before running its action", async () => {
+    const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "button",
+                  id: "reset",
+                  label: "Reset network",
+                  tone: "danger",
+                  confirmation: "Forget every saved network?",
+                  action: { actionId: "reset" },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+    const confirmDialog = async () => {
+      await fireEvent.click(
+        view.getByRole("button", { name: "Reset network" }),
+      );
+      const dialog = await view.findByRole("dialog");
+      expect(dialog.textContent).toContain("Forget every saved network?");
+      return dialog;
+    };
+
+    const declined = await confirmDialog();
+    await fireEvent.click(
+      Array.from(declined.querySelectorAll("button")).find(
+        (button) => button.textContent === "Cancel",
+      ) as HTMLButtonElement,
+    );
+    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+    expect(onAction).not.toHaveBeenCalled();
+
+    const accepted = await confirmDialog();
+    await fireEvent.click(
+      Array.from(accepted.querySelectorAll("button")).find(
+        (button) => button.textContent === "Reset network",
+      ) as HTMLButtonElement,
+    );
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith(
+        "section:main/node:reset",
+        "reset",
+        {},
+      ),
+    );
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders each button and dialog text slot once", () => {
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "button",
+                  id: "restart",
+                  label: "Restart service",
+                  description: "Stops active connections.",
+                  action: { actionId: "restart" },
+                },
+                {
+                  kind: "dialog",
+                  id: "rename",
+                  label: "Device name",
+                  description: "Shown to other devices.",
+                  buttonLabel: "Rename",
+                  action: { actionId: "rename" },
+                  dialog: {
+                    title: "Rename device",
+                    fields: [{ id: "name", label: "Name", input: "text" }],
+                    submitLabel: "Save",
+                    cancelLabel: "Cancel",
+                  },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={async () => ({ success: true })}
+      />
+    ));
+    for (const text of [
+      "Restart service",
+      "Stops active connections.",
+      "Device name",
+      "Shown to other devices.",
+      "Rename",
+    ])
+      expect(view.getAllByText(text)).toHaveLength(1);
+  });
+
+  it("blocks a dialog value that breaks its pattern with a localized message", async () => {
+    const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "dialog",
+                  id: "host",
+                  label: "Host name",
+                  buttonLabel: "Edit",
+                  action: { actionId: "save" },
+                  dialog: {
+                    title: "Host name",
+                    fields: [
+                      {
+                        id: "name",
+                        label: "Name",
+                        input: "text",
+                        validation: { pattern: "^[a-z-]+$" },
+                      },
+                    ],
+                    submitLabel: "Save",
+                    cancelLabel: "Cancel",
+                  },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+    await fireEvent.click(view.getByText("Edit"));
+    const form = document.querySelector<HTMLFormElement>('form[role="dialog"]');
+    const input = form?.querySelector<HTMLInputElement>('input[name="name"]');
+    if (!form || !input) throw new Error("missing dialog");
+    await fireEvent.input(input, { target: { value: "Not Valid" } });
+    await fireEvent.submit(form);
+    expect(form.textContent).toContain("Enter a value in the expected format.");
+    expect(onAction).not.toHaveBeenCalled();
+
+    await fireEvent.input(input, { target: { value: "valid-name" } });
+    await fireEvent.submit(form);
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith("section:main/node:host", "save", {
+        fields: { name: "valid-name" },
+      }),
+    );
+    view.unmount();
+  });
+
+  it("keeps an input value above its maximum as a draft with a localized message", async () => {
+    const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "input",
+                  input: "number",
+                  id: "volume",
+                  label: "Volume",
+                  value: 5,
+                  validation: { min: 0, max: 10 },
+                  action: { actionId: "set-volume" },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+    const input = view.getByLabelText("Volume") as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: "42" } });
+    await fireEvent.blur(input);
+    expect(view.getByText("Enter 10 or less.")).toBeTruthy();
+    expect(input.value).toBe("42");
+    expect(onAction).not.toHaveBeenCalled();
+
+    await fireEvent.input(input, { target: { value: "7" } });
+    await fireEvent.blur(input);
+    expect(onAction).toHaveBeenCalledWith(
+      "section:main/node:volume",
+      "set-volume",
+      {
+        value: 7,
+      },
+    );
+    await waitFor(() =>
+      expect(view.queryByText("Enter 10 or less.")).toBeNull(),
+    );
   });
 });

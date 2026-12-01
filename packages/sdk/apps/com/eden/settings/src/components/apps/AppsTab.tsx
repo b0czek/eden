@@ -8,6 +8,10 @@ import type {
 import { FiChevronRight, FiCpu, FiPackage } from "solid-icons/fi";
 import type { Accessor, Component } from "solid-js";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import {
+  type ActionConfirmation,
+  useConfirmedAction,
+} from "../../actionConfirmation";
 import { getLocalizedValue, locale, t } from "../../i18n";
 import type { PanelAction } from "../../types";
 import AppDetail from "./AppDetail";
@@ -77,6 +81,13 @@ const AppsTab: Component<{
   const run = (actionId: string, params: Record<string, unknown>) =>
     props.onAction(`apps/${actionId}`, actionId, {
       params: params as Record<string, SettingsPanelValue>,
+    });
+  const confirmed = useConfirmedAction();
+  const uninstall = (packageId: string, confirmation: ActionConfirmation) =>
+    void confirmed(confirmation, () =>
+      run("uninstall-package", { packageId }),
+    ).then((result) => {
+      if (result?.success) setSelection(null);
     });
   const sizeKey = (selected: Selection) => `${selected.kind}:${selected.id}`;
   const loadSize = async (selected: Selection) => {
@@ -207,14 +218,20 @@ const AppsTab: Component<{
                 const childNames = children().map((dlc) =>
                   getLocalizedValue(dlc.manifest.name, locale()),
                 );
-                const message = childNames.length
-                  ? `${t("settings.apps.uninstallCascade")}\n\n${childNames.join("\n")}`
-                  : t("settings.apps.uninstallConfirm");
-                if (!confirm(message)) return;
-                void run("uninstall-package", {
-                  packageId: item.manifest.id,
-                }).then((result) => {
-                  if (result.success) setSelection(null);
+                uninstall(item.manifest.id, {
+                  title: t("settings.apps.uninstallApp"),
+                  body: childNames.length ? (
+                    <>
+                      <p>{t("settings.apps.uninstallCascade")}</p>
+                      <ul>
+                        <For each={childNames}>{(name) => <li>{name}</li>}</For>
+                      </ul>
+                    </>
+                  ) : (
+                    t("settings.apps.uninstallConfirm")
+                  ),
+                  tone: "danger",
+                  confirmLabel: t("settings.apps.uninstallApp"),
                 });
               }}
             />
@@ -234,14 +251,14 @@ const AppsTab: Component<{
               sizeLoading={sizeLoading()[key] ?? false}
               uninstalling={props.busyActions().has("apps/uninstall-package")}
               onBack={() => setSelection(null)}
-              onUninstall={() => {
-                if (!confirm(t("settings.apps.uninstallDlcConfirm"))) return;
-                void run("uninstall-package", {
-                  packageId: item.manifest.id,
-                }).then((result) => {
-                  if (result.success) setSelection(null);
-                });
-              }}
+              onUninstall={() =>
+                uninstall(item.manifest.id, {
+                  title: t("settings.apps.uninstallDlc"),
+                  body: t("settings.apps.uninstallDlcConfirm"),
+                  tone: "danger",
+                  confirmLabel: t("settings.apps.uninstallDlc"),
+                })
+              }
             />
           );
         }}

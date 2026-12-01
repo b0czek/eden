@@ -16,6 +16,7 @@ import { Portal } from "solid-js/web";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
 import FieldControl from "./FieldControl";
+import { fieldIssue } from "./fieldIssues";
 import { localized, withParams } from "./utils";
 
 interface DialogNodeProps {
@@ -129,28 +130,8 @@ export default function DialogNode(props: DialogNodeProps) {
   const validate = (valuesToValidate: Record<string, SettingsPanelValue>) => {
     const next: Record<string, string> = {};
     for (const field of props.node.dialog.fields) {
-      const value = valuesToValidate[field.id];
-      if (
-        field.validation?.required &&
-        (value === undefined || value === null || value === "")
-      )
-        next[field.id] = t("settings.validation.required");
-      else if (
-        typeof value === "string" &&
-        field.validation?.minLength !== undefined &&
-        value.length < field.validation.minLength
-      )
-        next[field.id] = t("settings.validation.minLength", {
-          count: field.validation.minLength,
-        });
-      else if (
-        typeof value === "string" &&
-        field.validation?.maxLength !== undefined &&
-        value.length > field.validation.maxLength
-      )
-        next[field.id] = t("settings.validation.maxLength", {
-          count: field.validation.maxLength,
-        });
+      const issue = fieldIssue(valuesToValidate[field.id], field.validation);
+      if (issue) next[field.id] = issue;
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -186,6 +167,12 @@ export default function DialogNode(props: DialogNodeProps) {
 
   return (
     <>
+      <div class="setting-info">
+        <h4 class="setting-label">{localized(props.node.label)}</h4>
+        <Show when={props.node.description}>
+          {(value) => <p class="setting-description">{localized(value())}</p>}
+        </Show>
+      </div>
       <button
         type="button"
         class="eden-btn eden-btn-secondary"
@@ -202,6 +189,7 @@ export default function DialogNode(props: DialogNodeProps) {
               role="dialog"
               aria-modal="true"
               aria-labelledby={`${props.path}-title`}
+              noValidate
               onSubmit={submit}
             >
               <div class="eden-modal-header">
@@ -239,6 +227,9 @@ export default function DialogNode(props: DialogNodeProps) {
                           inputId={inputId}
                           value={fieldValue(field)}
                           disabled={props.busy || props.disabled}
+                          describedBy={
+                            errors()[field.id] ? `${inputId}-error` : undefined
+                          }
                           onInput={(value) => {
                             fieldKinds.set(field.id, field.input);
                             setValues((current) => ({
@@ -261,7 +252,9 @@ export default function DialogNode(props: DialogNodeProps) {
                         </Show>
                         <Show when={errors()[field.id]}>
                           {(error) => (
-                            <span class="field-error">{error()}</span>
+                            <span id={`${inputId}-error`} class="field-error">
+                              {error()}
+                            </span>
                           )}
                         </Show>
                       </div>
