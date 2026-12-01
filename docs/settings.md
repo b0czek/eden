@@ -103,6 +103,10 @@ For a real device, replace the in-memory read and write with your host adapter's
 Keep callbacks and host resources in the main process.
 Return only public display data from the loader.
 
+The loader and action handlers receive a context with `panelId`, `sessionId`, and the session `user`.
+Call `context.hasGrant(grant)` to check a grant for that user.
+It uses the same rules as panel and action access, including [vendor access](users.md#choose-roles-and-grants).
+
 Each load returns the complete current view.
 Sections contain status rows, toggles, buttons, inputs, dialogs, or collections.
 Omit a node when it should be hidden. Use `disabled` when it should remain visible but unavailable.
