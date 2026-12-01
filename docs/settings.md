@@ -126,6 +126,27 @@ Settings shows each text of a node one time:
 
 A select list shows only option labels. Use a radio input for options that need a description.
 
+## Show a long technical value
+
+Set `format: "code"` on a status row to show a fingerprint, hash, or path:
+
+```ts
+{ kind: "status", id: "host-key", label: "Host key", value: hostKey, format: "code" }
+```
+
+Settings applies these rules to a code value:
+
+- It uses a monospace font, at the base font size or larger.
+- It wraps at any character, because these values often have no spaces.
+- If it needs more than three lines at the current width, Settings shows three lines and a "Show full value" button.
+  The button expands the value and then changes to "Show less".
+- The button shows only when the value needs more than three lines.
+  Settings checks again when the value or the available width changes.
+  If the button goes while it has focus, focus moves to the value.
+
+The panel does not need an action only to show a long value.
+The default format, `text`, shows the value as plain text.
+
 ## Show progress
 
 A status row can show work in progress:

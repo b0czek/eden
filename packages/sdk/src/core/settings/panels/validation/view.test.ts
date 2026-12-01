@@ -38,6 +38,7 @@ const view = (): SettingsPanelView => ({
           label: "Status",
           value: "Ready",
           badge: { label: "Online", tone: "success" },
+          format: "code",
           progress: { completed: 1, total: 4 },
         },
         {
@@ -89,6 +90,7 @@ const view = (): SettingsPanelView => ({
                   id: "health",
                   label: "Health",
                   value: "Good",
+                  format: "text",
                 },
                 {
                   kind: "button",
@@ -200,6 +202,13 @@ describe("settings panel views", () => {
         const node = value.sections[0]?.nodes[4];
         if (node?.kind === "dialog")
           Object.assign(node.dialog.fields[0], { value: "secret" });
+      },
+    ],
+    [
+      "unknown status formats",
+      (value) => {
+        const node = value.sections[0]?.nodes[0];
+        if (node?.kind === "status") node.format = "html" as never;
       },
     ],
     [

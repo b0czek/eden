@@ -12,6 +12,8 @@ export const pl = {
     emptyPanel: "Ten panel nie zawiera dostępnych ustawień.",
     operationError: "Operacja nie powiodła się",
     operationPending: "Przetwarzanie…",
+    showMore: "Pokaż całą wartość",
+    showLess: "Pokaż mniej",
     errors: {
       authorization: "Brak dostępu",
       not_found: "Nie znaleziono panelu",

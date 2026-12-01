@@ -128,6 +128,12 @@ export interface SettingsPanelStatusNode extends SettingsPanelNodeBase {
   value?: SettingsPanelLocalizedText;
   detail?: SettingsPanelLocalizedText;
   badge?: SettingsPanelBadge;
+  /**
+   * `code` shows `value` in a monospace font that wraps at any character,
+   * for fingerprints, hashes, and paths. Settings collapses a value longer
+   * than three lines and lets the operator expand it. Defaults to `text`.
+   */
+  format?: "text" | "code";
   progress?: SettingsPanelProgress;
 }
 export interface SettingsPanelToggleNode extends SettingsPanelInteractiveNode {
