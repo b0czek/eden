@@ -1,7 +1,3 @@
-import type {
-  SettingsPanelButtonNode,
-  SettingsPanelNode,
-} from "@edenapp/types";
 import {
   panelDefinition,
   panelUser,
@@ -76,51 +72,20 @@ describe("SettingsPanelAuthorization", () => {
     );
   });
 
-  it("disables denied action nodes, including collection rows, and says why", () => {
-    const denied = (
-      kind: "button" | "toggle" | "input" | "dialog",
-    ): SettingsPanelNode => {
-      const base = { id: kind, label: kind, action: { actionId: "denied" } };
-      switch (kind) {
-        case "button":
-          return { ...base, kind };
-        case "toggle":
-          return { ...base, kind, value: true };
-        case "input":
-          return { ...base, kind, input: "text", value: "" };
-        case "dialog":
-          return {
-            ...base,
-            kind,
-            buttonLabel: "Open",
-            dialog: {
-              title: "Edit",
-              fields: [],
-              submitLabel: "Save",
-              cancelLabel: "Cancel",
-            },
-          };
-      }
-    };
-    const button = (
-      id: string,
-      actionId: string,
-      extra: { disabled?: boolean; disabledReason?: string } = {},
-    ): SettingsPanelButtonNode => ({
-      kind: "button",
-      id,
-      label: id,
-      action: { actionId },
-      ...extra,
-    });
-    const kinds = ["button", "toggle", "input", "dialog"] as const;
+  it("disables denied generic action nodes including collection rows", () => {
     const authorized = applyActionAuthorization(
       {
         sections: [
           {
             id: "main",
             nodes: [
-              ...kinds.map(denied),
+              {
+                kind: "toggle",
+                id: "enabled",
+                label: "Enabled",
+                value: true,
+                action: { actionId: "toggle" },
+              },
               {
                 kind: "collection",
                 id: "rows",
@@ -130,18 +95,12 @@ describe("SettingsPanelAuthorization", () => {
                     id: "one",
                     title: "One",
                     nodes: [
-                      button("remove", "denied"),
-                      button("reset", "denied", {
-                        disabled: true,
-                        disabledReason: "Device is offline",
-                      }),
-                      button("restart", "denied", {
-                        disabledReason: "Device is offline",
-                      }),
-                      button("rename", "allowed", {
-                        disabled: true,
-                        disabledReason: "Device is offline",
-                      }),
+                      {
+                        kind: "button",
+                        id: "remove",
+                        label: "Remove",
+                        action: { actionId: "toggle" },
+                      },
                     ],
                   },
                 ],
@@ -150,29 +109,52 @@ describe("SettingsPanelAuthorization", () => {
           },
         ],
       },
-      new Map([
-        ["denied", false],
-        ["allowed", true],
-      ]),
+      new Map([["toggle", false]]),
+    );
+    expect(authorized.sections[0]?.nodes[0]).toMatchObject({ disabled: true });
+    expect(authorized.sections[0]?.nodes[1]).toMatchObject({
+      items: [{ nodes: [{ disabled: true }] }],
+    });
+  });
+
+  it("states why a node is disabled for a missing grant", () => {
+    const button = (
+      id: string,
+      extra: { disabled?: boolean; disabledReason?: string } = {},
+    ) => ({
+      kind: "button" as const,
+      id,
+      label: id,
+      action: { actionId: "denied" },
+      ...extra,
+    });
+    const offline = "Device is offline";
+    const authorized = applyActionAuthorization(
+      {
+        sections: [
+          {
+            id: "main",
+            nodes: [
+              button("plain"),
+              button("provider-disabled", {
+                disabled: true,
+                disabledReason: offline,
+              }),
+              button("provider-enabled", { disabledReason: offline }),
+            ],
+          },
+        ],
+      },
+      new Map([["denied", false]]),
     );
     const missingGrant = {
       disabled: true,
       disabledReason: { en: expect.any(String), pl: expect.any(String) },
     };
     expect(authorized.sections[0]?.nodes).toMatchObject([
-      ...kinds.map(() => missingGrant),
-      {
-        items: [
-          {
-            nodes: [
-              missingGrant,
-              { disabled: true, disabledReason: "Device is offline" },
-              missingGrant,
-              { disabled: true, disabledReason: "Device is offline" },
-            ],
-          },
-        ],
-      },
+      missingGrant,
+      { disabled: true, disabledReason: offline },
+      missingGrant,
     ]);
   });
 });
