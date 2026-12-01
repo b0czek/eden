@@ -253,7 +253,7 @@ describe("settings panel views", () => {
     ["a zero total", { completed: 0, total: 0 }],
     ["a negative total", { completed: 0, total: -4 }],
     ["an infinite total", { completed: 1, total: Number.POSITIVE_INFINITY }],
-    ["a missing amount", { completed: Number.NaN, total: 4 }],
+    ["a non-number amount done", { completed: Number.NaN, total: 4 }],
     ["text amounts", { completed: "1", total: "4" }],
     ["extra members", { completed: 1, total: 4, unit: "bytes" }],
     ["unknown words", "unknown"],
