@@ -22,6 +22,10 @@ const panel = (view: SettingsPanelView): SettingsPanelGenericSnapshot => ({
 const renderWithDialogs = (ui: () => JSX.Element) =>
   render(ui, { wrapper: ActionConfirmationProvider });
 
+/** What each action call sent: the instance path, action ID and invocation. */
+const sent = (onAction: { mock: { calls: unknown[][] } }) =>
+  onAction.mock.calls.map((call) => call.slice(0, 3));
+
 describe("GenericPanel", () => {
   it.each(["toggle", "checkbox", "select", "radio", "text"] as const)(
     "restores an unchanged %s after action completion",
@@ -750,7 +754,9 @@ describe("GenericPanel", () => {
                         id: "name",
                         label: "Name",
                         input: "text",
-                        validation: { pattern: "^[a-z-]+$" },
+                        // Like HTML's pattern attribute, it must match the whole value:
+                        // "Not Valid" contains matching letters but is blocked.
+                        validation: { pattern: "[a-z-]+" },
                       },
                     ],
                     submitLabel: "Save",
@@ -829,5 +835,81 @@ describe("GenericPanel", () => {
     await waitFor(() =>
       expect(view.queryByText("Enter 10 or less.")).toBeNull(),
     );
+  });
+  it("runs the action the operator confirmed even if the view changes meanwhile", async () => {
+    const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
+    const service = (running: boolean) =>
+      panel({
+        sections: [
+          {
+            id: "main",
+            nodes: [
+              {
+                kind: "button",
+                id: "service",
+                label: "Service",
+                confirmation: running ? "Stop the service?" : undefined,
+                action: { actionId: running ? "stop" : "start" },
+              },
+            ],
+          },
+        ],
+      });
+    const [loaded, setLoaded] = createSignal(service(true));
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={loaded()}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+    await fireEvent.click(view.getByRole("button", { name: "Service" }));
+    const dialog = await view.findByRole("dialog");
+    expect(dialog.textContent).toContain("Stop the service?");
+
+    setLoaded(service(false));
+    await fireEvent.click(
+      Array.from(dialog.querySelectorAll("button")).find(
+        (button) => button.textContent === "Service",
+      ) as HTMLButtonElement,
+    );
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+    expect(sent(onAction)).toEqual([["section:main/node:service", "stop", {}]]);
+    view.unmount();
+  });
+
+  it("does not send an emptied required number input as a number", async () => {
+    const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "input",
+                  id: "port",
+                  label: "Port",
+                  input: "number",
+                  value: 80,
+                  validation: { required: true, min: 1 },
+                  action: { actionId: "set-port" },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+    const input = view.getByLabelText("Port") as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: "" } });
+    await fireEvent.blur(input);
+
+    expect(await view.findByText("This field is required.")).toBeTruthy();
+    expect(onAction).not.toHaveBeenCalled();
+    view.unmount();
   });
 });

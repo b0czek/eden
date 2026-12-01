@@ -77,18 +77,17 @@ const ButtonNode = (props: {
         class={`eden-btn ${props.node.tone === "danger" ? "eden-btn-danger" : "eden-btn-secondary"}`}
         aria-describedby={descriptionId()}
         disabled={props.disabled || props.busy}
-        onClick={() =>
+        onClick={() => {
+          // The operator confirms this action; a reload while the dialog is
+          // open must not swap in another one.
+          const { actionId } = props.node.action;
+          const invocation = withParams(props.node.action);
           void confirmed(
             nodeConfirmation(props.node),
-            () =>
-              props.onAction(
-                props.path,
-                props.node.action.actionId,
-                withParams(props.node.action),
-              ),
+            () => props.onAction(props.path, actionId, invocation),
             () => !props.disabled && !props.busy,
-          )
-        }
+          );
+        }}
       >
         {localized(props.node.label)}
       </button>

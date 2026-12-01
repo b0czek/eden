@@ -37,6 +37,11 @@ export const fieldIssue = (
   value: SettingsPanelValue | undefined,
   rules: SettingsPanelValidation | undefined,
 ): string | undefined => {
-  const issue = checkSettingsFieldValue(value, rules);
+  // A view's pattern must match the whole value, as HTML's pattern attribute
+  // does. Action schemas keep the service's partial match.
+  const issue = checkSettingsFieldValue(
+    value,
+    rules?.pattern ? { ...rules, pattern: `^(?:${rules.pattern})$` } : rules,
+  );
   return issue && issueMessage(issue);
 };

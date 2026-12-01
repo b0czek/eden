@@ -81,10 +81,14 @@ export default function FieldControl(props: FieldControlProps) {
       void submit(next);
     }
   };
-  const parse = (raw: string) =>
-    props.field.input === "number" || props.field.input === "range"
-      ? Number(raw)
-      : raw;
+  // An empty number field holds no value. The browser also reports text that
+  // is not a number as empty, so that is told apart as NaN.
+  const parse = (control: HTMLInputElement): SettingsPanelValue => {
+    if (props.field.input !== "number" && props.field.input !== "range")
+      return control.value;
+    if (control.validity.badInput) return Number.NaN;
+    return control.value === "" ? null : Number(control.value);
+  };
 
   return (
     <Switch>
@@ -182,13 +186,13 @@ export default function FieldControl(props: FieldControlProps) {
             "autocomplete" in props.field ? props.field.autocomplete : undefined
           }
           placeholder={localized(props.field.placeholder)}
-          onInput={(event) => update(parse(event.currentTarget.value))}
+          onInput={(event) => update(parse(event.currentTarget))}
           onChange={
             props.field.input === "range" || props.field.input === "color"
-              ? (event) => commit(parse(event.currentTarget.value))
+              ? (event) => commit(parse(event.currentTarget))
               : undefined
           }
-          onBlur={(event) => commit(parse(event.currentTarget.value))}
+          onBlur={(event) => commit(parse(event.currentTarget))}
         />
       </Match>
     </Switch>
