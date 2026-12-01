@@ -275,7 +275,8 @@ body {
 }
 
 .settings-collection-actions {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -289,6 +290,20 @@ body {
 
 .settings-row-node .setting-info {
   flex: 0 1 auto;
+}
+
+/* Keep short values and badges whole: wrap the row instead of the word. */
+.settings-collection-item .setting-info {
+  min-width: auto;
+}
+
+.settings-row-node .setting-value {
+  flex: 0 1 auto;
+}
+
+.setting-value > .eden-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .settings-collection-toggle {
