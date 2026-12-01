@@ -450,3 +450,30 @@ body {
 .setting-row {
   animation: eden-fade-in 0.2s ease-out;
 }
+
+.setting-progress {
+  margin-top: var(--eden-space-sm);
+}
+
+/* Work of unknown amount: a short bar sweeps across, so it never looks done. */
+.setting-progress-indeterminate .eden-progress-bar {
+  width: 30%;
+  animation: setting-progress-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes setting-progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-progress-indeterminate .eden-progress-bar {
+    width: 100%;
+    opacity: 0.4;
+    animation: none;
+  }
+}

@@ -1,5 +1,6 @@
 import type {
   SettingsPanelGenericSnapshot,
+  SettingsPanelProgress,
   SettingsPanelView,
 } from "@edenapp/types";
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
@@ -616,4 +617,93 @@ describe("GenericPanel", () => {
     });
     view.unmount();
   });
+
+  const progressPanel = (
+    place: "section" | "collection row",
+    progress: SettingsPanelProgress,
+  ) => {
+    const status = {
+      kind: "status",
+      id: "upload",
+      label: "Uploading logs",
+      progress,
+    } as const;
+    return panel({
+      sections: [
+        {
+          id: "main",
+          nodes:
+            place === "section"
+              ? [status]
+              : [
+                  {
+                    kind: "collection",
+                    id: "devices",
+                    label: "Devices",
+                    items: [{ id: "one", title: "One", nodes: [status] }],
+                  },
+                ],
+        },
+      ],
+    });
+  };
+
+  const renderProgress = (
+    place: "section" | "collection row",
+    progress: SettingsPanelProgress,
+  ) => {
+    const [loaded, setLoaded] = createSignal(progressPanel(place, progress));
+    const view = render(() => (
+      <GenericPanel
+        panel={loaded()}
+        busyActions={() => new Set()}
+        onAction={async () => ({ success: true })}
+      />
+    ));
+    const bar = () => {
+      const indicator = view.getByRole("progressbar", {
+        name: "Uploading logs",
+      });
+      const fill = indicator.firstElementChild;
+      assert(fill instanceof HTMLElement, "Missing progress fill");
+      return { indicator, fill };
+    };
+    return {
+      bar,
+      reload: (next: SettingsPanelProgress) =>
+        setLoaded(progressPanel(place, next)),
+    };
+  };
+
+  it.each(["section", "collection row"] as const)(
+    "shows a known amount of work in a %s status as its share of the total",
+    (place) => {
+      const { bar, reload } = renderProgress(place, {
+        completed: 1,
+        total: 4,
+      });
+      expect(bar().indicator.getAttribute("aria-valuemin")).toBe("0");
+      expect(bar().indicator.getAttribute("aria-valuemax")).toBe("4");
+      expect(bar().indicator.getAttribute("aria-valuenow")).toBe("1");
+      expect(bar().fill.style.width).toBe("25%");
+
+      reload({ completed: 3, total: 4 });
+      expect(bar().indicator.getAttribute("aria-valuenow")).toBe("3");
+      expect(bar().fill.style.width).toBe("75%");
+    },
+  );
+
+  it.each(["section", "collection row"] as const)(
+    "shows an unknown amount of work in a %s status without a measured amount",
+    (place) => {
+      const { bar, reload } = renderProgress(place, {
+        completed: 3,
+        total: 4,
+      });
+      reload("indeterminate");
+      for (const name of ["aria-valuemin", "aria-valuemax", "aria-valuenow"])
+        expect(bar().indicator.hasAttribute(name)).toBe(false);
+      expect(bar().fill.style.width).toBe("");
+    },
+  );
 });

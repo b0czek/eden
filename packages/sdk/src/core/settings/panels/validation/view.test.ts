@@ -38,6 +38,7 @@ const view = (): SettingsPanelView => ({
           label: "Status",
           value: "Ready",
           badge: { label: "Online", tone: "success" },
+          progress: { completed: 1, total: 4 },
         },
         {
           kind: "toggle",
@@ -88,6 +89,7 @@ const view = (): SettingsPanelView => ({
                   id: "health",
                   label: "Health",
                   value: "Good",
+                  progress: "indeterminate",
                 },
                 {
                   kind: "button",
@@ -226,5 +228,38 @@ describe("settings panel views", () => {
     const candidate = view();
     mutate(candidate);
     expect(() => cloneAndValidatePanelView(definition(), candidate)).toThrow();
+  });
+
+  const withProgress = (progress: unknown): SettingsPanelView => {
+    const value = view();
+    const node = value.sections[0]?.nodes[0];
+    if (node?.kind === "status") node.progress = progress as never;
+    return value;
+  };
+
+  it.each([
+    ["none done", { completed: 0, total: 4 }],
+    ["all done", { completed: 4, total: 4 }],
+    ["fractional amounts", { completed: 0.5, total: 1.5 }],
+  ])("accepts progress with %s", (_name, progress) => {
+    expect(
+      cloneAndValidatePanelView(definition(), withProgress(progress)),
+    ).toEqual(withProgress(progress));
+  });
+
+  it.each([
+    ["more done than the total", { completed: 5, total: 4 }],
+    ["a negative amount done", { completed: -1, total: 4 }],
+    ["a zero total", { completed: 0, total: 0 }],
+    ["a negative total", { completed: 0, total: -4 }],
+    ["an infinite total", { completed: 1, total: Number.POSITIVE_INFINITY }],
+    ["a missing amount", { completed: Number.NaN, total: 4 }],
+    ["text amounts", { completed: "1", total: "4" }],
+    ["extra members", { completed: 1, total: 4, unit: "bytes" }],
+    ["unknown words", "unknown"],
+  ])("rejects progress with %s", (_name, progress) => {
+    expect(() =>
+      cloneAndValidatePanelView(definition(), withProgress(progress)),
+    ).toThrow();
   });
 });

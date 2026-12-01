@@ -114,11 +114,21 @@ interface SettingsPanelInteractiveNode extends SettingsPanelNodeBase {
   disabled?: boolean;
 }
 
+/**
+ * Work in progress: `completed` of `total` units, or `indeterminate` when the
+ * amount is not known. `total` is greater than 0 and `completed` is from 0 to
+ * `total`.
+ */
+export type SettingsPanelProgress =
+  | "indeterminate"
+  | { completed: number; total: number };
+
 export interface SettingsPanelStatusNode extends SettingsPanelNodeBase {
   kind: "status";
   value?: SettingsPanelLocalizedText;
   detail?: SettingsPanelLocalizedText;
   badge?: SettingsPanelBadge;
+  progress?: SettingsPanelProgress;
 }
 export interface SettingsPanelToggleNode extends SettingsPanelInteractiveNode {
   kind: "toggle";
