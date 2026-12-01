@@ -127,12 +127,69 @@ Settings shows each text of a node one time:
 
 A select list shows only option labels. Use a radio input for options that need a description.
 
+## Show a long technical value
+
+Set `format: "code"` on a status row to show a fingerprint, hash, or path:
+
+```ts
+{ kind: "status", id: "host-key", label: "Host key", value: hostKey, format: "code" }
+```
+
+Settings applies these rules to a code value:
+
+- It uses a monospace font, at the base font size or larger.
+- It wraps at any character, because these values often have no spaces.
+- If it needs more than three lines at the current width, Settings shows three lines and a "Show full value" button.
+  The button expands the value and then changes to "Show less".
+- The button shows only when the value needs more than three lines.
+  Settings checks again when the value or the available width changes.
+  If the button goes while it has focus, focus moves to the value.
+
+The panel does not need an action only to show a long value.
+The default format, `text`, shows the value as plain text.
+
+## Show progress
+
+A status row can show work in progress:
+
+```ts
+{
+  kind: "status",
+  id: "update",
+  label: "Downloading update",
+  progress: { completed: 42, total: 100 }, // or "indeterminate"
+}
+```
+
+| Progress | Settings shows |
+| --- | --- |
+| `{ completed, total }` | A bar filled to `completed / total`. Assistive technology reads the row label and the amount. |
+| `"indeterminate"` | A short bar that moves across the track, without an amount. With reduced motion, a full dimmed bar that does not move. It never looks finished. |
+
+`total` must be greater than 0, and `completed` must be from 0 to `total`.
+Eden rejects a view with other values.
+
+Progress updates arrive as all panel state does: call `registration.invalidate()`, and Settings loads the view again.
+Invalidate when the work changes phase or advances by a few percent, not for each unit.
+Keep `load` cheap, because each invalidation runs it.
+Remove `progress`, or the row, when the work ends.
+
 ## Refresh and release a panel
 
 Call `registration.invalidate()` after a host change outside a panel action.
 Settings reloads the selected panel without reloading the panel catalog.
 Use stable IDs so controls and compatible dialog drafts survive refreshes.
 Changing a node's kind resets its local component state.
+
+Settings limits the panel and catalog reads that refreshes and actions cause:
+
+- Only one read of each panel and one read of the catalog run at a time.
+- Requests made during a read share one next read.
+  That read starts after the current read ends,
+  so a read requested after an action or invalidation shows the state after it.
+- A failed read does not stop the next read.
+- A slow read of one panel does not delay reads of other panels.
+  Settings shows only the selected panel's loading state and read results.
 
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
@@ -250,6 +307,36 @@ Removed fields and changed input kinds reset their drafts.
 Password fields belong in dialogs and cannot have a provider-supplied initial value.
 Settings clears password drafts after submission attempts, close, replacement, and unmount.
 Never return passwords in a panel snapshot.
+
+## Check entered values
+
+Give an input node or a dialog field `validation` rules.
+Settings checks them before it sends a value and shows a message next to the field.
+The rules have the meaning of the HTML attributes with the same names:
+
+| Rule | A value is accepted when |
+| --- | --- |
+| `required` | It is not empty. An empty text is not a value. |
+| `minLength`, `maxLength` | Its text length is in the limits. |
+| `pattern` | The regular expression matches the whole text. Settings compiles it with the `v` flag and ignores a pattern that does not compile. |
+| `min`, `max` | The number is in the limits. |
+| `step` | The number is a multiple of `step` above `min`, or above 0 without `min`. |
+
+An empty text field that is not `required` is accepted without other checks.
+A number field never sends an empty value as 0 or `null`:
+
+- Text that is not a number shows "Enter a number." and is not sent.
+- An empty `required` field shows the required message.
+- An empty optional input node shows the panel's value again.
+- An empty optional dialog field is not included in `fields`.
+
+A rejected value stays in the field so the operator can correct it.
+
+Action input schemas are a separate check that Eden does before it calls your handler.
+Their rules keep their own meaning:
+a `pattern` must match part of the text, so use `^` and `$` to match all of it,
+and `required` accepts any value that is present, including an empty text.
+Use both: view rules give the operator early feedback, and action schemas protect the handler.
 
 ## Group panels
 

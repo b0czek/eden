@@ -6,12 +6,16 @@ import type {
   SettingsPanelRowNode,
   SettingsPanelStatusNode,
   SettingsPanelToggleNode,
+  SettingsPanelValue,
 } from "@edenapp/types";
-import { type Accessor, Show } from "solid-js";
+import { type Accessor, createSignal, Show } from "solid-js";
 import type { PanelAction } from "../../types";
+import CodeValue from "./CodeValue";
 import DialogNode from "./DialogNode";
 import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
+import { fieldIssue } from "./fieldIssues";
+import StatusProgress from "./StatusProgress";
 import {
   badgeClass,
   describedBy,
@@ -35,10 +39,12 @@ export interface ResolvedNodeProps {
   onAction: PanelAction;
 }
 
-const StatusNode = (props: { node: SettingsPanelStatusNode }) => (
+const StatusNode = (props: { node: SettingsPanelStatusNode; path: string }) => (
   <>
     <div class="setting-info">
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
+      <h4 id={`${props.path}-label`} class="setting-label">
+        {localized(props.node.label)}
+      </h4>
       <Show when={props.node.description}>
         {(value) => <p class="setting-description">{localized(value())}</p>}
       </Show>
@@ -47,10 +53,26 @@ const StatusNode = (props: { node: SettingsPanelStatusNode }) => (
           <p class="eden-text-sm eden-text-muted">{localized(value())}</p>
         )}
       </Show>
+      <Show when={props.node.progress}>
+        {(progress) => (
+          <StatusProgress label={props.node.label} progress={progress()} />
+        )}
+      </Show>
     </div>
     <div class="setting-value">
       <Show when={props.node.value}>
-        {(value) => <span>{localized(value())}</span>}
+        {(value) => (
+          <Show
+            when={props.node.format === "code"}
+            fallback={<span>{localized(value())}</span>}
+          >
+            <CodeValue
+              id={`${props.path}-value`}
+              labelId={`${props.path}-label`}
+              text={localized(value())}
+            />
+          </Show>
+        )}
       </Show>
       <Show when={props.node.badge}>
         {(value) => (
@@ -178,44 +200,62 @@ const InputNode = (props: {
   reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
-}) => (
-  <>
-    <div class="setting-info">
-      <label
-        id={`${props.path}-input-label`}
-        class="setting-label"
-        for={`${props.path}-input`}
-      >
-        {localized(props.node.label)}
-      </label>
-      <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
-      </Show>
-      <DisabledReason
-        id={`${props.path}-disabled-reason`}
-        reason={props.reason}
+}) => {
+  const [issue, setIssue] = createSignal<string>();
+  const issueId = () => (issue() ? `${props.path}-issue` : undefined);
+  const check = (value: SettingsPanelValue) => {
+    const message = fieldIssue(value, props.node.validation);
+    setIssue(message);
+    return message === undefined;
+  };
+  return (
+    <>
+      <div class="setting-info">
+        <label
+          id={`${props.path}-input-label`}
+          class="setting-label"
+          for={`${props.path}-input`}
+        >
+          {localized(props.node.label)}
+        </label>
+        <Show when={props.node.description}>
+          {(value) => <p class="setting-description">{localized(value())}</p>}
+        </Show>
+        <DisabledReason
+          id={`${props.path}-disabled-reason`}
+          reason={props.reason}
+        />
+        <Show when={issue()}>
+          {(message) => (
+            <p id={issueId()} class="field-error">
+              {message()}
+            </p>
+          )}
+        </Show>
+      </div>
+      <FieldControl
+        field={props.node}
+        inputId={`${props.path}-input`}
+        value={props.node.value}
+        disabled={props.disabled || props.busy}
+        describedBy={describedBy(issueId(), props.reasonId)}
+        invalid={Boolean(issue())}
+        check={check}
+        deferCommit={
+          props.node.input !== "checkbox" &&
+          props.node.input !== "select" &&
+          props.node.input !== "radio"
+        }
+        onInput={(value) =>
+          props.onAction(props.path, props.node.action.actionId, {
+            ...withParams(props.node.action),
+            value,
+          })
+        }
       />
-    </div>
-    <FieldControl
-      field={props.node}
-      inputId={`${props.path}-input`}
-      value={props.node.value}
-      disabled={props.disabled || props.busy}
-      describedBy={props.reasonId}
-      deferCommit={
-        props.node.input !== "checkbox" &&
-        props.node.input !== "select" &&
-        props.node.input !== "radio"
-      }
-      onInput={(value) =>
-        props.onAction(props.path, props.node.action.actionId, {
-          ...withParams(props.node.action),
-          value,
-        })
-      }
-    />
-  </>
-);
+    </>
+  );
+};
 
 const NodeByKind = (props: ResolvedNodeProps) => {
   const busy = () => props.busyActions().has(props.path);
@@ -235,7 +275,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
     );
   switch (props.node.kind) {
     case "status":
-      return <StatusNode node={props.node} />;
+      return <StatusNode node={props.node} path={props.path} />;
     case "button":
       return (
         <ButtonNode

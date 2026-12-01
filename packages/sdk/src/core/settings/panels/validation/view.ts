@@ -96,6 +96,19 @@ const statusNode = v.strictObject({
   value: v.optional(localized),
   detail: v.optional(localized),
   badge: v.optional(badge),
+  format: v.optional(v.picklist(["text", "code"])),
+  progress: v.optional(
+    v.union([
+      v.literal("indeterminate"),
+      v.pipe(
+        v.strictObject({ completed: finite, total: finite }),
+        v.check(
+          ({ completed, total }) =>
+            total > 0 && completed >= 0 && completed <= total,
+        ),
+      ),
+    ]),
+  ),
 });
 const buttonNode = v.strictObject({
   ...interactive,

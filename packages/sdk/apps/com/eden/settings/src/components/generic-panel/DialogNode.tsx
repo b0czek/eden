@@ -18,6 +18,7 @@ import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
 import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
+import { fieldIssue } from "./fieldIssues";
 import { describedBy, disabledReasonId, localized, withParams } from "./utils";
 
 interface DialogNodeProps {
@@ -124,6 +125,14 @@ export default function DialogNode(props: DialogNodeProps) {
         continue;
       }
       const raw = data.get(field.id);
+      if (field.input === "number" || field.input === "range") {
+        // The browser reports text that is not a number as an empty value.
+        const control = form.elements.namedItem(field.id);
+        if (control instanceof HTMLInputElement && control.validity.badInput) {
+          fields[field.id] = Number.NaN;
+          continue;
+        }
+      }
       if (
         typeof raw !== "string" ||
         ((field.input === "number" || field.input === "range") && raw === "")
@@ -137,28 +146,8 @@ export default function DialogNode(props: DialogNodeProps) {
   const validate = (valuesToValidate: Record<string, SettingsPanelValue>) => {
     const next: Record<string, string> = {};
     for (const field of props.node.dialog.fields) {
-      const value = valuesToValidate[field.id];
-      if (
-        field.validation?.required &&
-        (value === undefined || value === null || value === "")
-      )
-        next[field.id] = t("settings.validation.required");
-      else if (
-        typeof value === "string" &&
-        field.validation?.minLength !== undefined &&
-        value.length < field.validation.minLength
-      )
-        next[field.id] = t("settings.validation.minLength", {
-          count: field.validation.minLength,
-        });
-      else if (
-        typeof value === "string" &&
-        field.validation?.maxLength !== undefined &&
-        value.length > field.validation.maxLength
-      )
-        next[field.id] = t("settings.validation.maxLength", {
-          count: field.validation.maxLength,
-        });
+      const issue = fieldIssue(valuesToValidate[field.id], field.validation);
+      if (issue) next[field.id] = issue;
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -233,6 +222,7 @@ export default function DialogNode(props: DialogNodeProps) {
               role="dialog"
               aria-modal="true"
               aria-labelledby={`${props.path}-title`}
+              noValidate
               onSubmit={submit}
             >
               <div class="eden-modal-header">
@@ -270,6 +260,10 @@ export default function DialogNode(props: DialogNodeProps) {
                           inputId={inputId}
                           value={fieldValue(field)}
                           disabled={props.busy || props.disabled}
+                          describedBy={
+                            errors()[field.id] ? `${inputId}-error` : undefined
+                          }
+                          invalid={Boolean(errors()[field.id])}
                           onInput={(value) => {
                             fieldKinds.set(field.id, field.input);
                             setValues((current) => ({
@@ -292,7 +286,9 @@ export default function DialogNode(props: DialogNodeProps) {
                         </Show>
                         <Show when={errors()[field.id]}>
                           {(error) => (
-                            <span class="field-error">{error()}</span>
+                            <span id={`${inputId}-error`} class="field-error">
+                              {error()}
+                            </span>
                           )}
                         </Show>
                       </div>

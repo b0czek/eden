@@ -12,6 +12,8 @@ export const pl = {
     emptyPanel: "Ten panel nie zawiera dostępnych ustawień.",
     operationError: "Operacja nie powiodła się",
     operationPending: "Przetwarzanie…",
+    showMore: "Pokaż całą wartość",
+    showLess: "Pokaż mniej",
     errors: {
       authorization: "Brak dostępu",
       not_found: "Nie znaleziono panelu",
@@ -21,9 +23,15 @@ export const pl = {
       session_changed: "Sesja uległa zmianie",
     },
     validation: {
+      number: "Wpisz liczbę.",
       required: "To pole jest wymagane.",
       minLength: "Wprowadź co najmniej {count} znaków.",
       maxLength: "Wprowadź nie więcej niż {count} znaków.",
+      pattern: "Wprowadź wartość w oczekiwanym formacie.",
+      min: "Wprowadź wartość {limit} lub większą.",
+      max: "Wprowadź wartość {limit} lub mniejszą.",
+      step: "Wprowadź wartość w krokach co {step}.",
+      choice: "Wybierz jedną z dostępnych opcji.",
     },
     daemons: {
       bootHint:
