@@ -11,7 +11,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { AppManifest, EdenSeedConfig } from "@edenapp/types";
-import { type PackageManager, runScriptArgs } from "./package-manager";
+import { detect, resolveCommand } from "package-manager-detector";
 
 const PROTOCOL_VERSION = 1;
 const READY_TIMEOUT_MS = 30_000;
@@ -247,18 +247,15 @@ async function resolveFrontend(
     const cwd = path.resolve(appDirectory, relative);
     const pkg = await readPackageJson(cwd);
     if (typeof pkg?.scripts?.dev === "string") {
-      const packageManager = packageManagerFor(cwd);
       return {
-        command: [
-          packageManager,
-          ...runScriptArgs(packageManager, "dev", [
-            "--host",
-            "127.0.0.1",
-            "--port",
-            String(port),
-            "--strictPort",
-          ]),
-        ].join(" "),
+        command: await runScriptCommand(cwd, [
+          "dev",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          String(port),
+          "--strictPort",
+        ]),
         cwd,
         url: `http://127.0.0.1:${port}`,
       };
@@ -280,14 +277,16 @@ async function resolveBackend(manifest: AppManifest, appDirectory: string) {
   const nested = await readPackageJson(path.join(appDirectory, "backend"));
   if (typeof nested?.scripts?.dev === "string") {
     return {
-      command: `${packageManagerFor(path.join(appDirectory, "backend"))} run dev`,
+      command: await runScriptCommand(path.join(appDirectory, "backend"), [
+        "dev",
+      ]),
       cwd: path.join(appDirectory, "backend"),
     };
   }
   const root = await readPackageJson(appDirectory);
   if (typeof root?.scripts?.["dev:backend"] === "string") {
     return {
-      command: `${packageManagerFor(appDirectory)} run dev:backend`,
+      command: await runScriptCommand(appDirectory, ["dev:backend"]),
       cwd: appDirectory,
     };
   }
@@ -489,12 +488,11 @@ async function readPackageJson(
     return undefined;
   }
 }
-function packageManagerFor(directory: string): PackageManager {
-  if (require("node:fs").existsSync(path.join(directory, "pnpm-lock.yaml")))
-    return "pnpm";
-  if (require("node:fs").existsSync(path.join(directory, "yarn.lock")))
-    return "yarn";
-  return "npm";
+async function runScriptCommand(directory: string, args: string[]) {
+  const agent = (await detect({ cwd: directory }))?.agent ?? "npm";
+  const resolved = resolveCommand(agent, "run", args);
+  if (!resolved) throw new Error(`${agent} cannot run package scripts`);
+  return [resolved.command, ...resolved.args].join(" ");
 }
 function substitutePort(value: string, port: number) {
   return value.replaceAll("{port}", String(port));

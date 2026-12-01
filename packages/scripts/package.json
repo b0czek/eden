@@ -30,7 +30,8 @@
   "dependencies": {
     "@edenapp/genesis": "workspace:*",
     "@edenapp/types": "workspace:*",
-    "commander": "catalog:"
+    "commander": "catalog:",
+    "package-manager-detector": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

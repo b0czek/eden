@@ -8,8 +8,8 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { detect, resolveCommand } from "package-manager-detector";
 import { type AppSource, loadConfig } from "./config";
-import { type PackageManager, runScriptArgs } from "./package-manager";
 
 interface HotReloadEnabledState {
   apps: string[];
@@ -83,7 +83,7 @@ export async function devWatch(
 
   const appById = new Map(localApps.map((app) => [app.id, app]));
   const builtinById = new Map(builtinApps.map((app) => [app.id, app]));
-  const packageManager = await detectPackageManager(cwd);
+  const packageManager = (await detect({ cwd }))?.agent ?? "npm";
   const servers = new Map<string, DevServer>();
   let publication = Promise.resolve();
   let lastPublished = "";
@@ -171,22 +171,27 @@ export async function devWatch(
     }
     const url = `http://localhost:${port}`;
     console.log(`🚀 Starting ${appId} at ${url}`);
-    const child = spawn(
-      packageManager,
-      runScriptArgs(packageManager, "dev", [
-        "--host",
-        "127.0.0.1",
-        "--port",
-        String(port),
-        "--strictPort",
-      ]),
-      {
-        cwd: target.devDir,
-        stdio: ["ignore", "pipe", "pipe"],
-        env: { ...process.env, BROWSER: "none" },
-        detached: true,
-      },
-    );
+    const devCommand = resolveCommand(packageManager, "run", [
+      "dev",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      "--strictPort",
+    ]);
+    if (!devCommand) {
+      console.warn(
+        `⚠️  Skipping hot reload for ${appId}: ${packageManager} cannot run scripts`,
+      );
+      return;
+    }
+    const { command, args } = devCommand;
+    const child = spawn(command, args, {
+      cwd: target.devDir,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, BROWSER: "none" },
+      detached: true,
+    });
     const server: DevServer = {
       state: {
         appId,
@@ -518,25 +523,6 @@ async function isServerReachable(url: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function detectPackageManager(cwd: string): Promise<PackageManager> {
-  const candidates: Array<[PackageManager, string]> = [
-    ["pnpm", "pnpm-lock.yaml"],
-    ["yarn", "yarn.lock"],
-    ["npm", "package-lock.json"],
-  ];
-
-  for (const [manager, lockfile] of candidates) {
-    try {
-      await fs.access(path.join(cwd, lockfile));
-      return manager;
-    } catch {
-      // Try next lockfile.
-    }
-  }
-
-  return "npm";
 }
 
 async function writeJsonAtomic(

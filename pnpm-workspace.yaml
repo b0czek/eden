@@ -13,6 +13,7 @@ catalog:
   electron: ^44.4.5
   jest: ^30.4.2
   jsdom: ^30.0.1
+  package-manager-detector: ^1.10.0
   semver: ^7.7.3
   solid-icons: ^1.2.0
   solid-js: ^1.9.14

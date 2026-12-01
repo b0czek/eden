@@ -30,6 +30,9 @@ catalogs:
     jsdom:
       specifier: ^30.0.1
       version: 30.0.1
+    package-manager-detector:
+      specifier: ^1.10.0
+      version: 1.10.0
     semver:
       specifier: ^7.7.3
       version: 7.8.5
@@ -231,6 +234,9 @@ importers:
       commander:
         specifier: 'catalog:'
         version: 14.0.3
+      package-manager-detector:
+        specifier: 'catalog:'
+        version: 1.10.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -3995,6 +4001,9 @@ packages:
 
   package-manager-detector@0.2.11:
     resolution: {integrity: sha512-BEnLolu+yuz22S56CU1SUKq3XC3PkwD5wv4ikR4MfGvnRVcmzXR9DwSlW2fEamyTPyXHomBJRzgapeuBvRNzJQ==}
+
+  package-manager-detector@1.10.0:
+    resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
 
   package-manager-detector@1.8.0:
     resolution: {integrity: sha512-yQA4H19AmPEoMUeavPMDIe1higySl/gH/yaQrkT/s07Qp+7pp2hYz30N3z2l5BkjVkF9Ow6o0wjJamm2y7Sn0A==}
@@ -8485,6 +8494,8 @@ snapshots:
   package-manager-detector@0.2.11:
     dependencies:
       quansync: 0.2.11
+
+  package-manager-detector@1.10.0: {}
 
   package-manager-detector@1.8.0: {}
 
