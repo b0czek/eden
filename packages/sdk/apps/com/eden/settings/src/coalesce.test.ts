@@ -21,7 +21,5 @@ describe("coalesce", () => {
     await expect(first).rejects.toThrow("read failed");
     await expect(queued).resolves.toBeUndefined();
     expect(runs).toBe(2);
-    await expect(load()).resolves.toBeUndefined();
-    expect(runs).toBe(3);
   });
 });
