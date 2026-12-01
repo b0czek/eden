@@ -4,7 +4,7 @@ import { createContext, type JSX, onCleanup, useContext } from "solid-js";
 /** What the operator accepts or refuses before an action runs. */
 export interface Confirmation {
   title: string;
-  message: string;
+  message: JSX.Element;
   confirmLabel: string;
   tone: "default" | "danger";
 }
