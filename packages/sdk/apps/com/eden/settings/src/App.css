@@ -219,6 +219,26 @@ body {
   margin-top: var(--eden-space-xs);
 }
 
+.settings-radio-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--eden-space-sm);
+}
+
+/* Option text and its description share the column after the radio. */
+.settings-radio-choice > .eden-radio-option {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.settings-option-description {
+  grid-column: 2;
+  margin: var(--eden-space-xs) 0 0;
+  font-size: var(--eden-font-size-base);
+  color: var(--eden-color-text-muted);
+}
+
 .setting-value {
   flex: 0 1 50%;
   min-width: 0;
@@ -228,6 +248,11 @@ body {
   gap: var(--eden-space-sm);
   overflow-wrap: anywhere;
   text-align: right;
+}
+
+/* A button without text beside it stays at the end of its row. */
+.setting-row > .eden-btn:first-child {
+  margin-inline-start: auto;
 }
 
 .setting-row > .eden-input,
@@ -429,6 +454,10 @@ body {
   .setting-row > .eden-checkbox,
   .setting-row > .eden-btn {
     align-self: flex-start;
+  }
+
+  .setting-row > .eden-btn:first-child {
+    margin-inline-start: 0;
   }
 
   .setting-value {

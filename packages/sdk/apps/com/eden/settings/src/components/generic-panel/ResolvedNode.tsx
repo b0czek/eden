@@ -56,15 +56,21 @@ const ButtonNode = (props: {
   onAction: PanelAction;
 }) => (
   <>
-    <div class="setting-info">
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
-      <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
-      </Show>
-    </div>
+    <Show when={props.node.description}>
+      {(value) => (
+        <div class="setting-info">
+          <p id={`${props.path}/description`} class="setting-description">
+            {localized(value())}
+          </p>
+        </div>
+      )}
+    </Show>
     <button
       type="button"
       class={`eden-btn ${props.node.tone === "danger" ? "eden-btn-danger" : "eden-btn-secondary"}`}
+      aria-describedby={
+        props.node.description ? `${props.path}/description` : undefined
+      }
       disabled={props.disabled || props.busy}
       onClick={() => {
         if (
@@ -91,16 +97,25 @@ const ToggleNode = (props: {
   onAction: PanelAction;
 }) => (
   <>
-    <label class="setting-info" for={`${props.path}-toggle`}>
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
+    <div class="setting-info">
+      <label class="setting-label" for={`${props.path}-toggle`}>
+        {localized(props.node.label)}
+      </label>
       <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
+        {(value) => (
+          <p id={`${props.path}/description`} class="setting-description">
+            {localized(value())}
+          </p>
+        )}
       </Show>
-    </label>
+    </div>
     <input
       id={`${props.path}-toggle`}
       class="eden-toggle"
       type="checkbox"
+      aria-describedby={
+        props.node.description ? `${props.path}/description` : undefined
+      }
       checked={props.node.value}
       disabled={props.disabled || props.busy}
       onChange={async (event) => {
@@ -128,7 +143,7 @@ const InputNode = (props: {
   <>
     <div class="setting-info">
       <label
-        id={`${props.path}-label`}
+        id={`${props.path}-input-label`}
         class="setting-label"
         for={`${props.path}-input`}
       >
