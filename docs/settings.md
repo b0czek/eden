@@ -112,6 +112,19 @@ Sections contain status rows, toggles, buttons, inputs, dialogs, or collections.
 Omit a node when it should be hidden. Use `disabled` when it should remain visible but unavailable.
 Resolve select/radio options in the returned view.
 
+Settings shows each text of a node one time:
+
+| Node | Text placement |
+| --- | --- |
+| Status | `label`, `description`, and `detail` at the start; `value` and `badge` at the end |
+| Toggle and input | `label` and `description` next to the control; `label` names the control |
+| Button | `label` on the button; `description` next to the button and linked to it |
+| Dialog | `label` and `description` next to the button, linked to it; `buttonLabel` on the button |
+| Collection | `label` and `description` above the items; each item's text next to its row nodes |
+| Radio option | `label` and `description` in the option; `description` is linked to the option |
+
+A select list shows only option labels. Use a radio input for options that need a description.
+
 ## Refresh and release a panel
 
 Call `registration.invalidate()` after a host change outside a panel action.

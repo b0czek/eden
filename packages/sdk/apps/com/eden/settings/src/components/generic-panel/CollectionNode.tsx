@@ -15,6 +15,12 @@ interface CollectionNodeProps {
 export default function CollectionNode(props: CollectionNodeProps) {
   return (
     <div class="settings-collection">
+      <div class="setting-info">
+        <h4 class="setting-label">{localized(props.node.label)}</h4>
+        <Show when={props.node.description}>
+          {(value) => <p class="setting-description">{localized(value())}</p>}
+        </Show>
+      </div>
       <Show
         when={props.node.items.length}
         fallback={

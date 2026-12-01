@@ -219,6 +219,12 @@ body {
   margin-top: var(--eden-space-xs);
 }
 
+.settings-option-description {
+  margin: var(--eden-space-xs) 0 0;
+  font-size: var(--eden-font-size-base);
+  color: var(--eden-color-text-muted);
+}
+
 .setting-value {
   flex: 0 1 50%;
   min-width: 0;
