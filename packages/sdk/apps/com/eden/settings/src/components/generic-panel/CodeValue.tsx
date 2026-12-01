@@ -9,8 +9,14 @@ const COLLAPSED = "setting-code-collapsed";
  * operator expands it. The toggle exists only while the value is longer than
  * those three lines at the current width.
  */
-export default function CodeValue(props: { id: string; text: string }) {
+export default function CodeValue(props: {
+  id: string;
+  /** The row label, so the toggle is announced with the value it shows. */
+  labelId: string;
+  text: string;
+}) {
   let element!: HTMLElement;
+  let toggle: HTMLButtonElement | undefined;
   const [overflows, setOverflows] = createSignal(false);
   const [expanded, setExpanded] = createSignal(false);
 
@@ -21,6 +27,11 @@ export default function CodeValue(props: { id: string; text: string }) {
     element.classList.add(COLLAPSED);
     const result = element.scrollHeight > element.clientHeight;
     if (!wasCollapsed) element.classList.remove(COLLAPSED);
+    // The toggle is about to go. Keep focus on the value it belonged to
+    // instead of losing it to the page.
+    if (!result && toggle !== undefined && document.activeElement === toggle) {
+      element.focus();
+    }
     setOverflows(result);
     if (!result) setExpanded(false);
   };
@@ -41,6 +52,7 @@ export default function CodeValue(props: { id: string; text: string }) {
       <code
         ref={element}
         id={props.id}
+        tabIndex={-1}
         class="setting-code-value"
         classList={{ [COLLAPSED]: !expanded() }}
       >
@@ -48,9 +60,11 @@ export default function CodeValue(props: { id: string; text: string }) {
       </code>
       <Show when={overflows()}>
         <button
+          ref={toggle}
           type="button"
           class="eden-btn eden-btn-ghost"
           aria-controls={props.id}
+          aria-describedby={props.labelId}
           aria-expanded={expanded()}
           onClick={() => setExpanded((current) => !current)}
         >

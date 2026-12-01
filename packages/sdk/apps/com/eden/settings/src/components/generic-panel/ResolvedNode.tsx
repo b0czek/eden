@@ -24,7 +24,9 @@ export interface ResolvedNodeProps {
 const StatusNode = (props: { node: SettingsPanelStatusNode; path: string }) => (
   <>
     <div class="setting-info">
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
+      <h4 id={`${props.path}-label`} class="setting-label">
+        {localized(props.node.label)}
+      </h4>
       <Show when={props.node.description}>
         {(value) => <p class="setting-description">{localized(value())}</p>}
       </Show>
@@ -41,7 +43,11 @@ const StatusNode = (props: { node: SettingsPanelStatusNode; path: string }) => (
             when={props.node.format === "code"}
             fallback={<span>{localized(value())}</span>}
           >
-            <CodeValue id={`${props.path}-value`} text={localized(value())} />
+            <CodeValue
+              id={`${props.path}-value`}
+              labelId={`${props.path}-label`}
+              text={localized(value())}
+            />
           </Show>
         )}
       </Show>

@@ -128,6 +128,7 @@ Settings applies these rules to a code value:
   The button expands the value and then changes to "Show less".
 - The button shows only when the value needs more than three lines.
   Settings checks again when the value or the available width changes.
+  If the button goes while it has focus, focus moves to the value.
 
 The panel does not need an action only to show a long value.
 The default format, `text`, shows the value as plain text.

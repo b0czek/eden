@@ -206,4 +206,38 @@ describe("status code values", () => {
     expect(toggle()).toBeNull();
     expect(code()?.classList.contains("setting-code-collapsed")).toBe(true);
   });
+
+  it("keeps the button while the expanded value would still be clamped", () => {
+    const { toggle } = renderPanel(panel(status(threeLines, "code")));
+    resizeTo(200);
+    const button = toggle();
+    assert(button);
+    fireEvent.click(button);
+
+    // Four lines at this width: nothing overflows while expanded, but the
+    // collapsed value would still hide one line.
+    resizeTo(300);
+    expect(toggle()).toBe(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("moves focus to the value when the focused button goes away", () => {
+    const { code, toggle } = renderPanel(panel(status(threeLines, "code")));
+    resizeTo(200);
+    const button = toggle();
+    assert(button);
+    button.focus();
+
+    resizeTo(1000);
+    expect(toggle()).toBeNull();
+    expect(document.activeElement).toBe(code());
+  });
+
+  it("describes the button with the row label", () => {
+    const { view } = renderPanel(panel(status(fiveLines, "code")));
+    view.getByRole("button", {
+      name: "Show full value",
+      description: "Host key",
+    });
+  });
 });
