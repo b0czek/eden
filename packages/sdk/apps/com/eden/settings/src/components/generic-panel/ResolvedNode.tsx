@@ -75,20 +75,28 @@ const ButtonNode = (props: {
   onAction: PanelAction;
 }) => (
   <>
-    <div class="setting-info">
-      <h4 class="setting-label">{localized(props.node.label)}</h4>
-      <Show when={props.node.description}>
-        {(value) => <p class="setting-description">{localized(value())}</p>}
-      </Show>
-      <DisabledReason
-        id={`${props.path}-disabled-reason`}
-        reason={props.reason}
-      />
-    </div>
+    <Show when={props.node.description || props.reason}>
+      <div class="setting-info">
+        <Show when={props.node.description}>
+          {(value) => (
+            <p id={`${props.path}/description`} class="setting-description">
+              {localized(value())}
+            </p>
+          )}
+        </Show>
+        <DisabledReason
+          id={`${props.path}-disabled-reason`}
+          reason={props.reason}
+        />
+      </div>
+    </Show>
     <button
       type="button"
       class={`eden-btn ${props.node.tone === "danger" ? "eden-btn-danger" : "eden-btn-secondary"}`}
-      aria-describedby={props.reasonId}
+      aria-describedby={describedBy(
+        props.node.description ? `${props.path}/description` : undefined,
+        props.reasonId,
+      )}
       disabled={props.disabled || props.busy}
       onClick={() => {
         if (
@@ -120,12 +128,16 @@ const ToggleNode = (props: {
 }) => (
   <>
     <div class="setting-info">
-      <label for={`${props.path}-toggle`}>
-        <h4 class="setting-label">{localized(props.node.label)}</h4>
-        <Show when={props.node.description}>
-          {(value) => <p class="setting-description">{localized(value())}</p>}
-        </Show>
+      <label class="setting-label" for={`${props.path}-toggle`}>
+        {localized(props.node.label)}
       </label>
+      <Show when={props.node.description}>
+        {(value) => (
+          <p id={`${props.path}/description`} class="setting-description">
+            {localized(value())}
+          </p>
+        )}
+      </Show>
       <DisabledReason
         id={`${props.path}-disabled-reason`}
         reason={props.reason}
@@ -135,7 +147,10 @@ const ToggleNode = (props: {
       id={`${props.path}-toggle`}
       class="eden-toggle"
       type="checkbox"
-      aria-describedby={props.reasonId}
+      aria-describedby={describedBy(
+        props.node.description ? `${props.path}/description` : undefined,
+        props.reasonId,
+      )}
       checked={props.node.value}
       disabled={props.disabled || props.busy}
       onChange={async (event) => {
@@ -167,7 +182,7 @@ const InputNode = (props: {
   <>
     <div class="setting-info">
       <label
-        id={`${props.path}-label`}
+        id={`${props.path}-input-label`}
         class="setting-label"
         for={`${props.path}-input`}
       >

@@ -9,6 +9,7 @@ import {
   createSignal,
   For,
   Match,
+  Show,
   Switch,
 } from "solid-js";
 import { localized } from "./utils";
@@ -106,21 +107,42 @@ export default function FieldControl(props: FieldControlProps) {
           aria-describedby={props.describedBy}
         >
           <For each={"options" in props.field ? props.field.options : []}>
-            {(option) => (
-              <label class="eden-radio-option">
-                <input
-                  ref={syncControl}
-                  class="eden-radio"
-                  type="radio"
-                  name={"kind" in props.field ? props.inputId : props.field.id}
-                  value={option.value}
-                  disabled={props.disabled}
-                  checked={String(value() ?? "") === option.value}
-                  onChange={() => void submit(option.value)}
-                />
-                <span>{localized(option.label)}</span>
-              </label>
-            )}
+            {(option, index) => {
+              const descriptionId = () =>
+                option.description
+                  ? `${props.inputId}/option:${index()}`
+                  : undefined;
+              return (
+                <div class="settings-radio-choice">
+                  <label class="eden-radio-option">
+                    <input
+                      ref={syncControl}
+                      class="eden-radio"
+                      type="radio"
+                      name={
+                        "kind" in props.field ? props.inputId : props.field.id
+                      }
+                      value={option.value}
+                      disabled={props.disabled}
+                      checked={String(value() ?? "") === option.value}
+                      aria-describedby={descriptionId()}
+                      onChange={() => void submit(option.value)}
+                    />
+                    <span>{localized(option.label)}</span>
+                  </label>
+                  <Show when={option.description}>
+                    {(description) => (
+                      <p
+                        id={descriptionId()}
+                        class="settings-option-description"
+                      >
+                        {localized(description())}
+                      </p>
+                    )}
+                  </Show>
+                </div>
+              );
+            }}
           </For>
         </div>
       </Match>

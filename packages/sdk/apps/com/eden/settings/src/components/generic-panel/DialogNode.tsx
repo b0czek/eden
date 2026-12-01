@@ -18,7 +18,7 @@ import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
 import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
-import { disabledReasonId, localized, withParams } from "./utils";
+import { describedBy, disabledReasonId, localized, withParams } from "./utils";
 
 interface DialogNodeProps {
   node: SettingsPanelDialogNode;
@@ -194,18 +194,32 @@ export default function DialogNode(props: DialogNodeProps) {
 
   return (
     <>
-      <Show when={props.showReason && props.reason}>
-        <div class="setting-info">
+      <div class="setting-info">
+        <h4 id={`${props.path}/label`} class="setting-label">
+          {localized(props.node.label)}
+        </h4>
+        <Show when={props.node.description}>
+          {(value) => (
+            <p id={`${props.path}/description`} class="setting-description">
+              {localized(value())}
+            </p>
+          )}
+        </Show>
+        <Show when={props.showReason}>
           <DisabledReason
             id={`${props.path}-disabled-reason`}
             reason={props.reason}
           />
-        </div>
-      </Show>
+        </Show>
+      </div>
       <button
         type="button"
         class="eden-btn eden-btn-secondary"
-        aria-describedby={props.reasonId}
+        aria-describedby={describedBy(
+          `${props.path}/label`,
+          props.node.description ? `${props.path}/description` : undefined,
+          props.reasonId,
+        )}
         disabled={props.busy || props.disabled}
         onClick={openDialog}
       >
