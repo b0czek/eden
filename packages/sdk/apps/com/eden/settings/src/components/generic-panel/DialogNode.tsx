@@ -175,9 +175,26 @@ export default function DialogNode(props: DialogNodeProps) {
 
   return (
     <>
+      <div class="setting-info">
+        <h4 id={`${props.path}/label`} class="setting-label">
+          {localized(props.node.label)}
+        </h4>
+        <Show when={props.node.description}>
+          {(value) => (
+            <p id={`${props.path}/description`} class="setting-description">
+              {localized(value())}
+            </p>
+          )}
+        </Show>
+      </div>
       <button
         type="button"
         class="eden-btn eden-btn-secondary"
+        aria-describedby={
+          props.node.description
+            ? `${props.path}/label ${props.path}/description`
+            : `${props.path}/label`
+        }
         disabled={props.busy || props.disabled}
         onClick={openDialog}
       >

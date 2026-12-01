@@ -216,7 +216,7 @@
 }
 
 @media (hover: hover) {
-  .eden-checkbox:hover {
+  .eden-checkbox:hover:not(:disabled) {
     border-color: var(--eden-color-accent-primary);
     background: var(--eden-color-bg-glass-strong);
   }
@@ -244,6 +244,11 @@
   outline-offset: 2px;
 }
 
+.eden-checkbox:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ===== Radio ===== */
 .eden-radio {
   appearance: none;
@@ -263,7 +268,7 @@
 }
 
 @media (hover: hover) {
-  .eden-radio:hover {
+  .eden-radio:hover:not(:disabled) {
     border-color: var(--eden-color-accent-primary);
     background: var(--eden-color-bg-glass-strong);
   }
@@ -289,6 +294,11 @@
 .eden-radio:focus-visible {
   outline: 2px solid var(--eden-color-accent-primary);
   outline-offset: 2px;
+}
+
+.eden-radio:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ===== Toggle Switch ===== */
@@ -323,7 +333,7 @@
 }
 
 @media (hover: hover) {
-  .eden-toggle:hover {
+  .eden-toggle:hover:not(:disabled) {
     border-color: var(--eden-color-accent-primary);
   }
 }
@@ -341,6 +351,11 @@
 .eden-toggle:focus-visible {
   outline: 2px solid var(--eden-color-accent-primary);
   outline-offset: 2px;
+}
+
+.eden-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ===== Slider ===== */
