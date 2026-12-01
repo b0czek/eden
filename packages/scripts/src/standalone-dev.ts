@@ -11,6 +11,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { AppManifest, EdenSeedConfig } from "@edenapp/types";
+import { type PackageManager, runScriptArgs } from "./package-manager";
 
 const PROTOCOL_VERSION = 1;
 const READY_TIMEOUT_MS = 30_000;
@@ -246,8 +247,18 @@ async function resolveFrontend(
     const cwd = path.resolve(appDirectory, relative);
     const pkg = await readPackageJson(cwd);
     if (typeof pkg?.scripts?.dev === "string") {
+      const packageManager = packageManagerFor(cwd);
       return {
-        command: `${packageManagerFor(cwd)} run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
+        command: [
+          packageManager,
+          ...runScriptArgs(packageManager, "dev", [
+            "--host",
+            "127.0.0.1",
+            "--port",
+            String(port),
+            "--strictPort",
+          ]),
+        ].join(" "),
         cwd,
         url: `http://127.0.0.1:${port}`,
       };
@@ -478,7 +489,7 @@ async function readPackageJson(
     return undefined;
   }
 }
-function packageManagerFor(directory: string): string {
+function packageManagerFor(directory: string): PackageManager {
   if (require("node:fs").existsSync(path.join(directory, "pnpm-lock.yaml")))
     return "pnpm";
   if (require("node:fs").existsSync(path.join(directory, "yarn.lock")))

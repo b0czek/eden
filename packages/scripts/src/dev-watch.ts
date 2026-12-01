@@ -9,6 +9,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { type AppSource, loadConfig } from "./config";
+import { type PackageManager, runScriptArgs } from "./package-manager";
 
 interface HotReloadEnabledState {
   apps: string[];
@@ -29,8 +30,6 @@ interface DevServer {
   process?: ChildProcess;
   stopping?: Promise<void>;
 }
-
-type PackageManager = "pnpm" | "yarn" | "npm";
 
 const HOT_RELOAD_DIR = ".eden-hot-reload";
 const ENABLED_FILE = "enabled.json";
@@ -174,16 +173,13 @@ export async function devWatch(
     console.log(`🚀 Starting ${appId} at ${url}`);
     const child = spawn(
       packageManager,
-      [
-        "run",
-        "dev",
-        "--",
+      runScriptArgs(packageManager, "dev", [
         "--host",
         "127.0.0.1",
         "--port",
         String(port),
         "--strictPort",
-      ],
+      ]),
       {
         cwd: target.devDir,
         stdio: ["ignore", "pipe", "pipe"],
