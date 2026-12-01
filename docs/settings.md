@@ -117,7 +117,8 @@ Settings shows each text of a node one time:
 | Node | Text placement |
 | --- | --- |
 | Status | `label`, `description`, and `detail` at the start; `value` and `badge` at the end |
-| Toggle and input | `label` and `description` next to the control; `label` names the control |
+| Toggle | `label` and `description` next to the toggle; `label` names the toggle and `description` is linked to it |
+| Input | `label` and `description` next to the control; `label` names the control (for a radio input, the group) |
 | Button | `label` on the button; `description` next to the button and linked to it |
 | Dialog | `label` and `description` next to the button, linked to it; `buttonLabel` on the button |
 | Collection | `label` and `description` above the items; each item's text next to its row nodes |

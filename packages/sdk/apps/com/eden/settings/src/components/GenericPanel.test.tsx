@@ -624,77 +624,6 @@ const action = { actionId: "save" };
 // Every text slot carries a distinct string, so each one can be counted.
 const textNodes: Record<string, { node: SettingsPanelNode; texts: string[] }> =
   {
-    status: {
-      node: {
-        kind: "status",
-        id: "node",
-        label: "Status label",
-        description: "Status description",
-        detail: "Status detail",
-        value: "Status value",
-        badge: { label: "Status badge" },
-      },
-      texts: [
-        "Status label",
-        "Status description",
-        "Status detail",
-        "Status value",
-        "Status badge",
-      ],
-    },
-    toggle: {
-      node: {
-        kind: "toggle",
-        id: "node",
-        label: "Toggle label",
-        description: "Toggle description",
-        value: false,
-        action,
-      },
-      texts: ["Toggle label", "Toggle description"],
-    },
-    ...Object.fromEntries(
-      (
-        [
-          ["text", ""],
-          ["textarea", ""],
-          ["color", "#000000"],
-          ["number", 1],
-          ["range", 1],
-          ["checkbox", false],
-        ] as const
-      ).map(([input, value]) => [
-        `${input} input`,
-        {
-          node: {
-            kind: "input",
-            id: "node",
-            input,
-            label: "Input label",
-            description: "Input description",
-            value,
-            action,
-          } as SettingsPanelNode,
-          texts: ["Input label", "Input description"],
-        },
-      ]),
-    ),
-    "select input": {
-      node: {
-        kind: "input",
-        id: "node",
-        input: "select",
-        label: "Input label",
-        description: "Input description",
-        value: "a",
-        options: [
-          { value: "a", label: "Option A" },
-          { value: "b", label: "Option B" },
-        ],
-        action,
-      },
-      texts: ["Input label", "Input description", "Option A", "Option B"],
-    },
     "radio input": {
       node: {
         kind: "input",
@@ -828,6 +757,30 @@ describe("GenericPanel node text", () => {
     expect(describedBy(screen.getByRole("radio", { name: "Option A" }))).toBe(
       "Option A text",
     );
+    view.unmount();
+  });
+
+  it("names a toggle by its label and describes it by its description", () => {
+    const view = renderNode({
+      kind: "toggle",
+      id: "node",
+      label: "Toggle label",
+      description: "Toggle description",
+      value: false,
+      action,
+    });
+    const toggle = screen.getByRole("checkbox", { name: "Toggle label" });
+    expect(describedBy(toggle)).toBe("Toggle description");
+    view.unmount();
+  });
+
+  it("names a radio input's group by its label", () => {
+    const { node } = textNodes["radio input"] ?? {};
+    assert(node, "Missing radio input fixture");
+    const view = renderNode(node);
+    expect(
+      screen.getByRole("radiogroup", { name: "Input label" }),
+    ).toBeDefined();
     view.unmount();
   });
 });

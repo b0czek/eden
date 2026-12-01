@@ -109,7 +109,7 @@ export default function FieldControl(props: FieldControlProps) {
                   ? `${props.inputId}/option:${index()}`
                   : undefined;
               return (
-                <div>
+                <div class="settings-radio-choice">
                   <label class="eden-radio-option">
                     <input
                       ref={syncControl}
