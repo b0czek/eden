@@ -279,6 +279,36 @@ Password fields belong in dialogs and cannot have a provider-supplied initial va
 Settings clears password drafts after submission attempts, close, replacement, and unmount.
 Never return passwords in a panel snapshot.
 
+## Check entered values
+
+Give an input node or a dialog field `validation` rules.
+Settings checks them before it sends a value and shows a message next to the field.
+The rules have the meaning of the HTML attributes with the same names:
+
+| Rule | A value is accepted when |
+| --- | --- |
+| `required` | It is not empty. An empty text is not a value. |
+| `minLength`, `maxLength` | Its text length is in the limits. |
+| `pattern` | The regular expression matches the whole text. Settings compiles it with the `v` flag and ignores a pattern that does not compile. |
+| `min`, `max` | The number is in the limits. |
+| `step` | The number is a multiple of `step` above `min`, or above 0 without `min`. |
+
+An empty text field that is not `required` is accepted without other checks.
+A number field never sends an empty value as 0 or `null`:
+
+- Text that is not a number shows "Enter a number." and is not sent.
+- An empty `required` field shows the required message.
+- An empty optional input node shows the panel's value again.
+- An empty optional dialog field is not included in `fields`.
+
+A rejected value stays in the field so the operator can correct it.
+
+Action input schemas are a separate check that Eden does before it calls your handler.
+Their rules keep their own meaning:
+a `pattern` must match part of the text, so use `^` and `$` to match all of it,
+and `required` accepts any value that is present, including an empty text.
+Use both: view rules give the operator early feedback, and action schemas protect the handler.
+
 ## Group panels
 
 Register a parent before its children. Set each child's `parentId` to the parent registration's `panelId`.

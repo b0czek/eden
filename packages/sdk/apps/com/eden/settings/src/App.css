@@ -180,7 +180,7 @@ body {
 
 .field-error {
   color: var(--eden-color-danger);
-  font-size: var(--eden-font-size-sm);
+  font-size: var(--eden-font-size-base);
 }
 
 .setting-row {
