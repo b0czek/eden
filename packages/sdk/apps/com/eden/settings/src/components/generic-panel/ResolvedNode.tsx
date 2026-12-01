@@ -19,7 +19,7 @@ export interface ResolvedNodeProps {
   node: SettingsPanelNode | SettingsPanelRowNode;
   path: string;
   inheritedDisabled?: boolean;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
 }
 
@@ -78,12 +78,15 @@ const ButtonNode = (props: {
         aria-describedby={descriptionId()}
         disabled={props.disabled || props.busy}
         onClick={() =>
-          void confirmed(nodeConfirmation(props.node), () =>
-            props.onAction(
-              props.path,
-              props.node.action.actionId,
-              withParams(props.node.action),
-            ),
+          void confirmed(
+            nodeConfirmation(props.node),
+            () =>
+              props.onAction(
+                props.path,
+                props.node.action.actionId,
+                withParams(props.node.action),
+              ),
+            () => !props.disabled && !props.busy,
           )
         }
       >

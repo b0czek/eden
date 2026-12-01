@@ -1,5 +1,5 @@
 import { createDialogs, DialogHost } from "@edenapp/solid-kit/dialogs";
-import { createContext, type JSX, useContext } from "solid-js";
+import { createContext, type JSX, onCleanup, useContext } from "solid-js";
 
 /** What the operator must accept before an action runs. */
 export interface ActionConfirmation {
@@ -35,18 +35,26 @@ export function ActionConfirmationProvider(props: { children: JSX.Element }) {
 
 /**
  * Returns a runner that asks for `confirmation`, when there is one, before it
- * starts `action`. The runner resolves to `undefined` when the operator
- * declines.
+ * starts `action`. The view can change while the dialog is open, so after the
+ * operator accepts, the action starts only if the calling component is still
+ * mounted and `allowed` still holds. The runner resolves to `undefined` when
+ * the action did not start.
  */
 export function useConfirmedAction() {
   const confirm = useContext(ConfirmContext);
   if (!confirm)
     throw new Error("useConfirmedAction requires ActionConfirmationProvider");
+  let mounted = true;
+  onCleanup(() => {
+    mounted = false;
+  });
   return async <T,>(
     confirmation: ActionConfirmation | undefined,
     action: () => Promise<T>,
+    allowed: () => boolean = () => true,
   ): Promise<T | undefined> => {
     if (confirmation && !(await confirm(confirmation))) return undefined;
+    if (!mounted || !allowed()) return undefined;
     return action();
   };
 }

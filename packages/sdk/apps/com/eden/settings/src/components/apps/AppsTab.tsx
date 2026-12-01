@@ -40,7 +40,7 @@ type Selection = { kind: "app" | "dlc"; id: string };
 
 const AppsTab: Component<{
   panel: SettingsPanelAppsSnapshot;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
 }> = (props) => {
   const [selection, setSelection] = createSignal<Selection | null>(null);
@@ -84,8 +84,10 @@ const AppsTab: Component<{
     });
   const confirmed = useConfirmedAction();
   const uninstall = (packageId: string, confirmation: ActionConfirmation) =>
-    void confirmed(confirmation, () =>
-      run("uninstall-package", { packageId }),
+    void confirmed(
+      confirmation,
+      () => run("uninstall-package", { packageId }),
+      () => !props.busyActions().has("apps/uninstall-package"),
     ).then((result) => {
       if (result?.success) setSelection(null);
     });
@@ -224,7 +226,9 @@ const AppsTab: Component<{
                     <>
                       <p>{t("settings.apps.uninstallCascade")}</p>
                       <ul>
-                        <For each={childNames}>{(name) => <li>{name}</li>}</For>
+                        {childNames.map((name) => (
+                          <li>{name}</li>
+                        ))}
                       </ul>
                     </>
                   ) : (

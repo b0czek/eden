@@ -5,7 +5,11 @@ import {
 } from "./field-rules";
 
 describe("settings field rules", () => {
-  it.each<[unknown, SettingsFieldRules, SettingsFieldIssue | undefined]>([
+  it.each<
+    [unknown, SettingsFieldRules | undefined, SettingsFieldIssue | undefined]
+  >([
+    [Number.NaN, undefined, { code: "number" }],
+    [Number.NaN, { min: 0 }, { code: "number" }],
     [undefined, { required: true }, { code: "required" }],
     [null, { required: true }, { code: "required" }],
     ["", { required: true }, { code: "required" }],

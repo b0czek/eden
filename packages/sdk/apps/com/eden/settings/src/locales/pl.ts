@@ -21,6 +21,7 @@ export const pl = {
       session_changed: "Sesja uległa zmianie",
     },
     validation: {
+      number: "Wpisz liczbę.",
       required: "To pole jest wymagane.",
       minLength: "Wprowadź co najmniej {count} znaków.",
       maxLength: "Wprowadź nie więcej niż {count} znaków.",

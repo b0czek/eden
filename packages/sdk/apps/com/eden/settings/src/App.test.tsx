@@ -214,7 +214,7 @@ describe("Settings app transport", () => {
       title: id,
       source: "host" as const,
     });
-    const snapshot = (id: string) => ({
+    const snapshot = (id: string, state = "Pending") => ({
       panel: {
         ...summary(id),
         renderer: "generic",
@@ -223,22 +223,34 @@ describe("Settings app transport", () => {
             {
               id: "main",
               nodes: [
+                { kind: "status", id: "state", label: "State", value: state },
                 {
                   kind: "button",
                   id: "apply",
                   label: `Apply ${id}`,
                   action: { actionId: "apply" },
                 },
+                {
+                  kind: "button",
+                  id: "check",
+                  label: `Check ${id}`,
+                  action: { actionId: "check" },
+                },
               ],
             },
           ],
         },
-        actions: [{ id: "apply", authorized: true }],
+        actions: [
+          { id: "apply", authorized: true },
+          { id: "check", authorized: true },
+        ],
       },
     });
     const mount = (
       panel: (id: string) => Promise<unknown>,
-      action: () => Promise<unknown> = async () => ({ success: true }),
+      action: (args: { actionId: string }) => Promise<unknown> = async () => ({
+        success: true,
+      }),
     ) => {
       let changed:
         | ((event?: EventData<"settings/panels-changed">) => Promise<void>)
@@ -250,7 +262,8 @@ describe("Settings app transport", () => {
             return { panels: [summary("first"), summary("second")] };
           if (command === "settings/panel")
             return panel((args as { panelId: string }).panelId);
-          if (command === "settings/action") return action();
+          if (command === "settings/action")
+            return action(args as { actionId: string });
           throw new Error(`Unexpected command ${command}`);
         }),
         subscribe: vi.fn(async (_event, callback) => {
@@ -281,6 +294,66 @@ describe("Settings app transport", () => {
       await fireEvent.click(view.getByText("second"));
       await view.findByText("Apply second");
       expect(view.queryByRole("alert")).toBeNull();
+    });
+
+    it("keeps an action busy across a return to its panel and shows the state after it", async () => {
+      let applied = false;
+      let release: (() => void) | undefined;
+      const { view } = mount(
+        async (id) => snapshot(id, applied ? "Applied" : "Pending"),
+        async () => {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          applied = true;
+          return { success: true };
+        },
+      );
+      await waitFor(() => expect(view.getByText("first")).toBeTruthy());
+      await fireEvent.click(view.getByText("first"));
+      await fireEvent.click(await view.findByText("Apply first"));
+      await fireEvent.click(view.getByText("second"));
+      await view.findByText("Apply second");
+      await fireEvent.click(view.getByText("first"));
+
+      const apply = (await view.findByText("Apply first")) as HTMLButtonElement;
+      expect(apply.disabled).toBe(true);
+      release?.();
+      await waitFor(() => expect(apply.disabled).toBe(false));
+      expect(view.getByText("Applied")).toBeTruthy();
+    });
+
+    it("keeps a failure when another action of the panel succeeds later", async () => {
+      let releaseApply: (() => void) | undefined;
+      const { view } = mount(
+        async (id) => snapshot(id),
+        async ({ actionId }) => {
+          if (actionId === "check")
+            return {
+              success: false,
+              error: { code: "action_failed", message: "Failed" },
+            };
+          await new Promise<void>((resolve) => {
+            releaseApply = resolve;
+          });
+          return { success: true };
+        },
+      );
+      await waitFor(() => expect(view.getByText("first")).toBeTruthy());
+      await fireEvent.click(view.getByText("first"));
+      await fireEvent.click(await view.findByText("Apply first"));
+      await fireEvent.click(view.getByText("Check first"));
+      expect((await view.findByRole("alert")).textContent).toBe(
+        "Operation failed",
+      );
+
+      releaseApply?.();
+      await waitFor(() =>
+        expect(
+          (view.getByText("Apply first") as HTMLButtonElement).disabled,
+        ).toBe(false),
+      );
+      expect(view.getByRole("alert").textContent).toBe("Operation failed");
     });
 
     it("keeps one panel read in flight and queues one for concurrent changes", async () => {

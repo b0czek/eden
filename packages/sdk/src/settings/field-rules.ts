@@ -21,6 +21,7 @@ export interface SettingsFieldRules {
 }
 
 export type SettingsFieldIssue =
+  | { code: "number" }
   | { code: "required" }
   | { code: "minLength"; limit: number }
   | { code: "maxLength"; limit: number }
@@ -45,6 +46,9 @@ export function checkSettingsFieldValue(
   value: unknown,
   rules: SettingsFieldRules | undefined,
 ): SettingsFieldIssue | undefined {
+  // A number field whose text is not a number, under any rules.
+  if (typeof value === "number" && !Number.isFinite(value))
+    return { code: "number" };
   if (!rules) return undefined;
   if (value === undefined || value === null)
     return rules.required ? { code: "required" } : undefined;

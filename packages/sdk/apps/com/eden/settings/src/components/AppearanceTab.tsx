@@ -47,7 +47,7 @@ const WallpaperGrid: Component<{
 
 const AppearanceTab: Component<{
   panel: SettingsPanelAppearanceSnapshot;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
 }> = (props) => {
   const data = () => props.panel.data as unknown as AppearancePanelData;

@@ -18,11 +18,10 @@ import { coalesce } from "./coalesce";
 import SettingsContent from "./components/SettingsContent";
 import SettingsSidebar from "./components/SettingsSidebar";
 import { initLocale } from "./i18n";
+import { createPanelActions } from "./panelActions";
 import { createPanelVisit } from "./panelVisit";
 import type { PanelAction } from "./types";
 import "./App.css";
-
-const noBusyActions = new Set<string>();
 
 const App: Component = () => {
   const [catalog, setCatalog] = createSignal<SettingsPanelSummary[]>([]);
@@ -37,6 +36,7 @@ const App: Component = () => {
     const panelId = selectedPanelId();
     return panelId ? untrack(() => createPanelVisit(panelId)) : null;
   });
+  const actions = createPanelActions();
 
   const loadBranding = async () => {
     try {
@@ -93,7 +93,20 @@ const App: Component = () => {
 
   const runAction: PanelAction = async (instancePath, actionId, invocation) => {
     const current = visit();
-    if (current) return current.runAction(instancePath, actionId, invocation);
+    if (current) {
+      const { panelId } = current;
+      current.beginAction();
+      return actions.run(
+        panelId,
+        instancePath,
+        actionId,
+        invocation,
+        async (result) => {
+          const latest = visit();
+          if (latest?.panelId === panelId) await latest.settleAction(result);
+        },
+      );
+    }
     return {
       success: false,
       error: {
@@ -124,7 +137,7 @@ const App: Component = () => {
           loadedPanel={() => visit()?.panel() ?? null}
           panelError={() => catalogError() ?? visit()?.error() ?? null}
           operationError={() => visit()?.actionError() ?? null}
-          busyActions={() => visit()?.busyActions() ?? noBusyActions}
+          busyActions={() => actions.busy(selectedPanelId())}
           onAction={runAction}
           onSelect={setSelectedPanelId}
           onRetry={retry}

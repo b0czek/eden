@@ -16,7 +16,7 @@ interface SettingsContentProps {
   loadedPanel: Accessor<LoadedPanel | null>;
   panelError: Accessor<SettingsPanelError | null>;
   operationError: Accessor<SettingsPanelError | null>;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
   onSelect: (panelId: string) => void;
   onRetry: () => Promise<void>;
@@ -24,7 +24,7 @@ interface SettingsContentProps {
 
 const PanelRenderer: Component<{
   panel: LoadedPanel;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
 }> = (props) => {
   switch (props.panel.renderer) {

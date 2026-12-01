@@ -21,6 +21,7 @@ export const en = {
       session_changed: "Session changed",
     },
     validation: {
+      number: "Enter a number.",
       required: "This field is required.",
       minLength: "Enter at least {count} characters.",
       maxLength: "Enter no more than {count} characters.",

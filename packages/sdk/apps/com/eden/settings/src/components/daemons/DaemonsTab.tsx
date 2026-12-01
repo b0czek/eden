@@ -19,7 +19,7 @@ interface DaemonsPanelData {
 
 export default function DaemonsTab(props: {
   panel: SettingsPanelDaemonsSnapshot;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
 }) {
   const [selectedId, setSelectedId] = createSignal<string | null>(null);

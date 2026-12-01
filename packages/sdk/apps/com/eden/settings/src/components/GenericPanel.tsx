@@ -12,7 +12,7 @@ import { localized } from "./generic-panel/utils";
 
 interface GenericPanelProps {
   panel: SettingsPanelGenericSnapshot;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
 }
 

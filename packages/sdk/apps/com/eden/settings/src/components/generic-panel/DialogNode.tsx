@@ -117,6 +117,14 @@ export default function DialogNode(props: DialogNodeProps) {
         continue;
       }
       const raw = data.get(field.id);
+      if (field.input === "number" || field.input === "range") {
+        // The browser reports text that is not a number as an empty value.
+        const control = form.elements.namedItem(field.id);
+        if (control instanceof HTMLInputElement && control.validity.badInput) {
+          fields[field.id] = Number.NaN;
+          continue;
+        }
+      }
       if (
         typeof raw !== "string" ||
         ((field.input === "number" || field.input === "range") && raw === "")

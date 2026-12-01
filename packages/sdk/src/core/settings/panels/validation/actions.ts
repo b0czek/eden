@@ -26,6 +26,8 @@ const invocationSchema = v.strictObject({
 
 const issueMessage = (issue: SettingsFieldIssue): string => {
   switch (issue.code) {
+    case "number":
+      return "Expected a number.";
     case "required":
       return "This value is required.";
     case "minLength":

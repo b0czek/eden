@@ -11,6 +11,8 @@ import { t } from "../../i18n";
 
 const issueMessage = (issue: SettingsFieldIssue): string => {
   switch (issue.code) {
+    case "number":
+      return t("settings.validation.number");
     case "required":
       return t("settings.validation.required");
     case "minLength":

@@ -8,7 +8,7 @@ import { badgeClass, localized } from "./utils";
 interface CollectionNodeProps {
   node: SettingsPanelCollectionNode;
   path: string;
-  busyActions: Accessor<Set<string>>;
+  busyActions: Accessor<ReadonlySet<string>>;
   onAction: PanelAction;
 }
 
