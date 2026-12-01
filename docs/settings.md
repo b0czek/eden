@@ -121,11 +121,13 @@ Changing a node's kind resets its local component state.
 
 Settings limits the panel and catalog reads that refreshes and actions cause:
 
-- Only one read of the selected panel and one read of the catalog run at a time.
+- Only one read of each panel and one read of the catalog run at a time.
 - Requests made during a read share one next read.
   That read starts after the current read ends,
   so a read requested after an action or invalidation shows the state after it.
 - A failed read does not stop the next read.
+- A slow read of one panel does not delay reads of other panels.
+  Settings shows only the selected panel's loading state and read results.
 
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.

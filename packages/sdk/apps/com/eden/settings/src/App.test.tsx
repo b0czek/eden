@@ -217,7 +217,12 @@ describe("Settings app reads", () => {
     const inFlight = { panel: 0, catalog: 0 };
     const maxInFlight = { panel: 0, catalog: 0 };
     const held: Array<() => void> = [];
-    const state = { enabled: false, hold: false };
+    const state = {
+      enabled: false,
+      hold: false,
+      generalTitle: "General",
+      hung: new Set<string>(),
+    };
     let changed:
       | ((event?: EventData<"settings/panels-changed">) => Promise<void>)
       | undefined;
@@ -243,10 +248,10 @@ describe("Settings app reads", () => {
       }
     };
 
-    const panel = (enabled: boolean) => ({
+    const panel = (id: string, title: string, enabled: boolean) => ({
       panel: {
-        id: "eden.general",
-        title: "General",
+        id,
+        title,
         source: "eden",
         renderer: "generic",
         view: {
@@ -257,7 +262,7 @@ describe("Settings app reads", () => {
                 {
                   kind: "toggle",
                   id: "enabled",
-                  label: "Enabled",
+                  label: `${title} enabled`,
                   value: enabled,
                   action: { actionId: "toggle" },
                 },
@@ -274,11 +279,20 @@ describe("Settings app reads", () => {
         if (command === "system/branding") return { name: "Eden" };
         if (command === "settings/panels") {
           return read("catalog", () => ({
-            panels: [{ id: "eden.general", title: "General", source: "eden" }],
+            panels: [
+              { id: "eden.general", title: state.generalTitle, source: "eden" },
+              { id: "eden.sound", title: "Sound", source: "eden" },
+            ],
           }));
         }
         if (command === "settings/panel") {
-          return read("panel", () => panel(state.enabled));
+          const { panelId } = args as { panelId: string };
+          if (state.hung.has(panelId)) return new Promise(() => {});
+          return read("panel", () =>
+            panelId === "eden.sound"
+              ? panel(panelId, "Sound", false)
+              : panel(panelId, "General", state.enabled),
+          );
         }
         if (command === "settings/action") {
           state.enabled = (
@@ -311,25 +325,38 @@ describe("Settings app reads", () => {
     const view = render(() => <App />);
     await waitFor(() => expect(host.subscribed()).toBe(true));
     await fireEvent.click(view.getByText("General"));
-    await waitFor(() => expect(view.getByText("Enabled")).toBeTruthy());
+    await waitFor(() => expect(view.getByText("General enabled")).toBeTruthy());
     const toggle = () =>
       view.container.querySelector<HTMLInputElement>('input[type="checkbox"]');
     return { view, toggle };
   };
 
   it.each([
-    ["panel", { reason: "state", panelId: "eden.general" }],
-    ["catalog", { reason: "catalog" }],
+    [
+      "panel",
+      { reason: "state", panelId: "eden.general" },
+      (view: ReturnType<typeof render>) =>
+        view.container.querySelector<HTMLInputElement>('input[type="checkbox"]')
+          ?.checked === true,
+    ],
+    [
+      "catalog",
+      { reason: "catalog" },
+      (view: ReturnType<typeof render>) =>
+        view.queryByText("General settings") !== null,
+    ],
   ] as const)(
     "shares one queued %s read among invalidations made during a read",
-    async (resource, event) => {
+    async (resource, event, showsLatest) => {
       const host = createHost();
-      await openPanel(host);
+      const { view } = await openPanel(host);
       const before = host.reads[resource];
 
       host.state.hold = true;
       host.invalidate(event);
-      await waitFor(() => expect(host.reads[resource]).toBe(before + 1));
+      await waitFor(() => expect(host.held).toHaveLength(1));
+      host.state.enabled = true;
+      host.state.generalTitle = "General settings";
       host.invalidate(event);
       host.invalidate(event);
       host.invalidate(event);
@@ -338,13 +365,24 @@ describe("Settings app reads", () => {
 
       host.state.hold = false;
       host.held.shift()?.();
-      await waitFor(() => expect(host.reads[resource]).toBe(before + 2));
-      for (const release of host.held.splice(0)) release();
+      await waitFor(() => expect(showsLatest(view)).toBe(true));
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(host.reads[resource]).toBe(before + 2);
       expect(host.maxInFlight[resource]).toBe(1);
+      expect(showsLatest(view)).toBe(true);
     },
   );
+
+  it("shows another panel while a read of the previous panel is pending", async () => {
+    const host = createHost();
+    host.state.hung.add("eden.general");
+    const view = render(() => <App />);
+    await waitFor(() => expect(host.subscribed()).toBe(true));
+    await fireEvent.click(view.getByText("General"));
+
+    await fireEvent.click(view.getByText("Sound"));
+    await waitFor(() => expect(view.getByText("Sound enabled")).toBeTruthy());
+  });
 
   it("reads the panel again after an action instead of using an older read", async () => {
     const host = createHost();

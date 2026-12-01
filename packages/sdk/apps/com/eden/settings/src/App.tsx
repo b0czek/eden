@@ -24,7 +24,9 @@ const App: Component = () => {
   );
   const [loadedPanel, setLoadedPanel] = createSignal<LoadedPanel | null>(null);
   const [loadingCatalog, setLoadingCatalog] = createSignal(true);
-  const [loadingPanel, setLoadingPanel] = createSignal(false);
+  const [loadingPanelIds, setLoadingPanelIds] = createSignal<
+    ReadonlySet<string>
+  >(new Set());
   const [panelError, setPanelError] = createSignal<SettingsPanelError | null>(
     null,
   );
@@ -32,7 +34,6 @@ const App: Component = () => {
     createSignal<SettingsPanelError | null>(null);
   const [busyActions, setBusyActions] = createSignal<Set<string>>(new Set());
   const [brandName, setBrandName] = createSignal("Eden");
-  let panelLoadingRequested = false;
 
   const loadBranding = async () => {
     try {
@@ -66,18 +67,28 @@ const App: Component = () => {
     }
   });
 
-  const readSelectedPanel = coalesce(async () => {
-    const showLoading = panelLoadingRequested;
-    panelLoadingRequested = false;
+  // Each panel has its own read queue and loading flag, so a slow read of one
+  // panel does not delay reads of another.
+  const panelReaders = new Map<string, () => Promise<void>>();
+  const panelLoadingRequests = new Set<string>();
+  const setPanelLoading = (panelId: string, loading: boolean) =>
+    setLoadingPanelIds((current) => {
+      if (current.has(panelId) === loading) return current;
+      const next = new Set(current);
+      if (loading) next.add(panelId);
+      else next.delete(panelId);
+      return next;
+    });
+  const loadingPanel = () => {
     const panelId = selectedPanelId();
-    if (!panelId) {
-      setLoadedPanel(null);
-      if (showLoading && !panelLoadingRequested) setLoadingPanel(false);
-      return;
-    }
+    return panelId !== null && loadingPanelIds().has(panelId);
+  };
 
-    setPanelError(null);
+  const readPanel = async (panelId: string) => {
+    const showLoading = panelLoadingRequests.delete(panelId);
     try {
+      if (selectedPanelId() !== panelId) return;
+      setPanelError(null);
       const response: SettingsPanelResponse =
         await eden.settings.panel(panelId);
       if (selectedPanelId() !== panelId) return;
@@ -100,16 +111,32 @@ const App: Component = () => {
         message: "The settings panel could not be loaded.",
       });
     } finally {
-      if (showLoading && !panelLoadingRequested) setLoadingPanel(false);
+      if (showLoading && !panelLoadingRequests.has(panelId)) {
+        setPanelLoading(panelId, false);
+      }
     }
-  });
+  };
 
-  const loadSelectedPanel = (showLoading = true) => {
+  const loadPanel = (panelId: string, showLoading = true) => {
     if (showLoading) {
-      panelLoadingRequested = true;
-      setLoadingPanel(true);
+      panelLoadingRequests.add(panelId);
+      setPanelLoading(panelId, true);
     }
-    return readSelectedPanel();
+    let reader = panelReaders.get(panelId);
+    if (!reader) {
+      reader = coalesce(() => readPanel(panelId));
+      panelReaders.set(panelId, reader);
+    }
+    return reader();
+  };
+
+  const loadSelectedPanel = async (showLoading = true) => {
+    const panelId = selectedPanelId();
+    if (!panelId) {
+      setLoadedPanel(null);
+      return;
+    }
+    await loadPanel(panelId, showLoading);
   };
 
   const refresh = async (change?: EventData<"settings/panels-changed">) => {
@@ -173,7 +200,7 @@ const App: Component = () => {
     } finally {
       // An action is never retried. State is always read again because the
       // operation may have completed before its response failed.
-      await loadSelectedPanel(false);
+      await loadPanel(panelId, false);
       setBusyActions((current) => {
         const next = new Set(current);
         next.delete(instancePath);
