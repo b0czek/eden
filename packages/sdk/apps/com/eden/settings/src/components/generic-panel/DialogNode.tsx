@@ -26,6 +26,8 @@ interface DialogNodeProps {
   disabled: boolean;
   /** Shown while the node itself is disabled. */
   reason?: SettingsPanelLocalizedText;
+  /** False when the enclosing item shows the reason instead of the node. */
+  showReason: boolean;
   /** The elements that say why the control is disabled. */
   reasonId?: string;
   busy: boolean;
@@ -192,7 +194,7 @@ export default function DialogNode(props: DialogNodeProps) {
 
   return (
     <>
-      <Show when={props.reason}>
+      <Show when={props.showReason && props.reason}>
         <div class="setting-info">
           <DisabledReason
             id={`${props.path}-disabled-reason`}

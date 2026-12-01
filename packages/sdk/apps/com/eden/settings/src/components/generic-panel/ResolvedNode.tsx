@@ -26,6 +26,11 @@ export interface ResolvedNodeProps {
   inheritedDisabled?: boolean;
   /** The element that says why the enclosing item is disabled. */
   inheritedReasonId?: string;
+  /**
+   * Set when the enclosing item shows this node's disabled reason: the ID of
+   * that text. The node then refers to it and does not show the reason itself.
+   */
+  ownReasonId?: string;
   busyActions: Accessor<Set<string>>;
   onAction: PanelAction;
 }
@@ -206,9 +211,11 @@ const NodeByKind = (props: ResolvedNodeProps) => {
     "disabled" in props.node && props.node.disabled === true
       ? props.node.disabledReason
       : undefined;
+  const shownReason = () =>
+    props.ownReasonId === undefined ? reason() : undefined;
   const reasonId = () =>
     describedBy(
-      disabledReasonId(props.path, reason()),
+      props.ownReasonId ?? disabledReasonId(props.path, reason()),
       props.inheritedReasonId,
     );
   switch (props.node.kind) {
@@ -221,7 +228,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
-          reason={reason()}
+          reason={shownReason()}
           reasonId={reasonId()}
           onAction={props.onAction}
         />
@@ -233,7 +240,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
-          reason={reason()}
+          reason={shownReason()}
           reasonId={reasonId()}
           onAction={props.onAction}
         />
@@ -245,7 +252,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           path={props.path}
           busy={busy()}
           disabled={disabled()}
-          reason={reason()}
+          reason={shownReason()}
           reasonId={reasonId()}
           onAction={props.onAction}
         />
@@ -258,6 +265,7 @@ const NodeByKind = (props: ResolvedNodeProps) => {
           busy={busy()}
           disabled={disabled()}
           reason={reason()}
+          showReason={props.ownReasonId === undefined}
           reasonId={reasonId()}
           onAction={props.onAction}
         />

@@ -795,6 +795,68 @@ describe("GenericPanel", () => {
     view.unmount();
   });
 
+  it("states each distinct reason of a list item's controls once on the item", () => {
+    const offline = "Restart offline to change ports.";
+    const managed = "Managed by the controller.";
+    const view = render(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "collection",
+                  id: "ports",
+                  label: "Ports",
+                  items: [
+                    {
+                      id: "eth0",
+                      title: "eth0",
+                      nodes: [
+                        {
+                          kind: "button",
+                          id: "use",
+                          label: "Use",
+                          disabled: true,
+                          disabledReason: offline,
+                          action: { actionId: "use" },
+                        },
+                        dialogNode({ disabled: true, disabledReason: offline }),
+                        {
+                          kind: "toggle",
+                          id: "dhcp",
+                          label: "DHCP",
+                          value: false,
+                          disabled: true,
+                          disabledReason: managed,
+                          action: { actionId: "dhcp" },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={vi.fn<PanelAction>()}
+      />
+    ));
+    expect(view.getAllByText(offline)).toHaveLength(1);
+    expect(view.getAllByText(managed)).toHaveLength(1);
+    for (const control of [
+      view.getByRole("button", { name: "Use" }),
+      view.getByRole("button", { name: "Rename" }),
+    ])
+      expect(description(control)).toEqual([offline]);
+    expect(description(view.getByRole("checkbox", { name: "DHCP" }))).toEqual([
+      managed,
+    ]);
+    view.unmount();
+  });
+
   it("states by an open dialog's submit button why its node became disabled", async () => {
     const [disabled, setDisabled] = createSignal(false);
     const view = render(() => (

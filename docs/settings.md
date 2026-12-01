@@ -194,6 +194,7 @@ Settings applies these rules:
 | A disabled node has a reason | Settings shows the reason as text with the control. The control's description refers to that text. The reason is not part of the control's label. |
 | A node is not disabled | Settings does not show its reason. |
 | A disabled collection item has a reason | Settings shows the reason once on the item. Each control in the item refers to it. |
+| A disabled control in a collection item has a reason | Settings shows the reason under the item's title, not next to the control. Settings shows each different reason of an item one time. Each control refers to the text of its reason. |
 | A dialog node becomes disabled while its dialog is open | Settings also shows the node's reason next to the dialog's submit button. |
 | The user does not have an action's grant | Eden disables the node and adds a standard reason. A node that the provider already disabled keeps the provider's reason. |
 

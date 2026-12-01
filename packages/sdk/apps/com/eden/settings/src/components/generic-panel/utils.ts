@@ -21,4 +21,4 @@ export const disabledReasonId = (
 
 /** Joins the IDs of the elements that describe a control. */
 export const describedBy = (...ids: (string | undefined)[]) =>
-  ids.filter(Boolean).join(" ") || undefined;
+  [...new Set(ids.filter(Boolean))].join(" ") || undefined;
