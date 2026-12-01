@@ -208,3 +208,99 @@ describe("Settings app transport", () => {
     );
   });
 });
+
+describe("Settings app reads", () => {
+  const createHost = () => {
+    const host = { reads: 0, inFlight: 0, maxInFlight: 0, version: 1 };
+    const held: Array<() => void> = [];
+    const hung = new Set<string>();
+    let hold = false;
+    let changed: ((event: unknown) => Promise<void>) | undefined;
+
+    const panel = (id: string, label: string) => ({
+      panel: {
+        id,
+        title: id,
+        source: "eden",
+        renderer: "generic",
+        view: {
+          sections: [
+            {
+              id: "main",
+              nodes: [{ kind: "toggle", id: "on", label, value: false }],
+            },
+          ],
+        },
+        actions: [],
+      },
+    });
+
+    window.edenAPI = {
+      shellCommand: vi.fn(async (command: string, args: unknown) => {
+        if (command === "system/branding") return { name: "Eden" };
+        if (command === "settings/panels") {
+          return {
+            panels: [
+              { id: "eden.general", title: "General", source: "eden" },
+              { id: "eden.sound", title: "Sound", source: "eden" },
+            ],
+          };
+        }
+        const { panelId } = args as { panelId: string };
+        if (hung.has(panelId)) return new Promise(() => {});
+        if (panelId === "eden.sound") return panel(panelId, "Sound panel");
+        host.reads += 1;
+        host.inFlight += 1;
+        host.maxInFlight = Math.max(host.maxInFlight, host.inFlight);
+        const response = panel(panelId, `General v${host.version}`);
+        if (hold) await new Promise<void>((release) => held.push(release));
+        host.inFlight -= 1;
+        return response;
+      }),
+      subscribe: vi.fn(async (_event, callback) => {
+        changed = callback as typeof changed;
+      }),
+      unsubscribe: vi.fn(),
+      isEventSupported: vi.fn(async () => true),
+      getLaunchArgs: () => [],
+    } as unknown as EdenAPI;
+
+    const view = render(() => <App />);
+    const invalidate = () =>
+      void changed?.({ reason: "state", panelId: "eden.general" });
+    const setHold = (value: boolean) => {
+      hold = value;
+    };
+    return { host, held, hung, view, invalidate, setHold };
+  };
+
+  it("collapses a burst of panel invalidations into one trailing read", async () => {
+    const { host, held, view, invalidate, setHold } = createHost();
+    await fireEvent.click(await view.findByText("General"));
+    await view.findByText("General v1");
+    const before = host.reads;
+
+    setHold(true);
+    invalidate();
+    await waitFor(() => expect(held).toHaveLength(1));
+    host.version = 2;
+    invalidate();
+    invalidate();
+    invalidate();
+    setHold(false);
+    held.shift()?.();
+
+    await view.findByText("General v2");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(host.reads).toBe(before + 2);
+    expect(host.maxInFlight).toBe(1);
+  });
+
+  it("shows another panel while a read of the previous panel is pending", async () => {
+    const { hung, view } = createHost();
+    hung.add("eden.general");
+    await fireEvent.click(await view.findByText("General"));
+    await fireEvent.click(view.getByText("Sound"));
+    await view.findByText("Sound panel");
+  });
+});
