@@ -4,7 +4,7 @@ import type {
   SettingsPanelError,
 } from "@edenapp/types";
 import { type Accessor, batch, createSignal, onCleanup } from "solid-js";
-import { placedFieldIssues } from "./actionFailure";
+import { type FailureDisplay, panelShowsFailure } from "./actionFailure";
 import { coalesce } from "./coalesce";
 import type { LoadedPanel } from "./types";
 
@@ -34,7 +34,7 @@ export interface PanelVisit {
    */
   settleAction: (
     result: SettingsPanelActionResponse,
-    fields?: readonly string[],
+    display?: FailureDisplay,
   ) => Promise<void>;
 }
 
@@ -89,10 +89,10 @@ export function createPanelVisit(panelId: string): PanelVisit {
 
   const settleAction = async (
     result: SettingsPanelActionResponse,
-    fields?: readonly string[],
+    display?: FailureDisplay,
   ) => {
     if (ended) return;
-    if (result.error && !placedFieldIssues(result.error, fields))
+    if (result.error && panelShowsFailure(result.error, display))
       setActionError(result.error);
     await reload();
   };

@@ -57,7 +57,10 @@ export function applyActionAuthorization(
       : {
           ...node,
           disabled: true,
-          disabledReason: node.disabledReason ?? noGrantReason,
+          // A provider's reason explains its own refusal, not a missing grant.
+          disabledReason: node.disabled
+            ? (node.disabledReason ?? noGrantReason)
+            : noGrantReason,
         };
   return {
     sections: view.sections.map((section) => ({

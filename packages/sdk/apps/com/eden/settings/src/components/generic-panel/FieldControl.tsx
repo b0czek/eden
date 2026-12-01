@@ -20,6 +20,10 @@ interface FieldControlProps {
   inputId: string;
   value: SettingsPanelValue | undefined;
   disabled?: boolean;
+  /**
+   * Sends a value. A deferred field keeps the entered value when this
+   * resolves to `false`, so the operator can correct it.
+   */
   onInput(value: SettingsPanelValue): unknown;
   deferCommit?: boolean;
   /** Returns false to keep a value from being committed. */
@@ -59,7 +63,7 @@ export default function FieldControl(props: FieldControlProps) {
   };
   const submit = async (next: SettingsPanelValue) => {
     try {
-      await props.onInput(next);
+      return await props.onInput(next);
     } finally {
       setCompleted((count) => count + 1);
     }
@@ -76,12 +80,13 @@ export default function FieldControl(props: FieldControlProps) {
       setDirty(true);
     });
   };
-  // A rejected draft stays in the control so that the operator can correct it.
+  // A draft that a check or the panel rejects stays in the control so that
+  // the operator can correct it.
   const commit = (next = draft()) => {
-    if (props.deferCommit && dirty() && accepts(next)) {
-      setDirty(false);
-      void submit(next);
-    }
+    if (props.deferCommit && dirty() && accepts(next))
+      void submit(next).then((taken) => {
+        if (taken !== false) setDirty(false);
+      });
   };
   // An empty number field holds no value. The browser also reports text that
   // is not a number as empty, so that is told apart as NaN.

@@ -192,7 +192,8 @@ A resource can disappear after the panel loads.
 An action can require its own `grant`.
 Supply a stable action `label` when declaring that grant.
 Unauthorized host action nodes remain visible but disabled.
-Eden adds a standard `disabledReason` to them unless the node has its own.
+Eden adds a standard `disabledReason` to them.
+A node that the provider already disabled keeps its own reason.
 Unauthorized manifest settings are omitted.
 
 ## Confirm an action
@@ -244,7 +245,9 @@ Set `outcome` to one of these values:
 
 `fields` keys are dialog field IDs, or `value` for a toggle or input.
 When all keys name fields of the node that ran the action, Settings shows each text next to its field.
-Otherwise it shows `title` and `detail` as one notice for the panel.
+Otherwise, and always for `unknown`, it also shows `title` and `detail` as one notice.
+A dialog shows that notice inside itself while it is open; other nodes use the panel's notice.
+An input keeps text that the action refused, so the operator can correct it.
 Eden logs other handler errors without their message or the action input, and Settings shows a generic failure.
 
 ## Show a collection

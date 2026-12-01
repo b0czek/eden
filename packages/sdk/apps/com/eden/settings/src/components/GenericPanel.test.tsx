@@ -28,7 +28,7 @@ const sent = (onAction: { mock: { calls: unknown[][] } }) =>
 
 describe("GenericPanel", () => {
   it.each(["toggle", "checkbox", "select", "radio", "text"] as const)(
-    "restores an unchanged %s after action completion",
+    "shows the panel's %s value after an action, keeping refused text",
     async (kind) => {
       const snapshot = () =>
         panel({
@@ -104,7 +104,9 @@ describe("GenericPanel", () => {
         await waitFor(() => {
           if (kind === "toggle" || kind === "checkbox" || kind === "radio")
             expect((control as HTMLInputElement).checked).toBe(false);
-          else expect(control.value).toBe("a");
+          // Typed text the panel refused stays for the operator to correct.
+          else
+            expect(control.value).toBe(kind === "text" && !success ? "b" : "a");
         });
         if (kind === "radio")
           expect(
@@ -330,11 +332,11 @@ describe("GenericPanel", () => {
     expect(toggles[1]?.disabled).toBe(false);
     if (!toggles[1]) throw new Error("missing toggle");
     await fireEvent.change(toggles[1], { target: { checked: true } });
-    expect(onAction).toHaveBeenCalledWith(
+    expect(sent(onAction)).toContainEqual([
       "section:main/node:devices/item:two/node:toggle",
       "set",
       { params: { deviceId: "two" }, value: true },
-    );
+    ]);
   });
 
   it("commits inputs with value envelopes and respects resolved disabled state", async () => {
@@ -376,12 +378,11 @@ describe("GenericPanel", () => {
     await fireEvent.input(input, { target: { value: "Eden" } });
     await fireEvent.blur(input);
     await waitFor(() =>
-      expect(onAction).toHaveBeenCalledWith(
+      expect(sent(onAction)).toContainEqual([
         "section:main/node:name",
         "save",
         { params: { scope: "profile" }, value: "Eden" },
-        ["value"],
-      ),
+      ]),
     );
     expect(
       (
@@ -469,15 +470,14 @@ describe("GenericPanel", () => {
     if (!form) throw new Error("missing form");
     await fireEvent.submit(form);
     await waitFor(() =>
-      expect(onAction).toHaveBeenCalledWith(
+      expect(sent(onAction)).toContainEqual([
         "section:main/node:credentials",
         "save",
         {
           params: { accountId: "one" },
           fields: { note: "draft", password: "secret" },
         },
-        ["note", "password"],
-      ),
+      ]),
     );
     await waitFor(() =>
       expect(
@@ -683,11 +683,11 @@ describe("GenericPanel", () => {
       ) as HTMLButtonElement,
     );
     await waitFor(() =>
-      expect(onAction).toHaveBeenCalledWith(
+      expect(sent(onAction)).toContainEqual([
         "section:main/node:reset",
         "reset",
         {},
-      ),
+      ]),
     );
     expect(onAction).toHaveBeenCalledTimes(1);
   });
@@ -790,12 +790,11 @@ describe("GenericPanel", () => {
     await fireEvent.input(input, { target: { value: "valid-name" } });
     await fireEvent.submit(form);
     await waitFor(() =>
-      expect(onAction).toHaveBeenCalledWith(
+      expect(sent(onAction)).toContainEqual([
         "section:main/node:host",
         "save",
         { fields: { name: "valid-name" } },
-        ["name"],
-      ),
+      ]),
     );
     view.unmount();
   });
@@ -836,17 +835,161 @@ describe("GenericPanel", () => {
     await fireEvent.input(input, { target: { value: "7" } });
     await fireEvent.blur(input);
     await waitFor(() =>
-      expect(onAction).toHaveBeenCalledWith(
+      expect(sent(onAction)).toContainEqual([
         "section:main/node:volume",
         "set-volume",
         { value: 7 },
-        ["value"],
-      ),
+      ]),
     );
     await waitFor(() =>
       expect(view.queryByText("Enter 10 or less.")).toBeNull(),
     );
   });
+  it("shows a toggle's failure text with the toggle", async () => {
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "toggle",
+                  id: "radio",
+                  label: "Wi-Fi",
+                  value: false,
+                  action: { actionId: "set-radio" },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={async () => ({
+          success: false,
+          error: {
+            code: "action_failed",
+            message: "The settings operation failed.",
+            failure: {
+              outcome: "rejected",
+              title: "Wi-Fi not changed",
+              fields: { value: "Connect the antenna first." },
+            },
+          },
+        })}
+      />
+    ));
+    const toggle = view.container.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
+    assert(toggle, "Missing toggle");
+    await fireEvent.click(toggle);
+
+    const issue = await view.findByText("Connect the antenna first.");
+    expect(toggle.getAttribute("aria-describedby")).toContain(issue.id);
+    expect(toggle.checked).toBe(false);
+    view.unmount();
+  });
+
+  it("states why a control is disabled, also when its list item is", () => {
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "button",
+                  id: "pair",
+                  label: "Pair",
+                  disabled: true,
+                  disabledReason: "No controller is connected.",
+                  action: { actionId: "pair" },
+                },
+                {
+                  kind: "collection",
+                  id: "ports",
+                  label: "Ports",
+                  items: [
+                    {
+                      id: "eth0",
+                      title: "eth0",
+                      disabled: true,
+                      disabledReason: "Restart offline to change ports.",
+                      nodes: [
+                        {
+                          kind: "button",
+                          id: "use",
+                          label: "Use",
+                          action: { actionId: "use" },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={vi.fn<PanelAction>()}
+      />
+    ));
+    const reasonOf = (label: string) => {
+      const control = view.getByRole("button", { name: label });
+      expect((control as HTMLButtonElement).disabled).toBe(true);
+      return (control.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ");
+    };
+    expect(reasonOf("Pair")).toContain("No controller is connected.");
+    expect(reasonOf("Use")).toContain("Restart offline to change ports.");
+    view.unmount();
+  });
+
+  it("shows progress and lets the operator expand a long code value", async () => {
+    const fingerprint = "e5ef68593490a5e3".repeat(8);
+    const view = renderWithDialogs(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "status",
+                  id: "copy",
+                  label: "Copying",
+                  progress: { completed: 3, total: 4 },
+                },
+                {
+                  kind: "status",
+                  id: "fingerprint",
+                  label: "Fingerprint",
+                  value: fingerprint,
+                  format: "code",
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={vi.fn<PanelAction>()}
+      />
+    ));
+    const progress = view.getByRole("progressbar", { name: "Copying" });
+    expect(progress.getAttribute("aria-valuenow")).toBe("3");
+    expect(progress.getAttribute("aria-valuemax")).toBe("4");
+
+    const expand = view.getByRole("button", { expanded: false });
+    expect(view.getByText(fingerprint).textContent).toBe(fingerprint);
+    await fireEvent.click(expand);
+    expect(expand.getAttribute("aria-expanded")).toBe("true");
+    view.unmount();
+  });
+
   it("runs the action the operator confirmed even if the view changes meanwhile", async () => {
     const onAction = vi.fn<PanelAction>(async () => ({ success: true }));
     const service = (running: boolean) =>

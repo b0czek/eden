@@ -105,6 +105,15 @@ describe("SettingsPanelAuthorization", () => {
                         kind: "button",
                         id: "reset",
                         label: "Reset",
+                        disabled: true,
+                        disabledReason: "Device is offline",
+                        action: { actionId: "toggle" },
+                      },
+                      {
+                        kind: "button",
+                        id: "restart",
+                        label: "Restart",
+                        // The provider's reason for a refusal it is not making.
                         disabledReason: "Device is offline",
                         action: { actionId: "toggle" },
                       },
@@ -132,6 +141,7 @@ describe("SettingsPanelAuthorization", () => {
           nodes: [
             { disabled: true, disabledReason: noGrant },
             { disabled: true, disabledReason: "Device is offline" },
+            { disabled: true, disabledReason: noGrant },
           ],
         },
       ],

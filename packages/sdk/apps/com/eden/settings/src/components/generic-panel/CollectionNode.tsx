@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
 import DisabledReason from "./DisabledReason";
 import ResolvedNode from "./ResolvedNode";
-import { badgeClass, localized } from "./utils";
+import { badgeClass, disabledReasonId, localized } from "./utils";
 
 interface CollectionNodeProps {
   node: SettingsPanelCollectionNode;
@@ -63,6 +63,10 @@ export default function CollectionNode(props: CollectionNodeProps) {
                         node={node}
                         path={`${props.path}/item:${item.id}/node:${node.id}`}
                         inheritedDisabled={item.disabled}
+                        inheritedReasonId={disabledReasonId(
+                          `${props.path}/item:${item.id}`,
+                          item.disabled ? item.disabledReason : undefined,
+                        )}
                         busyActions={props.busyActions}
                         onAction={props.onAction}
                       />

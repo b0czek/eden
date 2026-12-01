@@ -95,7 +95,7 @@ const App: Component = () => {
     instancePath,
     actionId,
     invocation,
-    fields,
+    display,
   ) => {
     const current = visit();
     if (current) {
@@ -109,7 +109,7 @@ const App: Component = () => {
         async (result) => {
           const latest = visit();
           if (latest?.panelId === panelId)
-            await latest.settleAction(result, fields);
+            await latest.settleAction(result, display);
         },
       );
     }

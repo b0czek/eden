@@ -1,6 +1,7 @@
 import type { EventData } from "@edenapp/types";
 import type { EdenAPI } from "@edenapp/types/ipc";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -11,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 afterEach(() => {
+  // Each test mounts the whole app; none may leak into the next one.
+  cleanup();
   vi.restoreAllMocks();
 });
 
@@ -489,6 +492,67 @@ describe("Settings app transport", () => {
       expect(notice.textContent).toContain("Restart may not have finished");
       expect(notice.textContent).toContain("Check the status in a minute.");
       expect(notice.classList.contains("eden-notice-warning")).toBe(true);
+    });
+
+    it("shows a dialog action's failure inside the open dialog", async () => {
+      const { view } = mount(
+        async (id) => ({
+          panel: {
+            ...summary(id),
+            renderer: "generic",
+            view: {
+              sections: [
+                {
+                  id: "main",
+                  nodes: [
+                    {
+                      kind: "dialog",
+                      id: "rename",
+                      label: "Device name",
+                      buttonLabel: "Rename",
+                      action: { actionId: "rename" },
+                      dialog: {
+                        title: "Rename device",
+                        fields: [{ id: "name", label: "Name", input: "text" }],
+                        submitLabel: "Save",
+                        cancelLabel: "Cancel",
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+            actions: [{ id: "rename", authorized: true }],
+          },
+        }),
+        async () => ({
+          success: false,
+          error: {
+            code: "action_failed",
+            message: "The settings operation failed.",
+            failure: {
+              outcome: "rejected",
+              title: "Device is busy",
+              detail: "Try again when the update finishes.",
+            },
+          },
+        }),
+      );
+      await waitFor(() => expect(view.getByText("first")).toBeTruthy());
+      await fireEvent.click(view.getByText("first"));
+      await fireEvent.click(await view.findByText("Rename"));
+      const form = document.querySelector<HTMLFormElement>(
+        'form[role="dialog"]',
+      );
+      if (!form) throw new Error("missing dialog");
+      await fireEvent.submit(form);
+
+      const notice = await within(form).findByRole("alert");
+      expect(notice.textContent).toContain("Device is busy");
+      expect(notice.textContent).toContain(
+        "Try again when the update finishes.",
+      );
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
     });
   });
 });

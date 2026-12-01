@@ -28,7 +28,6 @@ const badge = v.strictObject({
   tone: v.optional(
     v.picklist(["neutral", "info", "success", "warning", "danger"]),
   ),
-  confirmation: v.optional(localized),
 });
 
 const option = v.strictObject({

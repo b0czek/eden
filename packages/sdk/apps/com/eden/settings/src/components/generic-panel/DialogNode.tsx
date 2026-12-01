@@ -1,6 +1,7 @@
 import type {
   SettingsPanelDialogField,
   SettingsPanelDialogNode,
+  SettingsPanelError,
   SettingsPanelLocalizedText,
   SettingsPanelValue,
 } from "@edenapp/types";
@@ -15,13 +16,18 @@ import {
 } from "solid-js";
 import { Portal } from "solid-js/web";
 import { nodeConfirmation, useConfirmedAction } from "../../actionConfirmation";
-import { placedFieldIssues } from "../../actionFailure";
+import {
+  type FailureDisplay,
+  needsFailureNotice,
+  placedFieldIssues,
+} from "../../actionFailure";
 import { t } from "../../i18n";
 import type { PanelAction } from "../../types";
+import ActionNotice from "../ActionNotice";
 import DisabledReason from "./DisabledReason";
 import FieldControl from "./FieldControl";
 import { fieldIssue } from "./fieldIssues";
-import { disabledReasonId, localized, withParams } from "./utils";
+import { localized, withParams } from "./utils";
 
 interface DialogNodeProps {
   node: SettingsPanelDialogNode;
@@ -29,6 +35,8 @@ interface DialogNodeProps {
   disabled: boolean;
   /** Shown while the node itself is disabled. */
   reason?: SettingsPanelLocalizedText;
+  /** The elements that say why the control is disabled. */
+  reasonId?: string;
   busy: boolean;
   onAction: PanelAction;
 }
@@ -48,6 +56,8 @@ export default function DialogNode(props: DialogNodeProps) {
     {},
   );
   const [errors, setErrors] = createSignal<Record<string, string>>({});
+  // A failure that the open dialog shows above its fields.
+  const [failure, setFailure] = createSignal<SettingsPanelError>();
   let fieldKinds = new Map<string, string>();
   const fieldValue = (field: SettingsPanelDialogField) =>
     fieldKinds.get(field.id) === field.input ? values()[field.id] : field.value;
@@ -111,6 +121,7 @@ export default function DialogNode(props: DialogNodeProps) {
       ),
     );
     setErrors({});
+    setFailure(undefined);
     setOpen(true);
   };
   const readFields = (
@@ -156,20 +167,30 @@ export default function DialogNode(props: DialogNodeProps) {
     const form = event.currentTarget as HTMLFormElement;
     const fields = readFields(form);
     if (!validate(fields)) return;
-    const fieldIds = props.node.dialog.fields.map((field) => field.id);
+    // While it is open, the dialog shows its action's whole failure.
+    const display: FailureDisplay = {
+      fields: props.node.dialog.fields.map((field) => field.id),
+      notice: true,
+    };
+    setFailure(undefined);
     try {
-      const result = await confirmed(nodeConfirmation(props.node), () =>
-        props.onAction(
-          props.path,
-          props.node.action.actionId,
-          {
-            ...withParams(props.node.action),
-            ...(Object.keys(fields).length ? { fields } : {}),
-          },
-          fieldIds,
-        ),
+      const result = await confirmed(
+        nodeConfirmation(props.node),
+        () =>
+          props.onAction(
+            props.path,
+            props.node.action.actionId,
+            {
+              ...withParams(props.node.action),
+              ...(Object.keys(fields).length ? { fields } : {}),
+            },
+            display,
+          ),
+        () => !props.disabled && !props.busy,
       );
-      const issues = placedFieldIssues(result?.error, fieldIds);
+      if (result?.error && needsFailureNotice(result.error, display))
+        setFailure(result.error);
+      const issues = placedFieldIssues(result?.error, display);
       if (result?.success) {
         setValues({});
         setErrors({});
@@ -206,7 +227,7 @@ export default function DialogNode(props: DialogNodeProps) {
       <button
         type="button"
         class="eden-btn eden-btn-secondary"
-        aria-describedby={disabledReasonId(props.path, props.reason)}
+        aria-describedby={props.reasonId}
         disabled={props.busy || props.disabled}
         onClick={openDialog}
       >
@@ -238,6 +259,9 @@ export default function DialogNode(props: DialogNodeProps) {
                 </button>
               </div>
               <div class="eden-modal-body eden-flex-col eden-gap-md">
+                <Show when={failure()}>
+                  {(error) => <ActionNotice error={error()} />}
+                </Show>
                 <Show when={props.node.dialog.description}>
                   {(description) => <p>{localized(description())}</p>}
                 </Show>
