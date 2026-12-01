@@ -616,4 +616,33 @@ describe("GenericPanel", () => {
     });
     view.unmount();
   });
+
+  it("names a radio input's group by its label", () => {
+    const view = render(() => (
+      <GenericPanel
+        panel={panel({
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "input",
+                  id: "mode",
+                  input: "radio",
+                  label: "Mode",
+                  value: "a",
+                  options: [{ value: "a", label: "A" }],
+                  action: { actionId: "save" },
+                },
+              ],
+            },
+          ],
+        })}
+        busyActions={() => new Set()}
+        onAction={async () => ({ success: true })}
+      />
+    ));
+    expect(view.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
+    view.unmount();
+  });
 });
