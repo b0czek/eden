@@ -112,7 +112,7 @@ body {
 }
 
 .content-description {
-  font-size: var(--eden-font-size-sm);
+  font-size: var(--eden-font-size-base);
   color: var(--eden-color-text-muted);
   margin-top: var(--eden-space-xs);
 }
@@ -145,7 +145,7 @@ body {
 .settings-section-description {
   margin: 0 0 var(--eden-space-sm);
   color: var(--eden-color-text-muted);
-  font-size: var(--eden-font-size-sm);
+  font-size: var(--eden-font-size-base);
 }
 
 .settings-section-card {
@@ -214,9 +214,14 @@ body {
 }
 
 .setting-description {
-  font-size: var(--eden-font-size-sm);
+  font-size: var(--eden-font-size-base);
   color: var(--eden-color-text-muted);
   margin-top: var(--eden-space-xs);
+}
+
+.setting-detail {
+  font-size: var(--eden-font-size-base);
+  color: var(--eden-color-text-muted);
 }
 
 .setting-reason {
@@ -409,7 +414,7 @@ body {
 
 .setting-child-info span {
   color: var(--eden-color-text-muted);
-  font-size: var(--eden-font-size-sm);
+  font-size: var(--eden-font-size-base);
 }
 
 .setting-child > svg {
@@ -543,12 +548,28 @@ body {
   flex-basis: 100%;
 }
 
-.settings-row-node:has(.setting-progress) .setting-info {
-  flex: 1 1 auto;
+/* The bar takes what the value leaves, and at least half the row: a long
+   value wraps in its half instead of squeezing the bar. */
+.setting-row:has(> .setting-info > .setting-progress) > .setting-info,
+.settings-row-node:has(.setting-progress) > .setting-info {
+  flex: 1 1 0;
 }
 
-.settings-row-node:has(.setting-progress) .setting-value {
-  flex-basis: auto;
+.setting-row:has(> .setting-info > .setting-progress) > .setting-value,
+.settings-row-node:has(.setting-progress) > .setting-value {
+  flex: 0 1 auto;
+  max-width: 50%;
+}
+
+/* A narrow row stacks the bar and the value, each across the full row. */
+@container (max-width: 520px) {
+  .setting-row:has(> .setting-info > .setting-progress) > .setting-info {
+    align-self: stretch;
+  }
+
+  .setting-row:has(> .setting-info > .setting-progress) > .setting-value {
+    max-width: none;
+  }
 }
 
 /* Work of unknown amount: a short bar sweeps across, so it never looks done. */

@@ -279,7 +279,7 @@ export default function DialogNode(props: DialogNodeProps) {
                         />
                         <Show when={field.description}>
                           {(description) => (
-                            <span class="eden-text-sm eden-text-muted">
+                            <span class="setting-detail">
                               {localized(description())}
                             </span>
                           )}

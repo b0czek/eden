@@ -164,7 +164,8 @@ async function createScenario() {
   );
   await run(associations.initialize());
   const stopped = createEvent<{ appId: string }>();
-  const running = new Set<string>([provider.appId]);
+  const viewRemoved = createEvent<{ viewId: number }>();
+  const running = new Set<string>([provider.appId, opener.appId, other.appId]);
   const launches: string[] = [];
   let launched!: () => void;
   const launchRequested = new Promise<void>((resolve) => {
@@ -195,6 +196,7 @@ async function createScenario() {
   const dependencies: FilePickerTestPorts = {
     associations,
     views: {
+      removed: viewRemoved,
       resolve: (id) =>
         id === 100 ? 10 : id === 200 ? 20 : id === 201 ? 21 : undefined,
       get: (id) => views.get(id),
@@ -260,6 +262,7 @@ async function createScenario() {
     picker,
     associations,
     stopped,
+    viewRemoved,
     running,
     launches,
     launchRequested,
@@ -279,6 +282,16 @@ async function createScenario() {
 }
 
 type Scenario = Awaited<ReturnType<typeof createScenario>>;
+function nextOpened(s: Scenario) {
+  return new Promise<TargetedNotification<{ picker: FilePickerOpenEvent }>>(
+    (resolve) => {
+      const off = s.picker.opened.on((event) => {
+        off();
+        resolve(event);
+      });
+    },
+  );
+}
 const resources: Scenario[] = [];
 async function scenario() {
   const result = await createScenario();
@@ -290,6 +303,7 @@ afterEach(async () => {
   for (const resource of resources.splice(0)) {
     await resource.runtime.dispose();
     resource.stopped.dispose();
+    resource.viewRemoved.dispose();
   }
   jest.useRealTimers();
 });
@@ -664,39 +678,80 @@ describe("file picker composition and request lifecycle", () => {
     },
   );
 
-  it("lets a busy notification replace the active request and route both outcomes", async () => {
+  it("delivers a force-opened pick under the busy open's request ID", async () => {
     const s = await scenario();
     await s.register();
     const first = await s.open();
-    await expect(
-      s.open({ mode: "save", suggestedName: "report.md" }, other),
-    ).rejects.toThrow("File picker is busy");
+    const waiting = await s.open(
+      { mode: "save", suggestedName: "report.md" },
+      other,
+    );
     expect(s.opened).toHaveLength(1);
-    const [notification] = s.notificationsAdded;
+    const [notice] = s.notificationsAdded;
     await s.run(
       s.notifications.handleActionClicked(
-        notification.id,
+        notice.id,
         "force-open-file-picker",
         provider,
       ),
     );
+    expect(s.opened[1]).toMatchObject({
+      viewIds: [10, 21],
+      payload: { picker: { requestId: waiting.requestId, mode: "save" } },
+    });
+    const pick: FilePickerResult = {
+      requestId: waiting.requestId,
+      reason: "select",
+      locations: [{ volume: "home", path: "/report.md" }],
+    };
+    await s.run(s.picker.resolvePicker(pick, provider));
     expect(s.closed).toEqual([
       {
         viewIds: [10, 20],
         payload: { requestId: first.requestId, reason: "close" },
       },
+      { viewIds: [10, 21], payload: pick },
     ]);
-    expect(s.opened[1]).toMatchObject({
+  });
+
+  it("opens a waiting request under its ID when the active picker ends", async () => {
+    const s = await scenario();
+    await s.register();
+    const first = await s.open();
+    const waiting = await s.open({ mode: "open" }, other);
+    const [notice] = s.notificationsAdded;
+    const opening = nextOpened(s);
+    await s.run(
+      s.picker.resolvePicker(
+        { requestId: first.requestId, reason: "cancel" },
+        provider,
+      ),
+    );
+    expect(await opening).toMatchObject({
       viewIds: [10, 21],
-      payload: {
-        picker: {
-          requestId: expect.any(String),
-          mode: "save",
-          suggestedName: "report.md",
-        },
-      },
+      payload: { picker: { requestId: waiting.requestId } },
     });
-    expect(s.opened[1].payload.picker.requestId).not.toBe(first.requestId);
+    expect(s.notifications.handleDismissed(notice.id, provider)).toEqual({
+      success: false,
+    });
+    expect(s.closed.map((entry) => entry.payload)).toEqual([
+      { requestId: first.requestId, reason: "cancel" },
+    ]);
+  });
+
+  it("cancels a busy open when its notice is dismissed", async () => {
+    const s = await scenario();
+    await s.register();
+    await s.open();
+    const waiting = await s.open({ mode: "open" }, other);
+    const [notice] = s.notificationsAdded;
+    s.notifications.handleDismissed(notice.id, provider);
+    expect(s.closed).toEqual([
+      {
+        viewIds: [21],
+        payload: { requestId: waiting.requestId, reason: "cancel" },
+      },
+    ]);
   });
 
   it("permits provider close, re-registration and cancellation to release the active request", async () => {
@@ -801,7 +856,8 @@ describe("file picker composition and request lifecycle", () => {
     s.running.add("com.example.replacement");
     await s.register({ ...provider, appId: "com.example.replacement" });
     await jest.advanceTimersByTimeAsync(10_000);
-    expect([...s.running]).toEqual([provider.appId, "com.example.replacement"]);
+    expect(s.running.has(provider.appId)).toBe(true);
+    expect(s.running.has("com.example.replacement")).toBe(true);
   });
 
   it("closes active requests and releases the stopped subscription during scope disposal", async () => {

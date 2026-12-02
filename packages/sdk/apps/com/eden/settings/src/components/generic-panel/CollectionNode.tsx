@@ -80,9 +80,7 @@ export default function CollectionNode(props: CollectionNodeProps) {
                   </Show>
                   <Show when={item.detail}>
                     {(value) => (
-                      <p class="eden-text-sm eden-text-muted">
-                        {localized(value())}
-                      </p>
+                      <p class="setting-detail">{localized(value())}</p>
                     )}
                   </Show>
                   <For each={[...reasons()]}>

@@ -127,6 +127,8 @@ Settings shows each text of a node one time:
 
 A select list shows only option labels. Use a radio input for options that need a description.
 
+Settings shows panel, section, and node text, including descriptions and details, at the base font size or larger.
+
 ## Show a long technical value
 
 Set `format: "code"` on a status row to show a fingerprint, hash, or path:
@@ -165,6 +167,9 @@ A status row can show work in progress:
 | --- | --- |
 | `{ completed, total }` | A bar filled to `completed / total`. Assistive technology reads the row label and the amount. |
 | `"indeterminate"` | A short bar that moves across the track, without an amount. With reduced motion, a full dimmed bar that does not move. It never looks finished. |
+
+The bar uses the row width that the row's value and badge leave, and at least half of the row.
+A long value, such as a code value, wraps in the other half.
 
 `total` must be greater than 0, and `completed` must be from 0 to `total`.
 Eden rejects a view with other values.
