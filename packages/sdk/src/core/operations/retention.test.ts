@@ -19,7 +19,12 @@ import { ExecutionContext, ExecutionContextLive } from "../execution/context";
 import { OperationAdmissionClosed } from "./errors";
 import { OperationTransitionPreparation } from "./ports";
 import { operationQuotaLimits } from "./quota";
-import { Operations, OperationsLive, operationRetentionMs } from "./service";
+import {
+  Operations,
+  OperationsLive,
+  operationEvictionGraceMs,
+  operationRetentionMs,
+} from "./service";
 import { type OperationTask, operationTask } from "./task";
 
 const serviceEffects = createEffectRuntime();
@@ -212,6 +217,41 @@ describe("operation retention and admission capacity", () => {
       expect(operations.get(active, owner).status).toBe("succeeded");
       await effects.run(TestClock.adjust(Duration.millis(1)));
       expect(operations.list(owner)).toEqual([]);
+    } finally {
+      Deferred.doneUnsafe(blocked, Effect.succeed("active"));
+    }
+  });
+
+  it("makes room from the app's old unkeyed finished records but keeps running, keyed and just-finished ones", async () => {
+    const blocked = Deferred.makeUnsafe<string>();
+    register(({ value }) =>
+      operationTask(() =>
+        value === "active" ? Deferred.await(blocked) : Effect.succeed(value),
+      ),
+    );
+    const finished = async (count: number) => {
+      const handles: OperationHandle[] = [];
+      for (let i = 0; i < count; i++) {
+        const handle = await submit(`done-${i}`);
+        await effects.run(operations.wait(handle, owner));
+        handles.push(handle);
+      }
+      return handles;
+    };
+    try {
+      const active = await submit("active");
+      const keyed = await submit("keyed", "kept-key");
+      await effects.run(operations.wait(keyed, owner));
+      const old = await finished(operationQuotaLimits.perAppLimit - 2);
+      await expect(submit("too-soon")).rejects.toThrow("capacity exhausted");
+      await effects.run(
+        TestClock.adjust(Duration.millis(operationEvictionGraceMs)),
+      );
+      await finished(old.length);
+      expect(() => operations.get(old[0], owner)).toThrow("not found");
+      await expect(submit("still-full")).rejects.toThrow("capacity exhausted");
+      expect(operations.get(active, owner).status).toBe("running");
+      expect(await submit("keyed", "kept-key")).toEqual(keyed);
     } finally {
       Deferred.doneUnsafe(blocked, Effect.succeed("active"));
     }

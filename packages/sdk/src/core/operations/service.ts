@@ -120,6 +120,12 @@ function canonical(value: unknown): string {
 }
 
 export const operationRetentionMs = 15 * 60 * 1000;
+/**
+ * Minimum age of a finished record before capacity pressure may drop it. A
+ * client that sees acceptance after the work finished still reads the record
+ * with `operation/get`; this matches the ten-second IPC response deadline.
+ */
+export const operationEvictionGraceMs = 10 * 1000;
 export const OperationsLive = Layer.effect(
   Operations,
   Effect.gen(function* () {
@@ -197,7 +203,7 @@ export const OperationsLive = Layer.effect(
       }
       if (!accepting || closedSessions.has(sessionId))
         throw new OperationAdmissionClosed({ sessionId });
-      quota.reserve(owner.appId);
+      reserve(owner.appId);
       let retained = false;
       let task: OperationTask<unknown> | undefined;
       let id: string | undefined;
@@ -661,19 +667,49 @@ export const OperationsLive = Layer.effect(
         yield* drain(execution.get()?.operationId, true);
       });
     }
+    function finishedFor(record: RecordEntry, now: number): number {
+      const snapshot = record.snapshot;
+      return snapshot.status === "succeeded" ||
+        snapshot.status === "failed" ||
+        snapshot.status === "cancelled"
+        ? now - snapshot.completedAt
+        : -1;
+    }
+    function remove(record: RecordEntry): void {
+      records.delete(record.snapshot.id);
+      if (record.requestKey) requests.delete(record.requestKey);
+      quota.release(record.owner.appId);
+    }
     function prune(): void {
       const now = clock.currentTimeMillisUnsafe();
-      for (const record of records.values()) {
-        const snapshot = record.snapshot;
-        if (
-          (snapshot.status === "succeeded" ||
-            snapshot.status === "failed" ||
-            snapshot.status === "cancelled") &&
-          now - snapshot.completedAt >= operationRetentionMs
-        ) {
-          records.delete(record.snapshot.id);
-          if (record.requestKey) requests.delete(record.requestKey);
-          quota.release(record.owner.appId);
+      for (const record of records.values())
+        if (finishedFor(record, now) >= operationRetentionMs) remove(record);
+    }
+    /**
+     * Under capacity pressure, drop the app's oldest finished unkeyed records
+     * before refusing it. Other apps' records, running work, request keys and
+     * records within the grace period stay.
+     */
+    function reserve(appId: string | undefined): void {
+      let evictable: RecordEntry[] | undefined;
+      for (;;) {
+        try {
+          quota.reserve(appId);
+          return;
+        } catch (error) {
+          if (!(error instanceof OperationCapacityExhausted)) throw error;
+          const now = clock.currentTimeMillisUnsafe();
+          evictable ??= [...records.values()]
+            .filter(
+              (record) =>
+                record.owner.appId === appId &&
+                !record.requestKey &&
+                finishedFor(record, now) >= operationEvictionGraceMs,
+            )
+            .sort((a, b) => finishedFor(b, now) - finishedFor(a, now));
+          const oldest = evictable.shift();
+          if (!oldest) throw error;
+          remove(oldest);
         }
       }
     }
