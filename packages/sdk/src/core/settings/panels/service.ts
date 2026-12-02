@@ -18,7 +18,6 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type * as Scope from "effect/Scope";
 import type { SettingsPanelFile } from "../../../api/settings";
 import { PackageCatalog } from "../../../applications/packages/catalog";
 import { SessionContext } from "../../../desktop/session/context";
@@ -38,15 +37,16 @@ import {
   SettingsPanelRegistrationError,
   SettingsPanelViewValidationError,
 } from "./errors";
-import {
-  type SettingsPanelFileChooser,
-  SettingsPanelFileRejected,
-} from "./file-input";
+import type { SettingsPanelFileResolver } from "./file-input";
 import {
   createGeneratedSettingsPanel,
   type GeneratedPanelOwner,
 } from "./generated";
-import { PanelRegistry, type SettingsPanelEvents } from "./registry";
+import {
+  PanelRegistry,
+  releaseLeases,
+  type SettingsPanelEvents,
+} from "./registry";
 import { cloneRendererValue } from "./serialization";
 import type {
   InternalSettingsPanelProvider,
@@ -75,12 +75,12 @@ export interface SettingsPanels {
   registerGeneratedBuiltinCategory: (category: SettingsCategory) => void;
   listPanels: () => Effect.Effect<SettingsPanelSummary[]>;
   loadPanel: (panelId: string) => Effect.Effect<SettingsPanelResponse>;
-  /** `chooseFile` asks the operator for the file of an action that declares one. */
+  /** `resolveFile` resolves the file sent with an action that declares one. */
   invokeAction: (
     panelId: string,
     actionId: string,
     invocation: SettingsPanelActionInvocation,
-    chooseFile?: SettingsPanelFileChooser,
+    resolveFile?: SettingsPanelFileResolver,
   ) => Effect.Effect<SettingsPanelActionResponse>;
   listGrantOptions: () => UserGrantOption[];
   dispose: () => void;
@@ -286,7 +286,7 @@ export const SettingsPanelsLive = Layer.effect(
       panelId: string,
       actionId: string,
       invocation: SettingsPanelActionInvocation,
-      chooseFile?: SettingsPanelFileChooser,
+      resolveFile?: SettingsPanelFileResolver,
     ): Effect.fn.Return<SettingsPanelActionResponse> {
       const snapshot = activeSnapshot();
       if (!snapshot) return { success: false, error: authorizationError() };
@@ -328,6 +328,7 @@ export const SettingsPanelsLive = Layer.effect(
           },
         };
       }
+      const { file: _location, ...input } = validated.invocation;
       const run = (file?: SettingsPanelFile) =>
         Effect.gen(function* (): Effect.fn.Return<SettingsPanelActionResponse> {
           const current = recheck(record, snapshot);
@@ -340,7 +341,7 @@ export const SettingsPanelsLive = Layer.effect(
           return yield* Effect.gen(function* () {
             yield* executionContext.provide(
               handler(
-                file ? { ...validated.invocation, file } : validated.invocation,
+                { ...input, ...(file && { file }) },
                 providerContext(record, current),
               ),
               { principal: { kind: "user", profile: current.user } },
@@ -361,44 +362,23 @@ export const SettingsPanelsLive = Layer.effect(
             ),
           );
         });
-      if (!action.file) return yield* run();
-      // Only a client view can show the file picker.
-      if (!chooseFile) return { success: false, error: actionFailedError() };
-      // The picked file's paths are available until the handler ends.
-      return yield* Effect.scoped(
-        Effect.gen(function* (): Effect.fn.Return<
-          SettingsPanelActionResponse,
-          never,
-          Scope.Scope
-        > {
-          const picked = yield* Effect.result(
-            chooseFile(action, snapshot.user),
-          );
-          if (picked._tag === "Success" && picked.success)
-            return yield* run(picked.success);
-          if (picked._tag === "Success")
-            return {
-              success: false,
-              error: {
-                code: "cancelled",
-                message: "The file picker was cancelled.",
-              },
-            };
-          log.warn(
-            `Settings panel "${panelId}" action "${actionId}" file was not picked`,
-          );
-          return {
-            success: false,
-            error:
-              picked.failure instanceof SettingsPanelFileRejected
-                ? {
-                    code: "validation",
-                    message: "The picked file cannot be used for this action.",
-                  }
-                : actionFailedError(),
-          };
-        }),
+      const location = validated.invocation.file;
+      if (!action.file || !location) return yield* run();
+      // Only the client command supplies a resolver.
+      if (!resolveFile) return { success: false, error: actionFailedError() };
+      const file = yield* Effect.result(
+        resolveFile(location, action.file, snapshot.user, record.leases),
       );
+      if (file._tag === "Failure")
+        return {
+          success: false,
+          error: {
+            code: "validation",
+            message: "The settings action input is invalid.",
+            fields: { file: "This file cannot be used." },
+          },
+        };
+      return yield* run(file.success);
     });
     function listGrantOptions(): UserGrantOption[] {
       return collectPanelGrantOptions(panels.values());
@@ -423,7 +403,9 @@ export const SettingsPanelsLive = Layer.effect(
           deletePanelTree(record.definition.id);
         }
       }
+      const record = panels.get(panelId);
       panels.delete(panelId);
+      if (record) releaseLeases(record);
     }
     function registerGeneratedPanel(
       panelId: string,

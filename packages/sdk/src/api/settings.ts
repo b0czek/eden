@@ -13,21 +13,21 @@ import type * as Effect from "effect/Effect";
 export type SettingsPanelLoader = (
   context: SettingsPanelProviderContext,
 ) => Effect.Effect<SettingsPanelView, Error>;
-/** The file the operator picked for an action that declares `file`. */
+/** The file sent with an action that declares `file`. */
 export interface SettingsPanelFile {
   readonly location: FilesystemLocation;
   /**
    * Runs `use` with the file's real path. The file's volume stays mounted
-   * until the returned Effect ends, also when it fails or is interrupted.
-   * Works only while the action handler runs; the handler's end also
-   * releases the volume.
+   * until the returned Effect ends, also when it fails or is interrupted, or
+   * until the panel registration is released, whichever is first. It can
+   * outlive the action handler, for example in a job the provider owns.
    */
   withPath<A, E>(
     use: (realPath: string) => Effect.Effect<A, E>,
   ): Effect.Effect<A, E | Error>;
 }
 export interface SettingsPanelActionHandlerInvocation
-  extends SettingsPanelActionInvocation {
+  extends Omit<SettingsPanelActionInvocation, "file"> {
   /** Present only for an action that declares `file`. */
   file?: SettingsPanelFile;
 }

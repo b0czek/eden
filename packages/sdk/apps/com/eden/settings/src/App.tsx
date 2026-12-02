@@ -1,6 +1,7 @@
 import * as eden from "@edenapp/client";
 import type {
   EventData,
+  FilesystemLocation,
   SettingsPanelActionInvocation,
   SettingsPanelActionResponse,
   SettingsPanelError,
@@ -10,6 +11,7 @@ import type {
 import type { Component } from "solid-js";
 import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { unwrap } from "solid-js/store";
+import { pickActionFile } from "./actionFile";
 import { coalesce } from "./coalesce";
 import SettingsContent from "./components/SettingsContent";
 import SettingsSidebar from "./components/SettingsSidebar";
@@ -245,8 +247,24 @@ const App: Component = () => {
     setActionFailure(panelId, instancePath, undefined);
     let result: SettingsPanelActionResponse;
     try {
+      const declared = loadedPanel()?.actions.find(
+        (action) => action.id === actionId,
+      );
+      let file: FilesystemLocation | undefined;
+      if (declared?.file) {
+        const picked = await pickActionFile({
+          ...declared,
+          file: declared.file,
+        });
+        // A cancelled picker runs nothing and is not a failure.
+        if (!picked) {
+          setActionRunning(panelId, instancePath, false);
+          return { success: false };
+        }
+        file = picked;
+      }
       result = await eden.settings.action(panelId, actionId, {
-        invocation: unwrap(invocation),
+        invocation: { ...unwrap(invocation), ...(file && { file }) },
       });
     } catch {
       result = {
@@ -257,12 +275,7 @@ const App: Component = () => {
         },
       };
     }
-    // A cancelled file picker is the operator's choice, not a failure.
-    setActionFailure(
-      panelId,
-      instancePath,
-      result.error?.code === "cancelled" ? undefined : result.error,
-    );
+    setActionFailure(panelId, instancePath, result.error);
     try {
       // An action is never retried. State is always read again because the
       // operation may have completed before its response failed.

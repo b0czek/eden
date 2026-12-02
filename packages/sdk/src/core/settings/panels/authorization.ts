@@ -38,6 +38,8 @@ export const actionAuthorization = (
   (record.definition.actions ?? []).map((action) => ({
     id: action.id,
     authorized: !action.grant || hasUserGrant(user, action.grant),
+    // Settings opens the file picker for these actions.
+    ...(action.file && { label: action.label, file: action.file }),
   }));
 
 const missingGrantReason: SettingsPanelLocalizedText = {

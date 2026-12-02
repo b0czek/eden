@@ -292,39 +292,39 @@ Settings applies these rules:
 
 ## Ask for a file
 
-Add `file` to an action to make the operator pick a file before it runs,
-and bind the action to a button:
+Add `file` to an action to make the operator pick a file for it, and bind the action to a button:
 
 ```ts
 // Definition
 {
   id: "install-from-file",
   label: { en: "Install from file", pl: "Zainstaluj z pliku" },
-  grant: "updates/install",
   file: { extensions: ["mender"] },
 }
 
-// Handler
+// Handler: accept the file, then copy it in a job that the provider owns.
 "install-from-file": ({ file }) =>
-  file!.withPath((realPath) => prepareUpdate(realPath)),
+  Effect.sync(() => {
+    updates.startJob(file!.withPath((realPath) => copyUpdate(realPath)));
+  }),
 ```
 
-Settings applies these rules:
+Settings and Eden apply these rules:
 
-- When the operator taps the button, Eden opens the file picker for Settings.
-  The action's `label` is the picker title.
-- The action runs only after the operator picks a file.
-  When the operator cancels or the picker closes, nothing runs.
-  The response has the error code `cancelled`, and Settings shows no notice.
-- The handler gets the picked file as `file`. Clients cannot send a file or a location to the action.
-- With `extensions`, Eden accepts only a file name that ends with one of them, in any letter case.
-  For another file, the action does not run, and the response has the error code `validation`.
-- `file.location` is the picked location. `file.withPath(use)` runs `use` with the real path of the file.
-  The volume of the file stays mounted until the Effect that `withPath` returns ends,
+- When the operator taps the button, Settings opens the file picker with the action's `label` as its title.
+  When the operator cancels, Settings does not call the action and shows no notice.
+- Settings sends the picked location as the action's `file`.
+  An action with `file` requires it, and other actions do not accept it.
+  A client can send any location that the session user can read, as with any app that reads files.
+- Eden resolves the location as the session user.
+  With `extensions`, Eden accepts only a resolved path that ends with one of them, in any letter case.
+  For another file, or a location that does not resolve, the action does not run and the response has the code `validation`.
+- The handler gets `file.location` and `file.withPath(use)`, which runs `use` with the file's real path.
+  The file's volume stays mounted until the Effect that `withPath` returns ends,
   also when it fails or is interrupted. A volume eject waits for it.
-- `withPath` works only while the action handler runs. After the handler ends, it fails,
-  and Eden releases the volume of each `withPath` call that is still running.
-- The button stays busy while the picker is open and while the action runs.
+- `withPath` can outlive the handler, so the provider can do long work in its own job.
+  `unregister()` and Eden disposal end the volume lease of each `withPath` call that is still running,
+  and `withPath` fails after them.
 
 An action with `file` requires `label` and accepts `params`, but not `value` or `fields`.
 

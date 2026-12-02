@@ -21,7 +21,6 @@ export const en = {
       load_failed: "Unable to load settings",
       action_failed: "Operation failed",
       session_changed: "Session changed",
-      cancelled: "Cancelled",
     },
     validation: {
       number: "Enter a number.",

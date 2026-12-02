@@ -29,6 +29,12 @@ export interface InternalSettingsPanelProvider {
   >;
 }
 
+/** Volume leases that the registration's files hold beyond their actions. */
+export interface PanelLeases {
+  released: boolean;
+  readonly releases: Set<() => void>;
+}
+
 export interface SettingsPanelRecord {
   definition: SettingsPanelDefinition;
   provider: InternalSettingsPanelProvider;
@@ -38,4 +44,5 @@ export interface SettingsPanelRecord {
   generatedSettings?: SettingsCategory[];
   token: symbol;
   visible: boolean;
+  leases: PanelLeases;
 }

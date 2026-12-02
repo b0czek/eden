@@ -1,3 +1,4 @@
+import type { FilesystemLocation } from "./Filesystem";
 import type { UserProfile } from "./User";
 
 export type SettingsPanelLocalizedText =
@@ -113,6 +114,8 @@ export interface SettingsPanelActionInvocation {
   params?: Record<string, SettingsPanelValue>;
   value?: SettingsPanelValue;
   fields?: Record<string, SettingsPanelValue>;
+  /** The picked file, for an action that declares `file`. */
+  file?: FilesystemLocation;
 }
 
 interface SettingsPanelNodeBase {
@@ -314,6 +317,9 @@ export interface SettingsPanelSummary {
 export interface SettingsPanelActionAuthorization {
   id: string;
   authorized: boolean;
+  /** For an action that declares `file`: its label and file input. */
+  label?: SettingsPanelLocalizedText;
+  file?: SettingsPanelActionFileInput;
 }
 interface SettingsPanelSnapshotBase extends SettingsPanelSummary {
   actions: SettingsPanelActionAuthorization[];
@@ -352,8 +358,7 @@ export interface SettingsPanelError {
     | "validation"
     | "load_failed"
     | "action_failed"
-    | "session_changed"
-    | "cancelled";
+    | "session_changed";
   message: string;
   fields?: Record<string, string>;
 }

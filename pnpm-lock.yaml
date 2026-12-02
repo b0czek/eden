@@ -721,6 +721,9 @@ importers:
       '@edenapp/solid-kit':
         specifier: workspace:*
         version: link:../../../../../solid-kit
+      '@edenapp/tablets':
+        specifier: workspace:*
+        version: link:../../../../../tablets
       solid-icons:
         specifier: 'catalog:'
         version: 1.2.0(solid-js@1.9.14)
