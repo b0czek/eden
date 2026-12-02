@@ -92,6 +92,13 @@ export interface SettingsPanelActionDefinition {
   file?: SettingsPanelActionFileInput;
 }
 
+/** An image shown above the panel title, such as a product logo. */
+export interface SettingsPanelBanner {
+  /** A `data:image/png`, `jpeg`, `gif`, `webp`, or `svg+xml` URL. */
+  src: string;
+  alt: SettingsPanelLocalizedText;
+}
+
 /** Serializable metadata that remains stable for a registration's lifetime. */
 export interface SettingsPanelDefinition {
   id: string;
@@ -99,6 +106,7 @@ export interface SettingsPanelDefinition {
   title: SettingsPanelLocalizedText;
   description?: SettingsPanelLocalizedText;
   icon?: string;
+  banner?: SettingsPanelBanner;
   /** Omit to add no grant requirement beyond the parent panel, if any. */
   grant?: SettingsPanelGrant;
   actions?: SettingsPanelActionDefinition[];
@@ -322,6 +330,7 @@ export interface SettingsPanelActionAuthorization {
   file?: SettingsPanelActionFileInput;
 }
 interface SettingsPanelSnapshotBase extends SettingsPanelSummary {
+  banner?: SettingsPanelBanner;
   actions: SettingsPanelActionAuthorization[];
 }
 export interface SettingsPanelGenericSnapshot

@@ -156,6 +156,15 @@ const SettingsContent: Component<SettingsContentProps> = (props) => {
                     </nav>
                   </div>
                 </Show>
+                <Show when={loaded().banner}>
+                  {(banner) => (
+                    <img
+                      class="content-banner"
+                      src={banner().src}
+                      alt={getLocalizedValue(banner().alt, locale())}
+                    />
+                  )}
+                </Show>
                 <h1 class="content-title">
                   {getLocalizedValue(loaded().title, locale())}
                 </h1>

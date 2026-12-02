@@ -77,12 +77,18 @@ const actionDefinition = v.strictObject({
   fields: v.optional(objectActionSchema),
   file: v.optional(fileInput),
 });
+const IMAGE_DATA_URL = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,]/i;
+const banner = v.strictObject({
+  src: v.pipe(v.string(), v.regex(IMAGE_DATA_URL)),
+  alt: localized,
+});
 const panelDefinition = v.strictObject({
   id: v.pipe(v.string(), v.regex(PANEL_ID)),
   parentId: v.optional(v.pipe(v.string(), v.regex(PANEL_ID))),
   title: localized,
   description: v.optional(localized),
   icon: v.optional(v.string()),
+  banner: v.optional(banner),
   grant: v.optional(nonBlank),
   actions: v.optional(v.array(actionDefinition)),
 });
