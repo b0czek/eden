@@ -1,5 +1,12 @@
 # com.eden.example.calculator
 
+## 0.18.2
+
+### Patch Changes
+
+- @edenapp/babel@0.18.2
+- @edenapp/client@0.18.2
+
 ## 0.18.1
 
 ### Patch Changes

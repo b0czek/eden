@@ -1,5 +1,7 @@
 # com.eden.editor.http-highlighter
 
+## 0.18.2
+
 ## 0.18.1
 
 ## 0.18.0

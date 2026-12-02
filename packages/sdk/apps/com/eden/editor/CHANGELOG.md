@@ -1,5 +1,14 @@
 # com.eden.editor
 
+## 0.18.2
+
+### Patch Changes
+
+- @edenapp/client@0.18.2
+- @edenapp/solid-kit@0.18.2
+- @edenapp/tablets@0.18.2
+- @edenapp/editor-dlc@0.18.2
+
 ## 0.18.1
 
 ### Patch Changes
