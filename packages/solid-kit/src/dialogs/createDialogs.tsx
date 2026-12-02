@@ -106,17 +106,46 @@ export const createDialogs = (): DialogController => {
     queueMicrotask(pump);
   };
 
+  const cancelResultOf = (request: DialogRequest) =>
+    request.hasCancelResult ? request.cancelResult : null;
+
+  const abort = (request: DialogRequest) => {
+    if (active() === request) {
+      request.resolve(cancelResultOf(request));
+      closeAndContinue();
+      return;
+    }
+    const index = queue.indexOf(request);
+    if (index === -1) return;
+    queue.splice(index, 1);
+    request.resolve(cancelResultOf(request));
+  };
+
   const custom: DialogController["custom"] = (options) => {
-    return new Promise((resolve) => {
+    return new Promise((resolveRequest) => {
+      const signal = options.signal;
+      const hasCancelResult = hasOwn(options, "cancelResult");
+      const cancelResult = hasCancelResult
+        ? (options as { cancelResult: unknown }).cancelResult
+        : undefined;
+      if (signal?.aborted) {
+        resolveRequest((hasCancelResult ? cancelResult : null) as never);
+        return;
+      }
+
       const [value, setValue] = createSignal(options.initialValue as unknown);
       const [canSubmit, setCanSubmit] = createSignal(
         options.initialCanSubmit ?? true,
       );
 
       const hasDefaultSubmitResult = hasOwn(options, "defaultSubmitResult");
-      const hasCancelResult = hasOwn(options, "cancelResult");
+      const onAbort = () => abort(request);
+      const resolve = (result: unknown) => {
+        signal?.removeEventListener("abort", onAbort);
+        resolveRequest(result as never);
+      };
 
-      enqueue({
+      const request: DialogRequest = {
         id: ++requestId,
         title: options.title,
         message: options.message,
@@ -138,13 +167,13 @@ export const createDialogs = (): DialogController => {
           ? (options as { defaultSubmitResult: unknown }).defaultSubmitResult
           : undefined,
         hasCancelResult,
-        cancelResult: hasCancelResult
-          ? (options as { cancelResult: unknown }).cancelResult
-          : undefined,
+        cancelResult,
         onSubmitAttempt:
           options.onSubmitAttempt as DialogRequest["onSubmitAttempt"],
-        resolve: resolve as (result: unknown) => void,
-      });
+        resolve,
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      enqueue(request);
     });
   };
 
@@ -163,6 +192,8 @@ export const createDialogs = (): DialogController => {
     if (current.onSubmitAttempt) {
       try {
         const submitResult = await current.onSubmitAttempt(resolvedResult);
+        // The dialog can close while the submit handler runs.
+        if (active() !== current) return;
         if (!submitResult.allowClose) {
           return;
         }
@@ -184,10 +215,7 @@ export const createDialogs = (): DialogController => {
     const current = active();
     if (!current) return;
 
-    const resolvedResult = current.hasCancelResult
-      ? current.cancelResult
-      : null;
-    current.resolve(resolvedResult);
+    current.resolve(cancelResultOf(current));
     closeAndContinue();
   };
 
@@ -201,6 +229,7 @@ export const createDialogs = (): DialogController => {
       dismissOnBackdrop: options.dismissOnBackdrop,
       dismissOnEscape: options.dismissOnEscape,
       onEnter: options.onEnter,
+      signal: options.signal,
       initialValue: undefined,
       cancelResult: undefined,
       footer: (ctx) => (
@@ -228,6 +257,7 @@ export const createDialogs = (): DialogController => {
       dismissOnBackdrop: options.dismissOnBackdrop,
       dismissOnEscape: options.dismissOnEscape,
       onEnter: options.onEnter,
+      signal: options.signal,
       initialValue: undefined,
       defaultSubmitResult: true,
       cancelResult: false,
@@ -262,6 +292,7 @@ export const createDialogs = (): DialogController => {
       dismissOnBackdrop: options.dismissOnBackdrop,
       dismissOnEscape: options.dismissOnEscape,
       onEnter: options.onEnter,
+      signal: options.signal,
       selectInitialFocusText: true,
       initialValue: options.initialValue ?? "",
       cancelResult: null,
@@ -324,6 +355,7 @@ export const createDialogs = (): DialogController => {
       dismissOnBackdrop: options.dismissOnBackdrop,
       dismissOnEscape: options.dismissOnEscape,
       onEnter: options.onEnter,
+      signal: options.signal,
       initialValue: initialValues,
       initialCanSubmit: isFormSubmittable(
         options.fields,
