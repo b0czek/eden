@@ -36,6 +36,12 @@ interface DialogBaseOptions {
   onEnter?: DialogEnterBehavior;
   /** Select text after initial focus is applied (inputs/textareas). */
   selectInitialFocusText?: boolean;
+  /**
+   * Closes the dialog as cancelled when it aborts, also while the dialog
+   * waits in the queue. Abort it when the code that opened the dialog goes
+   * away, so the dialog does not outlive it.
+   */
+  signal?: AbortSignal;
 }
 
 /** Runtime context passed to `custom.render` and `custom.footer`. */

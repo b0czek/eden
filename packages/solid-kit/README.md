@@ -221,6 +221,23 @@ const confirmed = await dialogs.confirm({
 });
 ```
 
+Pass `signal` to tie a dialog to the code that opened it.
+When the signal aborts, the dialog closes as cancelled. A queued dialog is
+removed and does not open. A dialog opened with an aborted signal does not
+open and resolves as cancelled. Abort the signal when the component that asked
+goes away, so the operator does not answer a question about something that is
+no longer there:
+
+```ts
+const owner = new AbortController();
+onCleanup(() => owner.abort());
+
+const confirmed = await dialogs.confirm({
+  title: "Remove device",
+  signal: owner.signal,
+});
+```
+
 Declarative forms are available so app code stays classless/markup-light.
 
 ```ts
