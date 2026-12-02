@@ -17,6 +17,9 @@ describe("settings action file input", () => {
   let eden: TestEden;
   let usbRoot: string;
   let ejected: boolean;
+  /** Whether the forked work's cleanup had ended when the host ejected. */
+  let cleanedAtEject: boolean | undefined;
+  let cleaned: () => boolean;
   let handled: SettingsPanelFile[];
   let act: (file: SettingsPanelFile) => Effect.Effect<void, Error>;
   let registration: SettingsPanelRegistration;
@@ -49,6 +52,8 @@ describe("settings action file input", () => {
     eden = await createTestEden();
     handled = [];
     ejected = false;
+    cleanedAtEject = undefined;
+    cleaned = () => false;
     eden.runtime.services.installedPackages.register(
       testApp(settingsId, { permissions: ["settings/panels"] }),
     );
@@ -74,6 +79,7 @@ describe("settings action file input", () => {
           eject: () =>
             Effect.sync(() => {
               ejected = true;
+              cleanedAtEject = cleaned();
             }),
         },
       ),
@@ -128,31 +134,34 @@ describe("settings action file input", () => {
     expect(ejected).toBe(true);
   });
 
-  it("interrupts forked work when the registration is released, then ends its lease", async () => {
+  it("interrupts only the forked work when the registration is released, then ends its lease", async () => {
     const working = gate();
-    const interrupting = gate();
-    const cleanup = gate();
+    let done = false;
+    cleaned = () => done;
     let forked: Promise<string> | undefined;
     act = (file) =>
       Effect.sync(() => {
-        forked = eden.runtime.effects
-          .run(
-            file.withPath(() =>
+        forked = eden.runtime.effects.run(
+          file
+            .withPath(() =>
               Effect.sync(() => working.release()).pipe(
                 Effect.andThen(Effect.never),
                 Effect.onInterrupt(() =>
-                  Effect.promise(() => {
-                    interrupting.release();
-                    return cleanup.promise;
+                  Effect.promise(async () => {
+                    // Cleanup that outlasts a host eject if the lease ended early.
+                    await new Promise((resolve) => setTimeout(resolve, 10));
+                    done = true;
                   }),
                 ),
               ),
+            )
+            .pipe(
+              Effect.as("completed"),
+              Effect.catchTag("SettingsPanelFileReleased", () =>
+                Effect.succeed("released"),
+              ),
             ),
-          )
-          .then(
-            () => "completed",
-            () => "stopped",
-          );
+        );
       });
     await expect(runAction("/update.mender")).resolves.toMatchObject({
       success: true,
@@ -161,15 +170,21 @@ describe("settings action file input", () => {
     const { eject } = await startEject();
 
     registration.unregister();
-    await interrupting.promise;
-    // The lease ends only after the interrupted work has cleaned up.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(ejected).toBe(false);
-
-    cleanup.release();
+    await expect(forked).resolves.toBe("released");
     await eject;
-    expect(ejected).toBe(true);
-    await expect(forked).resolves.toBe("stopped");
+    expect(cleanedAtEject).toBe(true);
+  });
+
+  it("does not run the action with a link to a file outside the volume", async () => {
+    act = () => Effect.void;
+    const outside = path.join(eden.paths.root, "outside.mender");
+    await fs.writeFile(outside, "artifact");
+    await fs.symlink(outside, path.join(usbRoot, "outside.mender"));
+    await expect(runAction("/outside.mender")).resolves.toMatchObject({
+      success: false,
+      error: { code: "validation" },
+    });
+    expect(handled).toEqual([]);
   });
 
   it("does not run the action with a file outside its extensions", async () => {

@@ -386,7 +386,11 @@ export const SettingsPanelsLive = Layer.effect(
       const file = yield* Effect.result(
         resolveFile(location, action.file, snapshot.user, record.fileWork),
       );
-      if (file._tag === "Failure")
+      if (file._tag === "Failure") {
+        // The reason never includes the path.
+        log.warn(
+          `Settings panel "${panelId}" action "${actionId}" rejected its file: ${file.failure.message}`,
+        );
         return {
           success: false,
           error: {
@@ -395,6 +399,7 @@ export const SettingsPanelsLive = Layer.effect(
             fields: { file: "This file cannot be used." },
           },
         };
+      }
       return yield* run(file.success);
     });
     function listGrantOptions(): UserGrantOption[] {

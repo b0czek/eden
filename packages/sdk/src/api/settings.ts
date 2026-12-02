@@ -9,8 +9,12 @@ import type {
 } from "@edenapp/types";
 
 import type * as Effect from "effect/Effect";
+import type { SettingsPanelFileReleased } from "../core/settings/panels/errors";
 
-export { SettingsPanelActionFailure } from "../core/settings/panels/errors";
+export {
+  SettingsPanelActionFailure,
+  SettingsPanelFileReleased,
+} from "../core/settings/panels/errors";
 
 export type SettingsPanelLoader = (
   context: SettingsPanelProviderContext,
@@ -22,11 +26,12 @@ export interface SettingsPanelFile {
    * Checks the file again and runs `use` with its real path, which is valid
    * only inside `use`. The file's volume stays mounted until the returned
    * Effect ends, also after the action handler returns. Releasing the panel
-   * registration interrupts `use` and then ends the lease.
+   * registration interrupts `use`, then ends the lease, and the returned
+   * Effect fails with `SettingsPanelFileReleased`.
    */
   withPath<A, E>(
     use: (realPath: string) => Effect.Effect<A, E>,
-  ): Effect.Effect<A, E | Error>;
+  ): Effect.Effect<A, E | SettingsPanelFileReleased | Error>;
 }
 export interface SettingsPanelActionHandlerInvocation
   extends Omit<SettingsPanelActionInvocation, "file"> {

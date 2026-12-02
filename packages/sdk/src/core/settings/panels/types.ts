@@ -33,7 +33,7 @@ export interface InternalSettingsPanelProvider {
 /** Work inside `withPath` of the registration's files, which can outlive actions. */
 export interface PanelFileWork {
   released: boolean;
-  readonly running: Set<{ readonly fiber: Fiber.Fiber<unknown, unknown> }>;
+  readonly running: Set<Fiber.Fiber<unknown, unknown>>;
 }
 
 export interface SettingsPanelRecord {

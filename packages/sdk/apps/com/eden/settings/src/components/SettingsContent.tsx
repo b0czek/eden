@@ -172,7 +172,10 @@ const SettingsContent: Component<SettingsContentProps> = (props) => {
                   <div class="operation-error" role="alert">
                     {error().code === "action_failed"
                       ? getLocalizedValue(error().message, locale())
-                      : t(`settings.errors.${error().code}`)}
+                      : // Eden names the field `file` when it rejects a picked file.
+                        error().code === "validation" && error().fields?.file
+                        ? t("settings.fileRejected")
+                        : t(`settings.errors.${error().code}`)}
                     <Show
                       when={error().code === "action_failed" && error().detail}
                     >

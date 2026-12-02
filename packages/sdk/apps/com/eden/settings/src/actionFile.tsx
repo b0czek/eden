@@ -32,14 +32,10 @@ export function useActionFile() {
     pick: (actionId: string): Promise<FilesystemLocation | null> => {
       const action = input(actionId);
       const extensions = action?.file?.extensions;
+      const label = localized(action?.label);
       return filePicker.openFile({
-        title: localized(action?.label),
-        filters: extensions && [
-          {
-            name: extensions.map((extension) => `.${extension}`).join(", "),
-            extensions,
-          },
-        ],
+        title: label,
+        filters: extensions && [{ name: label, extensions }],
       });
     },
   };

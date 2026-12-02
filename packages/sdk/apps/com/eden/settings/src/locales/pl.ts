@@ -14,10 +14,11 @@ export const pl = {
     operationPending: "Przetwarzanie…",
     showMore: "Pokaż całą wartość",
     showLess: "Pokaż mniej",
+    fileRejected: "Nie można tu użyć tego pliku",
     errors: {
       authorization: "Brak dostępu",
       not_found: "Nie znaleziono panelu",
-      validation: "Sprawdź wprowadzone wartości lub wybrany plik",
+      validation: "Sprawdź wprowadzone wartości",
       load_failed: "Nie można wczytać ustawień",
       action_failed: "Operacja nie powiodła się",
       session_changed: "Sesja uległa zmianie",

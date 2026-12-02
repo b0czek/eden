@@ -412,7 +412,7 @@ Add `file` to an action to make the operator pick a file for it, and bind the ac
 
 Settings and Eden apply these rules:
 
-- When the operator taps the button, Settings opens the file picker with the action's `label` as its title.
+- When the operator taps the button, Settings opens the file picker with the action's `label` as its title and filter name.
   When the operator cancels, Settings does not call the action and keeps the control's earlier notice.
   When the picker cannot open, Settings shows the control's usual failure notice.
 - If the button is gone or disabled when the operator picks the file, for example because a refresh
@@ -424,7 +424,7 @@ Settings and Eden apply these rules:
 - Eden resolves the location as the session user and follows symbolic links.
   The real path must be inside the part of the volume that the user can read, and it must be a regular file.
   With `extensions`, its name must end with one of them, in any letter case.
-  For another location, the action does not run and the response has the code `validation`.
+  For another location, the action does not run, the response has the code `validation`, and Settings says that the file cannot be used.
 - `extensions` filters by name, not by content. Check the content in the provider, for example a Mender signature.
 - The handler gets `file.location` and `file.withPath(use)`. Eden checks the file again and runs `use` with its real path.
   The path is valid only inside `use`.
@@ -432,8 +432,9 @@ Settings and Eden apply these rules:
   also when it fails or is interrupted. A volume eject waits for it.
 - `withPath` can outlive the handler, so the provider can do long work in its own job.
   When the registration is released (`unregister()`, removal of the panel, or Eden disposal),
-  Eden interrupts the work that is still inside `withPath`. Each lease ends after its interruption has finished,
-  and `withPath` fails after the release.
+  Eden interrupts `use` where it still runs, but not the fiber that called `withPath`.
+  Each lease ends after its interruption has finished, and `withPath` fails with `SettingsPanelFileReleased`,
+  so a job can still record that it failed. Eden disposal does this before it stops its services.
 
 An action with `file` requires `label` and accepts `params`, but not `value` or `fields`.
 
