@@ -304,3 +304,75 @@ describe("Settings app reads", () => {
     await view.findByText("Sound panel");
   });
 });
+
+describe("Settings app actions", () => {
+  // Panels "a" and "b" have the same layout, so their controls have the same
+  // instance paths. Actions wait until the test settles them.
+  const createHost = () => {
+    const pending: Array<(response: unknown) => void> = [];
+    const panel = (id: string) => ({
+      panel: {
+        id,
+        title: id,
+        source: "eden",
+        renderer: "generic",
+        view: {
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                {
+                  kind: "button",
+                  id: "run",
+                  label: `Run ${id}`,
+                  action: { actionId: "run" },
+                },
+              ],
+            },
+          ],
+        },
+        actions: [{ id: "run", authorized: true }],
+      },
+    });
+    window.edenAPI = {
+      shellCommand: vi.fn(async (command: string, args: unknown) => {
+        if (command === "system/branding") return { name: "Eden" };
+        if (command === "settings/panels") {
+          return {
+            panels: [
+              { id: "a", title: "Panel A", source: "eden" },
+              { id: "b", title: "Panel B", source: "eden" },
+            ],
+          };
+        }
+        const { panelId } = args as { panelId: string };
+        if (command === "settings/panel") return panel(panelId);
+        if (command === "settings/action") {
+          return new Promise((settle) => pending.push(settle));
+        }
+        throw new Error(`Unexpected command ${command}`);
+      }),
+      subscribe: vi.fn(),
+      unsubscribe: vi.fn(),
+      getLaunchArgs: () => [],
+    } as unknown as EdenAPI;
+
+    const view = render(() => <App />);
+    const open = async (title: string, control: string) => {
+      await fireEvent.click(await view.findByText(title));
+      return (await view.findByRole("button", {
+        name: control,
+      })) as HTMLButtonElement;
+    };
+    return { pending, view, open };
+  };
+
+  it("shows a running action as busy only on its own panel", async () => {
+    const { pending, open } = createHost();
+    await fireEvent.click(await open("Panel A", "Run a"));
+    await waitFor(() => expect(pending).toHaveLength(1));
+
+    expect((await open("Panel B", "Run b")).disabled).toBe(false);
+    expect((await open("Panel A", "Run a")).disabled).toBe(true);
+  });
+});

@@ -32,7 +32,11 @@ const App: Component = () => {
   );
   const [operationError, setOperationError] =
     createSignal<SettingsPanelError | null>(null);
-  const [busyActions, setBusyActions] = createSignal<Set<string>>(new Set());
+  // The instance paths of running actions, per panel. An action belongs to
+  // its panel, so only that panel shows it as busy, on every visit until it ends.
+  const [runningActions, setRunningActions] = createSignal<
+    ReadonlyMap<string, Set<string>>
+  >(new Map());
   const [brandName, setBrandName] = createSignal("Eden");
 
   const loadBranding = async () => {
@@ -164,6 +168,26 @@ const App: Component = () => {
     void loadSelectedPanel();
   });
 
+  const setActionRunning = (
+    panelId: string,
+    instancePath: string,
+    running: boolean,
+  ) =>
+    setRunningActions((current) => {
+      const paths = new Set(current.get(panelId));
+      if (running) paths.add(instancePath);
+      else paths.delete(instancePath);
+      const next = new Map(current);
+      if (paths.size > 0) next.set(panelId, paths);
+      else next.delete(panelId);
+      return next;
+    });
+  const noActions = new Set<string>();
+  const busyActions = () => {
+    const panelId = selectedPanelId();
+    return (panelId !== null && runningActions().get(panelId)) || noActions;
+  };
+
   const runAction = async (
     instancePath: string,
     actionId: string,
@@ -180,7 +204,7 @@ const App: Component = () => {
       };
     }
 
-    setBusyActions((current) => new Set(current).add(instancePath));
+    setActionRunning(panelId, instancePath, true);
     setOperationError(null);
     let result: SettingsPanelActionResponse;
     try {
@@ -201,11 +225,7 @@ const App: Component = () => {
       // An action is never retried. State is always read again because the
       // operation may have completed before its response failed.
       await loadPanel(panelId, false);
-      setBusyActions((current) => {
-        const next = new Set(current);
-        next.delete(instancePath);
-        return next;
-      });
+      setActionRunning(panelId, instancePath, false);
     }
     return result;
   };
