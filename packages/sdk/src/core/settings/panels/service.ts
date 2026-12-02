@@ -335,9 +335,7 @@ export const SettingsPanelsLive = Layer.effect(
           handler(validated.invocation, providerContext(record, current)),
           { principal: { kind: "user", profile: current.user } },
         );
-        if (!recheck(record, snapshot)) {
-          return { success: false, error: sessionChangedError() };
-        }
+        // A completed action stays completed even if the session changed meanwhile.
         return { success: true };
       }).pipe(
         Effect.catch((error) =>
