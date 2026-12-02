@@ -1,5 +1,11 @@
 # @edenapp/types
 
+## 0.18.1
+
+### Patch Changes
+
+- e3104fe: Settings panels can show a banner image, such as a product logo, above the panel title.
+
 ## 0.18.0
 
 ### Minor Changes

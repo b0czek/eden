@@ -1,5 +1,11 @@
 # @edenapp/tablets
 
+## 0.18.1
+
+### Patch Changes
+
+- @edenapp/client@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes

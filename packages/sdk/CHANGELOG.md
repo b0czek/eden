@@ -1,5 +1,14 @@
 # @edenapp/sdk
 
+## 0.18.1
+
+### Patch Changes
+
+- e3104fe: Settings panels can show a banner image, such as a product logo, above the panel title.
+- Updated dependencies [e3104fe]
+  - @edenapp/types@0.18.1
+  - @edenapp/genesis@0.18.1
+
 ## 0.18.0
 
 ### Minor Changes
