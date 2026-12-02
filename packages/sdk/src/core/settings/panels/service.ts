@@ -5,6 +5,7 @@ import type {
   SettingsPanelActionResponse,
   SettingsPanelDefinition,
   SettingsPanelError,
+  SettingsPanelLocalizedText,
   SettingsPanelProviderContext,
   SettingsPanelRegistration,
   SettingsPanelRegistrationOptions,
@@ -341,13 +342,20 @@ export const SettingsPanelsLive = Layer.effect(
       }).pipe(
         Effect.catch((error) =>
           Effect.sync((): SettingsPanelActionResponse => {
+            const failure = operatorFailure(error);
             // Action input is deliberately never included in diagnostics.
-            log.warn(`Settings panel "${panelId}" action "${actionId}" failed`);
+            // Operator text from the provider is safe to log.
+            log.warn(
+              `Settings panel "${panelId}" action "${actionId}" failed${failure.log ? `: ${failure.log}` : ""}`,
+            );
             return {
               success: false,
               error: {
                 code: "action_failed",
-                ...operatorFailure(error),
+                message: failure.message,
+                ...(failure.detail === undefined
+                  ? {}
+                  : { detail: failure.detail }),
               },
             };
           }),
@@ -485,21 +493,24 @@ export const SettingsPanelsLive = Layer.effect(
     }
     // Only a provider's explicit failure reaches the operator. Other error
     // messages can hold internal details and are not localized.
-    function operatorFailure(
-      error: unknown,
-    ): Pick<SettingsPanelError, "message" | "detail"> {
-      if (
-        !(error instanceof SettingsPanelActionFailure) ||
-        !v.is(localized, error.localizedMessage)
-      ) {
-        return {
-          message: { en: "Operation failed", pl: "Operacja nie powiodła się" },
-        };
-      }
-      return cloneRendererValue({
-        message: error.localizedMessage,
-        detail: v.is(localized, error.detail) ? error.detail : undefined,
-      });
+    // The parsed copies are plain values, whatever the provider passed.
+    function operatorFailure(error: unknown): {
+      log?: string;
+      message: SettingsPanelLocalizedText;
+      detail?: SettingsPanelLocalizedText;
+    } {
+      const generic = {
+        message: { en: "Operation failed", pl: "Operacja nie powiodła się" },
+      };
+      if (!(error instanceof SettingsPanelActionFailure)) return generic;
+      const message = v.safeParse(localized, error.localizedMessage);
+      if (!message.success) return generic;
+      const detail = v.safeParse(localized, error.detail);
+      return {
+        log: error.message,
+        message: message.output,
+        detail: detail.success ? detail.output : undefined,
+      };
     }
     function errorMessage(error: unknown): string {
       return error instanceof Error ? error.message : "Unknown error";

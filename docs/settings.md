@@ -225,6 +225,12 @@ actions: {
 ```
 
 In `Effect.gen`, use `return yield* offline`.
+The failure must be in the Effect error channel: use `Effect.fail`, `yield*`, or the `catch` of `Effect.tryPromise`.
+A thrown failure is a defect, and Settings shows the generic text.
+
+The notice is for an action that was refused or failed while it ran.
+When the provider runs long work as its own job, it shows a failure of that work as a status row.
+
 Settings applies these rules:
 
 - The notice shows `message` in the operator's language, and `detail`, when present, under it.
