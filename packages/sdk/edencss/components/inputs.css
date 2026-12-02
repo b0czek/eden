@@ -3,6 +3,8 @@
  * Frosted glass styled form inputs
  *
  * Inputs and selects are at least --eden-layout-control-min-size high.
+ * Checkboxes, radios and toggles are drawn smaller, but take taps in an
+ * area at least that size in both directions.
  * Hover styles apply only where the primary pointer can hover.
  */
 
@@ -356,6 +358,21 @@
 .eden-toggle:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* ===== Choice Hit Area ===== */
+/* A tap area of the touch size around the drawn control. It is positioned,
+   so it does not change the layout. */
+.eden-checkbox::before,
+.eden-radio::before,
+.eden-toggle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--eden-layout-control-min-size));
+  height: max(100%, var(--eden-layout-control-min-size));
+  transform: translate(-50%, -50%);
 }
 
 /* ===== Slider ===== */

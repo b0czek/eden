@@ -78,7 +78,9 @@
   margin: 0;
 }
 
+/* Drawn at 32px; the ::before area takes taps at the touch size. */
 .eden-modal-close {
+  position: relative;
   width: 32px;
   height: 32px;
   border-radius: var(--eden-radius-md);
@@ -91,6 +93,16 @@
   justify-content: center;
   transition: all var(--eden-transition-base);
   flex-shrink: 0;
+}
+
+.eden-modal-close::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--eden-layout-control-min-size);
+  height: var(--eden-layout-control-min-size);
+  transform: translate(-50%, -50%);
 }
 
 @media (hover: hover) {

@@ -51,9 +51,7 @@ const StatusNode = (props: { node: SettingsPanelStatusNode; path: string }) => (
         {(value) => <p class="setting-description">{localized(value())}</p>}
       </Show>
       <Show when={props.node.detail}>
-        {(value) => (
-          <p class="eden-text-sm eden-text-muted">{localized(value())}</p>
-        )}
+        {(value) => <p class="setting-detail">{localized(value())}</p>}
       </Show>
       <Show when={props.node.progress}>
         {(progress) => (
