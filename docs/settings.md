@@ -129,6 +129,31 @@ A select list shows only option labels. Use a radio input for options that need 
 
 Settings shows panel, section, and node text, including descriptions and details, at the base font size or larger.
 
+## Show a banner
+
+Set `banner` in the panel definition to show an image, such as a product logo, above the panel title:
+
+```ts
+const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 32">…</svg>`;
+
+eden.settings.registerPanel(
+  {
+    id: "acme.updates",
+    title: { en: "Updates", pl: "Aktualizacje" },
+    banner: {
+      src: `data:image/svg+xml,${encodeURIComponent(logo)}`,
+      alt: "Acme",
+    },
+  },
+  provider,
+);
+```
+
+- `src` must be a `data:` URL of a PNG, JPEG, GIF, WebP, or SVG image.
+  Eden rejects the registration for other URLs, so the panel never loads an image from the network or the file system.
+- Settings shows the image at a fixed height and keeps its aspect ratio.
+- `alt` names the image for screen readers. It is localized text like the title.
+
 ## Show a long technical value
 
 Set `format: "code"` on a status row to show a fingerprint, hash, or path:

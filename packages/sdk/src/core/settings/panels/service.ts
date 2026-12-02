@@ -231,6 +231,7 @@ export const SettingsPanelsLive = Layer.effect(
               title: record.definition.title,
               description: record.definition.description,
               icon: record.definition.icon,
+              banner: record.definition.banner,
               source: record.source,
               actions,
             };

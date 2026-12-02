@@ -104,6 +104,15 @@ body {
   cursor: default;
 }
 
+.content-banner {
+  display: block;
+  height: var(--eden-space-2xl);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  margin-bottom: var(--eden-space-md);
+}
+
 .content-title {
   font-size: var(--eden-font-size-lg);
   font-weight: var(--eden-font-weight-semibold);
