@@ -231,6 +231,7 @@ const App: Component = () => {
     instancePath: string,
     actionId: string,
     invocation?: SettingsPanelActionInvocation,
+    prepare?: () => Promise<SettingsPanelActionInvocation | null>,
   ): Promise<SettingsPanelActionResponse> => {
     const panelId = selectedPanelId();
     if (!panelId) {
@@ -243,7 +244,32 @@ const App: Component = () => {
       };
     }
 
+    const failed: SettingsPanelActionResponse = {
+      success: false,
+      error: {
+        code: "action_failed",
+        message: {
+          en: en.settings.errors.action_failed,
+          pl: pl.settings.errors.action_failed,
+        },
+      },
+    };
     setActionRunning(panelId, instancePath, true);
+    if (prepare) {
+      try {
+        const prepared = await prepare();
+        // Sending nothing keeps the control's earlier notice.
+        if (!prepared) {
+          setActionRunning(panelId, instancePath, false);
+          return { success: false };
+        }
+        invocation = prepared;
+      } catch {
+        setActionFailure(panelId, instancePath, failed.error);
+        setActionRunning(panelId, instancePath, false);
+        return failed;
+      }
+    }
     setActionFailure(panelId, instancePath, undefined);
     let result: SettingsPanelActionResponse;
     try {
@@ -251,16 +277,7 @@ const App: Component = () => {
         invocation: unwrap(invocation),
       });
     } catch {
-      result = {
-        success: false,
-        error: {
-          code: "action_failed",
-          message: {
-            en: en.settings.errors.action_failed,
-            pl: pl.settings.errors.action_failed,
-          },
-        },
-      };
+      result = failed;
     }
     setActionFailure(panelId, instancePath, result.error);
     try {

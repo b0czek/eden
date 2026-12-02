@@ -101,7 +101,6 @@ const ButtonNode = (props: {
   const confirm = useConfirm();
   const actionFile = useActionFile();
   let confirming = false;
-  const [picking, setPicking] = createSignal(false);
   let mounted = true;
   onCleanup(() => {
     mounted = false;
@@ -131,21 +130,14 @@ const ButtonNode = (props: {
         confirming = false;
       }
     }
-    if (actionFile.declares(actionId)) {
-      setPicking(true);
-      try {
+    if (actionFile.declares(actionId))
+      return void props.onAction(path, actionId, invocation, async () => {
         const file = await actionFile.pick(actionId);
         // A cancelled pick runs nothing. A button that went away or became
         // unavailable while the picker was open does not run its action.
-        if (!file || !mounted || props.disabled) return;
-        invocation.file = file;
-      } catch (error) {
-        console.error("Failed to open the file picker:", error);
-        return;
-      } finally {
-        setPicking(false);
-      }
-    }
+        if (!file || !mounted || props.disabled) return null;
+        return { ...invocation, file };
+      });
     void props.onAction(path, actionId, invocation);
   };
   return (
@@ -172,7 +164,7 @@ const ButtonNode = (props: {
           props.node.description ? `${props.path}/description` : undefined,
           props.reasonId,
         )}
-        disabled={props.disabled || props.busy || picking()}
+        disabled={props.disabled || props.busy}
         onClick={() => void press()}
       >
         {localized(props.node.label)}
