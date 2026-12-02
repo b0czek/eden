@@ -5,6 +5,7 @@ import type {
   SettingsPanelActionResponse,
   SettingsPanelDefinition,
   SettingsPanelError,
+  SettingsPanelLocalizedText,
   SettingsPanelProviderContext,
   SettingsPanelRegistration,
   SettingsPanelRegistrationOptions,
@@ -18,6 +19,7 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as v from "valibot";
 import { PackageCatalog } from "../../../applications/packages/catalog";
 import { SessionContext } from "../../../desktop/session/context";
 import { log } from "../../../platform/logging/logger";
@@ -33,6 +35,7 @@ import {
   hasUserGrant,
 } from "./authorization";
 import {
+  SettingsPanelActionFailure,
   SettingsPanelRegistrationError,
   SettingsPanelViewValidationError,
 } from "./errors";
@@ -52,6 +55,7 @@ import {
   cloneAndValidatePanelDefinition,
   validatePanelProvider,
 } from "./validation/definition";
+import { localized } from "./validation/primitives";
 import { cloneAndValidatePanelView } from "./validation/view";
 
 export interface SettingsPanels {
@@ -336,15 +340,22 @@ export const SettingsPanelsLive = Layer.effect(
         }
         return { success: true };
       }).pipe(
-        Effect.catch(() =>
+        Effect.catch((error) =>
           Effect.sync((): SettingsPanelActionResponse => {
+            const failure = operatorFailure(error);
             // Action input is deliberately never included in diagnostics.
-            log.warn(`Settings panel "${panelId}" action "${actionId}" failed`);
+            // Operator text from the provider is safe to log.
+            log.warn(
+              `Settings panel "${panelId}" action "${actionId}" failed${failure.log ? `: ${failure.log}` : ""}`,
+            );
             return {
               success: false,
               error: {
                 code: "action_failed",
-                message: "The settings operation failed.",
+                message: failure.message,
+                ...(failure.detail === undefined
+                  ? {}
+                  : { detail: failure.detail }),
               },
             };
           }),
@@ -478,6 +489,27 @@ export const SettingsPanelsLive = Layer.effect(
       return {
         code: "session_changed",
         message: "The active session changed. Reload the settings panel.",
+      };
+    }
+    // Only a provider's explicit failure reaches the operator. Other error
+    // messages can hold internal details and are not localized.
+    // The parsed copies are plain values, whatever the provider passed.
+    function operatorFailure(error: unknown): {
+      log?: string;
+      message: SettingsPanelLocalizedText;
+      detail?: SettingsPanelLocalizedText;
+    } {
+      const generic = {
+        message: { en: "Operation failed", pl: "Operacja nie powiodła się" },
+      };
+      if (!(error instanceof SettingsPanelActionFailure)) return generic;
+      const message = v.safeParse(localized, error.localizedMessage);
+      if (!message.success) return generic;
+      const detail = v.safeParse(localized, error.detail);
+      return {
+        log: error.message,
+        message: message.output,
+        detail: detail.success ? detail.output : undefined,
       };
     }
     function errorMessage(error: unknown): string {

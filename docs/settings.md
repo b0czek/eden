@@ -210,6 +210,40 @@ A failed action shows a notice on its own panel:
 - The notice stays until the same control runs its action again or the visit ends.
   Other actions do not clear it.
 
+The notice says "Operation failed".
+To tell the operator why, fail the action handler with a `SettingsPanelActionFailure`:
+
+```ts
+import { SettingsPanelActionFailure } from "@edenapp/sdk";
+
+const offline = new SettingsPanelActionFailure({
+  message: { en: "The controller did not answer.", pl: "Sterownik nie odpowiedział." },
+  detail: { en: "Check its network cable.", pl: "Sprawdź jego kabel sieciowy." },
+});
+
+actions: {
+  restart: () => Effect.tryPromise({
+    try: () => controller.restart(),
+    catch: () => offline,
+  }),
+},
+```
+
+In `Effect.gen`, use `return yield* offline`.
+The failure must be in the Effect error channel: use `Effect.fail`, `yield*`, or the `catch` of `Effect.tryPromise`.
+A thrown failure is a defect, and Settings shows the generic text.
+
+The notice is for an action that was refused or failed while it ran.
+When the provider runs long work as its own job, it shows a failure of that work as a status row.
+
+Settings applies these rules:
+
+- The notice shows `message` in the operator's language, and `detail`, when present, under it.
+  The action response carries them in `error.message` and `error.detail`.
+- Any other failure shows only "Operation failed".
+  Settings never shows the message of another error,
+  because it can contain paths or internal details and is not localized.
+
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
 `unregister()` releases the registration.
