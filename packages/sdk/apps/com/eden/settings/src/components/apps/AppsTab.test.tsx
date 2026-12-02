@@ -1,9 +1,10 @@
 import type {
   RuntimeAppManifest,
   RuntimeDlcManifest,
+  SettingsPanelAppsSnapshot,
   SettingsPanelValue,
 } from "@edenapp/types";
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedPanel } from "../../types";
@@ -100,5 +101,60 @@ describe("AppsTab", () => {
     expect(view.getByText("themes · ^1.0.0")).toBeTruthy();
     expect(view.queryByText("Autostart")).toBeNull();
     expect(view.queryByText("Hot Reload")).toBeNull();
+  });
+
+  it("keeps the uninstall question across a refresh and drops it when the app goes away", async () => {
+    Object.defineProperty(window, "edenAPI", {
+      configurable: true,
+      value: { shellCommand: vi.fn(async () => ({ size: 42 })) },
+    });
+    const onAction = vi.fn(async () => ({ success: false }));
+    const appsPanel = (
+      apps: RuntimeAppManifest[],
+    ): SettingsPanelAppsSnapshot => ({
+      id: "eden.apps",
+      title: "Apps",
+      source: "eden",
+      renderer: "apps",
+      actions: [],
+      data: {
+        apps: apps.map((app) => ({
+          manifest: app,
+          hotReload: false,
+          autostart: false,
+        })),
+        dlcs: [],
+        development: false,
+      } as unknown as SettingsPanelValue,
+    });
+    const [panel, setPanel] = createSignal(appsPanel([manifest]));
+    const view = render(() => (
+      <AppsTab
+        panel={panel()}
+        busyActions={() => new Set()}
+        onAction={onAction}
+      />
+    ));
+    await fireEvent.click(view.getByText("Example"));
+    const uninstall = () =>
+      view.getByRole("button", { name: "Uninstall Application" });
+
+    await fireEvent.click(uninstall());
+    setPanel(appsPanel([{ ...manifest }]));
+    const dialog = await view.findByRole("dialog");
+    await fireEvent.click(
+      within(dialog).getByRole("button", { name: "Uninstall Application" }),
+    );
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(
+      "apps/uninstall-package",
+      "uninstall-package",
+      { params: { packageId: manifest.id } },
+    );
+
+    await fireEvent.click(uninstall());
+    await view.findByRole("dialog");
+    setPanel(appsPanel([]));
+    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+    expect(onAction).toHaveBeenCalledOnce();
   });
 });
