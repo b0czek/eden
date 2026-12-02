@@ -111,6 +111,8 @@
   overflow-y: auto;
   flex: 1;
   color: var(--eden-color-text-secondary);
+  /* Break a word only when it is wider than the dialog, such as a long hash. */
+  overflow-wrap: break-word;
 }
 
 /* ===== Modal Footer ===== */
