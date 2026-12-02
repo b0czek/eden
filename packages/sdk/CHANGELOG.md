@@ -1,5 +1,37 @@
 # @edenapp/sdk
 
+## 0.18.0
+
+### Minor Changes
+
+- 63565aa: Settings panel action handlers can fail with `SettingsPanelActionFailure` to tell the operator why an action failed. The Settings app shows its localized message, and an optional detail, in the panel's failure notice. Other failures still show only "Operation failed". `SettingsPanelError.message` is now `SettingsPanelLocalizedText`, and the error has an optional `detail`.
+- 06a6585: A Settings panel action can declare `file` to make the operator pick a file for it. Settings opens the file picker and sends the picked location; Eden resolves it as the session user, follows links, and accepts only a regular file with a declared extension. `file.withPath` gives the provider the file's real path and keeps its volume mounted while that work runs, also in a job that outlives the action. Releasing the panel registration interrupts that work.
+- fe6dff9: Settings panel nodes and collection items accept `disabledReason`. The Settings app shows it as text with a disabled control, and Eden adds a standard reason to controls it disables because the user lacks an action's grant.
+- d892473: Settings panel providers can call `context.hasGrant(grant)` to check a grant for the session user with Eden's panel access rules.
+- 92092e9: Settings panel status rows accept `format: "code"`. Settings shows the value in a monospace font that wraps at any character, and collapses a value longer than three lines behind a "Show full value" button, so a panel can show a fingerprint, hash, or path without an extra action.
+- 8ea5a7c: Settings panel status nodes accept `progress`, a `{ completed, total }` amount or `"indeterminate"`, which Settings shows as a progress bar on the row.
+
+### Patch Changes
+
+- 23c3125: EdenCSS checkboxes, radios, toggles, and the modal close button take taps in an area of at least `--eden-layout-control-min-size` (44px) in both directions. They look the same and take the same space in the layout.
+- 03e87b7: EdenCSS shows disabled checkboxes, radios and toggles as disabled: they fade like disabled buttons and inputs, and hovering them no longer highlights them.
+- f5e86fa: Modal body text breaks a word that is wider than the dialog, such as a long hash, instead of overflowing it. Text still wraps at spaces first.
+- 896f3d4: A file picker opened while another view's picker is open no longer fails. It waits and opens when the current picker closes, or at once on **Force open**, and the selection goes to the app that opened it. Dismissing the "File picker is busy" notification cancels the waiting picker, and the notification goes away when the picker stops waiting.
+- 7c4250a: Report a Settings panel action that completed as successful, even when the session changed while it ran. Document that actions must be short and that longer work runs as a provider-owned job.
+- 0f2bb35: Settings shows a running panel action as busy only on its own panel. Before, controls on other panels with the same layout, and every control of the Daemons panel, were disabled until the action ended.
+- c745f46: Settings shows a failed panel action's notice only on that action's panel. Before, the notice followed the operator to other panels, stayed after the operator left and returned, and disappeared when any other action started.
+- 7c8e597: Settings reads a panel or the panel catalog at most once at a time, so a burst of panel invalidations no longer causes a burst of reads, and an older catalog read can no longer replace a newer one.
+- 092508f: Settings shows each text of a panel node once. Buttons no longer repeat their label next to the button. Dialog and collection nodes show their label and description, and radio options show their description.
+- a77a7f8: Settings now checks every `validation` rule of panel input nodes and dialog fields, including `pattern`, `min`, `max`, and `step`, before it sends a value, and shows a translated message next to the field. The rules have their HTML meaning: a `pattern` must match the whole value, and text rules do not apply to an empty field that is not `required`. A number field no longer sends an empty value as 0, and text that is not a number is not sent.
+- Updated dependencies [63565aa]
+- Updated dependencies [06a6585]
+- Updated dependencies [fe6dff9]
+- Updated dependencies [d892473]
+- Updated dependencies [92092e9]
+- Updated dependencies [8ea5a7c]
+  - @edenapp/types@0.18.0
+  - @edenapp/genesis@0.18.0
+
 ## 0.17.2
 
 ### Patch Changes

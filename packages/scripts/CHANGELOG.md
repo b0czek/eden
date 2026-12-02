@@ -1,5 +1,19 @@
 # @edenapp/scripts
 
+## 0.18.0
+
+### Patch Changes
+
+- b82556b: Hot-reloaded and standalone dev servers now listen on their assigned ports when the project uses pnpm or yarn. Before, pnpm passed a `--` separator to the dev script, so Vite ignored `--port` and `--strictPort` and an app view could load the frontend of a different app.
+- Updated dependencies [63565aa]
+- Updated dependencies [06a6585]
+- Updated dependencies [fe6dff9]
+- Updated dependencies [d892473]
+- Updated dependencies [92092e9]
+- Updated dependencies [8ea5a7c]
+  - @edenapp/types@0.18.0
+  - @edenapp/genesis@0.18.0
+
 ## 0.17.2
 
 ### Patch Changes

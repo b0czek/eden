@@ -1,5 +1,17 @@
 # @edenapp/solid-kit
 
+## 0.18.0
+
+### Minor Changes
+
+- 1f8f7b2: Dialogs accept an abort `signal`. When it aborts, the dialog closes as cancelled, or leaves the queue if it is not open yet, so a dialog does not outlive the component that opened it.
+
+### Patch Changes
+
+- 3d8089c: The dialog close button shows an icon instead of a "×" character and is named "Close" for screen readers, localized like the other dialog strings.
+  - @edenapp/babel@0.18.0
+  - @edenapp/client@0.18.0
+
 ## 0.17.2
 
 ### Patch Changes
