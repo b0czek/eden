@@ -10,6 +10,8 @@ import type {
 
 import type * as Effect from "effect/Effect";
 
+export { SettingsPanelActionFailure } from "../core/settings/panels/errors";
+
 export type SettingsPanelLoader = (
   context: SettingsPanelProviderContext,
 ) => Effect.Effect<SettingsPanelView, Error>;
@@ -31,6 +33,7 @@ export interface SettingsPanelActionHandlerInvocation
   /** Present only for an action that declares `file`. */
   file?: SettingsPanelFile;
 }
+/** Fail with `SettingsPanelActionFailure` to tell the operator why. */
 export type SettingsPanelActionHandler = (
   invocation: SettingsPanelActionHandlerInvocation,
   context: SettingsPanelProviderContext,

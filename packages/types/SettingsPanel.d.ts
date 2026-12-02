@@ -359,8 +359,11 @@ export interface SettingsPanelError {
     | "load_failed"
     | "action_failed"
     | "session_changed";
-  message: string;
+  /** For `action_failed`, text for the operator: the provider's or a generic one. */
+  message: SettingsPanelLocalizedText;
   fields?: Record<string, string>;
+  /** More about `message` from the action's provider, shown under it. */
+  detail?: SettingsPanelLocalizedText;
 }
 export interface SettingsPanelResponse {
   panel?: SettingsPanelSnapshot;

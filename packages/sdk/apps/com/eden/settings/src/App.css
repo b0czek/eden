@@ -178,6 +178,10 @@ body {
   color: var(--eden-color-danger);
 }
 
+.operation-error-detail {
+  margin: var(--eden-space-xs) 0 0;
+}
+
 .field-error {
   color: var(--eden-color-danger);
   font-size: var(--eden-font-size-base);

@@ -5,7 +5,9 @@ import {
   panelDefinition as definition,
   panelUser as user,
 } from "../../../../tests/support/settings/panels";
+import { log } from "../../../platform/logging/logger";
 import { fromPromise } from "../../effects/io";
+import { SettingsPanelActionFailure } from "./errors";
 
 const emptyProvider = () => ({
   load: () => fromPromise(async () => ({ sections: [] })),
@@ -339,6 +341,42 @@ describe("SettingsPanels snapshots and actions", () => {
       { approve: true, install: false },
       { approve: true, install: true },
     ]);
+  });
+
+  it("passes a provider's failure text to the operator but hides other error messages", async () => {
+    const warning = jest.spyOn(log, "warn").mockImplementation(() => {});
+    const { panels } = harness();
+    const message = {
+      en: "The controller did not answer.",
+      pl: "Brak odpowiedzi.",
+    };
+    const detail = "Check the cable.";
+    panels.registerPanel(definition(), {
+      load: () => Effect.succeed({ sections: [] }),
+      actions: {
+        toggle: ({ value }) =>
+          value
+            ? Effect.fail(new SettingsPanelActionFailure({ message, detail }))
+            : Effect.fail(new Error("EACCES: /etc/secret")),
+      },
+    });
+    const invoke = (value: boolean) =>
+      Effect.runPromise(
+        panels.invokeAction("vendor.network", "toggle", { value }),
+      );
+
+    expect(await invoke(true)).toEqual({
+      success: false,
+      error: expect.objectContaining({
+        code: "action_failed",
+        message,
+        detail,
+      }),
+    });
+    const ordinary = await invoke(false);
+    expect(ordinary.error?.code).toBe("action_failed");
+    expect(JSON.stringify(ordinary)).not.toContain("EACCES");
+    warning.mockRestore();
   });
 
   it("preserves session checks around loads and actions", async () => {

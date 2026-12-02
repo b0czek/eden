@@ -210,6 +210,40 @@ A failed action shows a notice on its own panel:
 - The notice stays until the same control runs its action again or the visit ends.
   Other actions do not clear it.
 
+The notice says "Operation failed".
+To tell the operator why, fail the action handler with a `SettingsPanelActionFailure`:
+
+```ts
+import { SettingsPanelActionFailure } from "@edenapp/sdk";
+
+const offline = new SettingsPanelActionFailure({
+  message: { en: "The controller did not answer.", pl: "Sterownik nie odpowiedział." },
+  detail: { en: "Check its network cable.", pl: "Sprawdź jego kabel sieciowy." },
+});
+
+actions: {
+  restart: () => Effect.tryPromise({
+    try: () => controller.restart(),
+    catch: () => offline,
+  }),
+},
+```
+
+In `Effect.gen`, use `return yield* offline`.
+The failure must be in the Effect error channel: use `Effect.fail`, `yield*`, or the `catch` of `Effect.tryPromise`.
+A thrown failure is a defect, and Settings shows the generic text.
+
+The notice is for an action that Eden or the handler refused, or that failed while it ran.
+A job that fails after its action returned shows its failure itself, as described in [Run long work as a job](#run-long-work-as-a-job).
+
+Settings applies these rules:
+
+- The notice shows `message` in the operator's language, and `detail`, when present, under it.
+  The action response carries them in `error.message` and `error.detail`.
+- Any other failure shows only "Operation failed".
+  Settings never shows the message of another error,
+  because it can contain paths or internal details and is not localized.
+
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
 `unregister()` releases the registration.
@@ -217,6 +251,73 @@ Eden disposal also releases registrations.
 
 IDs must be unique within their container: sections within a view, sibling nodes,
 items within a collection, and row nodes within an item.
+
+## Run long work as a job
+
+An action handler accepts or refuses the request promptly.
+It must finish well within 10 seconds: Eden interrupts an app command that runs longer, and Settings reports the action as failed.
+
+Work that takes longer is a job that the provider owns:
+
+- Start the job in the provider's own scope, for example with `eden.runFork(work)`, and return at once.
+  Disposing Eden interrupts it. Interrupt it yourself before you call `unregister()`,
+  because `registration.invalidate()` throws after that.
+- Show the job's state in `load`: status rows, `progress`, and `disabledReason` on controls that cannot run now.
+- Call `registration.invalidate()` when the job changes, as described in [Show progress](#show-progress).
+- Refuse a second start while the job runs.
+- Offer cancel as another button action.
+- Show a failure of the job as a status row. The Settings failure notice is only for the action.
+
+This example downloads an update with a host adapter, `updater.download(onProgress)`:
+
+```ts
+import type { SettingsPanelNode } from "@edenapp/types";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+
+let running = false;
+let job: Fiber.Fiber<void, unknown> | undefined;
+let percent = 0;
+let failed = false;
+
+const reportProgress = (next: number) => {
+  if (next - percent < 5) return; // invalidate every 5 %, not for each chunk
+  percent = next;
+  registration.invalidate();
+};
+
+const registration = eden.settings.registerPanel(definition, {
+  load: () => Effect.sync(() => {
+    const nodes: SettingsPanelNode[] = [];
+    if (running) {
+      nodes.push({ kind: "status", id: "progress", label: "Downloading update",
+        progress: { completed: percent, total: 100 } });
+      nodes.push({ kind: "button", id: "cancel", label: "Cancel", action: { actionId: "cancel" } });
+    } else {
+      nodes.push({ kind: "button", id: "download", label: "Download", action: { actionId: "download" } });
+    }
+    if (failed) nodes.push({ kind: "status", id: "failed", label: "The download failed" });
+    return { sections: [{ id: "update", nodes }] };
+  }),
+  actions: {
+    download: () => Effect.suspend(() => {
+      if (running) return Effect.fail(new Error("A download is already running."));
+      running = true;
+      percent = 0;
+      failed = false;
+      job = eden.runFork(updater.download(reportProgress).pipe(
+        Effect.catch(() => Effect.sync(() => { failed = true; })),
+        Effect.ensuring(Effect.sync(() => { running = false; })),
+        Effect.andThen(Effect.sync(() => registration.invalidate())),
+      ));
+      return Effect.void;
+    }),
+    cancel: () => (running && job ? Fiber.interrupt(job) : Effect.void),
+  },
+});
+```
+
+Settings reads the panel again after each action, so `download` and `cancel` need no `invalidate()`.
 
 ## Bind an action to a resource
 
