@@ -47,7 +47,7 @@ import {
 } from "./generated";
 import {
   PanelRegistry,
-  releaseLeases,
+  releaseFileWork,
   type SettingsPanelEvents,
 } from "./registry";
 import { cloneRendererValue } from "./serialization";
@@ -384,7 +384,7 @@ export const SettingsPanelsLive = Layer.effect(
           error: { code: "action_failed", message: operatorFailure(0).message },
         };
       const file = yield* Effect.result(
-        resolveFile(location, action.file, snapshot.user, record.leases),
+        resolveFile(location, action.file, snapshot.user, record.fileWork),
       );
       if (file._tag === "Failure")
         return {
@@ -422,7 +422,7 @@ export const SettingsPanelsLive = Layer.effect(
       }
       const record = panels.get(panelId);
       panels.delete(panelId);
-      if (record) releaseLeases(record);
+      if (record) releaseFileWork(record);
     }
     function registerGeneratedPanel(
       panelId: string,

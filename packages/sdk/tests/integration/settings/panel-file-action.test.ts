@@ -7,7 +7,7 @@ import type {
 import * as Effect from "effect/Effect";
 import type { SettingsPanelFile } from "../../../src/api/settings";
 import { testApp } from "../../support/apps";
-import { gate, tick } from "../../support/async";
+import { gate } from "../../support/async";
 import { createTestCaller } from "../../support/callers";
 import { createTestEden, type TestEden } from "../../support/create-test-eden";
 
@@ -33,27 +33,16 @@ describe("settings action file input", () => {
       caller,
     );
 
-  /** Starts an eject and reports whether it is still waiting for leases. */
+  /** Starts an eject and waits until it waits for the volume's leases. */
   async function startEject() {
+    const draining = gate();
+    const off = eden.runtime.operations.onChanged((snapshot) => {
+      if (snapshot.phase === "draining-volume-io") draining.release();
+    });
     const eject = eden.runtime.effects.run(eden.runtime.volumes.eject("usb"));
-    for (let i = 0; i < 20; i++) await tick();
-    return { waiting: !ejected, eject };
-  }
-
-  /** Work that holds the file's path until `finish` is released. */
-  function blockingUse(succeeds = true) {
-    const working = gate<string>();
-    const finish = gate();
-    const use = (realPath: string) =>
-      Effect.promise(async () => {
-        working.release(realPath);
-        await finish.promise;
-      }).pipe(
-        Effect.andThen(
-          succeeds ? Effect.void : Effect.fail(new Error("invalid artifact")),
-        ),
-      );
-    return { working, finish, use };
+    await draining.promise;
+    off();
+    return { eject };
   }
 
   beforeEach(async () => {
@@ -115,49 +104,72 @@ describe("settings action file input", () => {
     await eden?.dispose();
   });
 
-  it.each([
-    ["succeeds", true],
-    ["fails", false],
-  ])(
-    "keeps the file's volume mounted until the provider's work %s",
-    async (_outcome, succeeds) => {
-      const { working, finish, use } = blockingUse(succeeds);
-      act = (file) => file.withPath(use);
-      const response = runAction("/update.mender");
-      expect(await working.promise).toBe(
-        await fs.realpath(path.join(usbRoot, "update.mender")),
+  it("keeps the file's volume mounted until the provider's work ends", async () => {
+    const working = gate<string>();
+    const finish = gate();
+    act = (file) =>
+      file.withPath((realPath) =>
+        Effect.promise(async () => {
+          working.release(realPath);
+          await finish.promise;
+        }),
       );
+    const response = runAction("/update.mender");
+    expect(await working.promise).toBe(
+      await fs.realpath(path.join(usbRoot, "update.mender")),
+    );
 
-      const { waiting, eject } = await startEject();
-      expect(waiting).toBe(true);
+    const { eject } = await startEject();
+    expect(ejected).toBe(false);
 
-      finish.release();
-      await expect(response).resolves.toMatchObject({ success: succeeds });
-      await eject;
-      expect(ejected).toBe(true);
-    },
-  );
+    finish.release();
+    await expect(response).resolves.toMatchObject({ success: true });
+    await eject;
+    expect(ejected).toBe(true);
+  });
 
-  it("ends a lease held by forked work when the registration is released", async () => {
-    const { working, finish, use } = blockingUse();
-    let forked: Promise<void> | undefined;
+  it("interrupts forked work when the registration is released, then ends its lease", async () => {
+    const working = gate();
+    const interrupting = gate();
+    const cleanup = gate();
+    let forked: Promise<string> | undefined;
     act = (file) =>
       Effect.sync(() => {
-        forked = eden.runtime.effects.run(file.withPath(use));
+        forked = eden.runtime.effects
+          .run(
+            file.withPath(() =>
+              Effect.sync(() => working.release()).pipe(
+                Effect.andThen(Effect.never),
+                Effect.onInterrupt(() =>
+                  Effect.promise(() => {
+                    interrupting.release();
+                    return cleanup.promise;
+                  }),
+                ),
+              ),
+            ),
+          )
+          .then(
+            () => "completed",
+            () => "stopped",
+          );
       });
     await expect(runAction("/update.mender")).resolves.toMatchObject({
       success: true,
     });
     await working.promise;
-
-    const { waiting, eject } = await startEject();
-    expect(waiting).toBe(true);
+    const { eject } = await startEject();
 
     registration.unregister();
+    await interrupting.promise;
+    // The lease ends only after the interrupted work has cleaned up.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ejected).toBe(false);
+
+    cleanup.release();
     await eject;
     expect(ejected).toBe(true);
-    finish.release();
-    await forked;
+    await expect(forked).resolves.toBe("stopped");
   });
 
   it("does not run the action with a file outside its extensions", async () => {

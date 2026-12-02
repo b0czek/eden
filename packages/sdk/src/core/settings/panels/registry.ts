@@ -47,11 +47,13 @@ export const PanelRegistry = Context.Service<
   PanelRegistry
 >("eden/PanelRegistry");
 
-/** A released registration ends the volume leases of its files. */
-export function releaseLeases(record: SettingsPanelRecord): void {
-  record.leases.released = true;
-  for (const release of record.leases.releases) release();
-  record.leases.releases.clear();
+/**
+ * A released registration interrupts the work inside `withPath` of its files.
+ * Each lease ends after its interruption has finished.
+ */
+export function releaseFileWork(record: SettingsPanelRecord): void {
+  record.fileWork.released = true;
+  for (const { fiber } of record.fileWork.running) fiber.interruptUnsafe();
 }
 
 /** Synchronous host registrations have a lifetime independent of service startup. */
@@ -150,7 +152,7 @@ export function createPanelRegistry(): PanelRegistry {
       generatedSettings,
       token,
       visible,
-      leases: { released: false, releases: new Set() },
+      fileWork: { released: false, running: new Set() },
     });
     changed.emit({ reason: "catalog" });
 
@@ -173,7 +175,7 @@ export function createPanelRegistry(): PanelRegistry {
       active = false;
       const record = panels.get(cloned.id);
       panels.delete(cloned.id);
-      if (record) releaseLeases(record);
+      if (record) releaseFileWork(record);
       changed.emit({ reason: "catalog" });
     };
     return Object.freeze({
@@ -225,7 +227,7 @@ export function createPanelRegistry(): PanelRegistry {
     registerPanel,
     dispose: () => {
       disposed = true;
-      for (const record of panels.values()) releaseLeases(record);
+      for (const record of panels.values()) releaseFileWork(record);
       panels.clear();
       changed.dispose();
     },

@@ -8,6 +8,7 @@ import type {
   SettingsPanelView,
 } from "@edenapp/types";
 import type * as Effect from "effect/Effect";
+import type * as Fiber from "effect/Fiber";
 import type { SettingsPanelActionHandlerInvocation } from "../../../api/settings";
 
 export type PanelRenderer = "generic" | SettingsPanelCustomSnapshot["renderer"];
@@ -29,10 +30,10 @@ export interface InternalSettingsPanelProvider {
   >;
 }
 
-/** Volume leases that the registration's files hold beyond their actions. */
-export interface PanelLeases {
+/** Work inside `withPath` of the registration's files, which can outlive actions. */
+export interface PanelFileWork {
   released: boolean;
-  readonly releases: Set<() => void>;
+  readonly running: Set<{ readonly fiber: Fiber.Fiber<unknown, unknown> }>;
 }
 
 export interface SettingsPanelRecord {
@@ -44,5 +45,5 @@ export interface SettingsPanelRecord {
   generatedSettings?: SettingsCategory[];
   token: symbol;
   visible: boolean;
-  leases: PanelLeases;
+  fileWork: PanelFileWork;
 }

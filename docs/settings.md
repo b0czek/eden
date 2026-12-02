@@ -413,19 +413,26 @@ Add `file` to an action to make the operator pick a file for it, and bind the ac
 Settings and Eden apply these rules:
 
 - When the operator taps the button, Settings opens the file picker with the action's `label` as its title.
-  When the operator cancels, Settings does not call the action and shows no notice.
+  When the operator cancels, Settings does not call the action and keeps the control's earlier notice.
+- If the button is gone or disabled when the operator picks the file, for example because a refresh
+  disabled it after a job started, the action does not run.
 - Settings sends the picked location as the action's `file`.
   An action with `file` requires it, and other actions do not accept it.
-  A client can send any location that the session user can read, as with any app that reads files.
-- Eden resolves the location as the session user.
-  With `extensions`, Eden accepts only a resolved path that ends with one of them, in any letter case.
-  For another file, or a location that does not resolve, the action does not run and the response has the code `validation`.
-- The handler gets `file.location` and `file.withPath(use)`, which runs `use` with the file's real path.
-  The file's volume stays mounted until the Effect that `withPath` returns ends,
+- Settings has no filesystem permission. Through a file action, it makes the main process read
+  any file that the session user can reach. A client can send any such location, not only a picked one.
+- Eden resolves the location as the session user and follows symbolic links.
+  The real path must be inside the part of the volume that the user can read, and it must be a regular file.
+  With `extensions`, its name must end with one of them, in any letter case.
+  For another location, the action does not run and the response has the code `validation`.
+- `extensions` filters by name, not by content. Check the content in the provider, for example a Mender signature.
+- The handler gets `file.location` and `file.withPath(use)`. Eden checks the file again and runs `use` with its real path.
+  The path is valid only inside `use`.
+- The file's volume stays mounted until the Effect that `withPath` returns ends,
   also when it fails or is interrupted. A volume eject waits for it.
 - `withPath` can outlive the handler, so the provider can do long work in its own job.
-  `unregister()` and Eden disposal end the volume lease of each `withPath` call that is still running,
-  and `withPath` fails after them.
+  When the registration is released (`unregister()`, removal of the panel, or Eden disposal),
+  Eden interrupts the work that is still inside `withPath`. Each lease ends after its interruption has finished,
+  and `withPath` fails after the release.
 
 An action with `file` requires `label` and accepts `params`, but not `value` or `fields`.
 

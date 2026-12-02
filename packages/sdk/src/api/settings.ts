@@ -19,10 +19,10 @@ export type SettingsPanelLoader = (
 export interface SettingsPanelFile {
   readonly location: FilesystemLocation;
   /**
-   * Runs `use` with the file's real path. The file's volume stays mounted
-   * until the returned Effect ends, also when it fails or is interrupted, or
-   * until the panel registration is released, whichever is first. It can
-   * outlive the action handler, for example in a job the provider owns.
+   * Checks the file again and runs `use` with its real path, which is valid
+   * only inside `use`. The file's volume stays mounted until the returned
+   * Effect ends, also after the action handler returns. Releasing the panel
+   * registration interrupts `use` and then ends the lease.
    */
   withPath<A, E>(
     use: (realPath: string) => Effect.Effect<A, E>,
