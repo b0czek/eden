@@ -119,10 +119,7 @@ describe("settings action file input", () => {
         id: "vendor.updates",
         title: "Updates",
         actions: [
-          {
-            id: "install",
-            file: { title: "Choose an update", extensions: ["mender"] },
-          },
+          { id: "install", label: "Install", file: { extensions: ["mender"] } },
         ],
       },
       {
@@ -180,8 +177,18 @@ describe("settings action file input", () => {
     use = () => Effect.void;
     await expect(runAction("/notes.txt")).resolves.toMatchObject({
       success: false,
-      error: { code: "file_rejected" },
+      error: { code: "validation" },
     });
     expect(handled).toEqual([]);
+  });
+
+  it("does not resolve the picked file after its action has ended", async () => {
+    use = () => Effect.void;
+    await expect(runAction("/update.mender")).resolves.toMatchObject({
+      success: true,
+    });
+    await expect(
+      eden.runtime.effects.run(handled[0].withPath(() => Effect.void)),
+    ).rejects.toThrow("has ended");
   });
 });

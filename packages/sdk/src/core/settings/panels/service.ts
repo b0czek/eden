@@ -18,6 +18,7 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as Scope from "effect/Scope";
 import type { SettingsPanelFile } from "../../../api/settings";
 import { PackageCatalog } from "../../../applications/packages/catalog";
 import { SessionContext } from "../../../desktop/session/context";
@@ -327,14 +328,62 @@ export const SettingsPanelsLive = Layer.effect(
           },
         };
       }
-      let file: SettingsPanelFile | undefined;
-      if (action.file) {
-        // Only a client view can show the file picker.
-        if (!chooseFile) return { success: false, error: actionFailedError() };
-        const picked = yield* Effect.result(
-          chooseFile(action.file, snapshot.user),
-        );
-        if (picked._tag === "Failure") {
+      const run = (file?: SettingsPanelFile) =>
+        Effect.gen(function* (): Effect.fn.Return<SettingsPanelActionResponse> {
+          const current = recheck(record, snapshot);
+          if (!current) {
+            return { success: false, error: sessionChangedError() };
+          }
+          if (action.grant && !hasUserGrant(current.user, action.grant)) {
+            return { success: false, error: authorizationError() };
+          }
+          return yield* Effect.gen(function* () {
+            yield* executionContext.provide(
+              handler(
+                file ? { ...validated.invocation, file } : validated.invocation,
+                providerContext(record, current),
+              ),
+              { principal: { kind: "user", profile: current.user } },
+            );
+            if (!recheck(record, snapshot)) {
+              return { success: false, error: sessionChangedError() };
+            }
+            return { success: true };
+          }).pipe(
+            Effect.catch(() =>
+              Effect.sync((): SettingsPanelActionResponse => {
+                // Action input is deliberately never included in diagnostics.
+                log.warn(
+                  `Settings panel "${panelId}" action "${actionId}" failed`,
+                );
+                return { success: false, error: actionFailedError() };
+              }),
+            ),
+          );
+        });
+      if (!action.file) return yield* run();
+      // Only a client view can show the file picker.
+      if (!chooseFile) return { success: false, error: actionFailedError() };
+      // The picked file's paths are available until the handler ends.
+      return yield* Effect.scoped(
+        Effect.gen(function* (): Effect.fn.Return<
+          SettingsPanelActionResponse,
+          never,
+          Scope.Scope
+        > {
+          const picked = yield* Effect.result(
+            chooseFile(action, snapshot.user),
+          );
+          if (picked._tag === "Success" && picked.success)
+            return yield* run(picked.success);
+          if (picked._tag === "Success")
+            return {
+              success: false,
+              error: {
+                code: "cancelled",
+                message: "The file picker was cancelled.",
+              },
+            };
           log.warn(
             `Settings panel "${panelId}" action "${actionId}" file was not picked`,
           );
@@ -343,42 +392,12 @@ export const SettingsPanelsLive = Layer.effect(
             error:
               picked.failure instanceof SettingsPanelFileRejected
                 ? {
-                    code: "file_rejected",
+                    code: "validation",
                     message: "The picked file cannot be used for this action.",
                   }
                 : actionFailedError(),
           };
-        }
-        if (!picked.success) return { success: false, cancelled: true };
-        file = picked.success;
-      }
-      const current = recheck(record, snapshot);
-      if (!current) {
-        return { success: false, error: sessionChangedError() };
-      }
-      if (action.grant && !hasUserGrant(current.user, action.grant)) {
-        return { success: false, error: authorizationError() };
-      }
-      return yield* Effect.gen(function* () {
-        yield* executionContext.provide(
-          handler(
-            file ? { ...validated.invocation, file } : validated.invocation,
-            providerContext(record, current),
-          ),
-          { principal: { kind: "user", profile: current.user } },
-        );
-        if (!recheck(record, snapshot)) {
-          return { success: false, error: sessionChangedError() };
-        }
-        return { success: true };
-      }).pipe(
-        Effect.catch(() =>
-          Effect.sync((): SettingsPanelActionResponse => {
-            // Action input is deliberately never included in diagnostics.
-            log.warn(`Settings panel "${panelId}" action "${actionId}" failed`);
-            return { success: false, error: actionFailedError() };
-          }),
-        ),
+        }),
       );
     });
     function listGrantOptions(): UserGrantOption[] {

@@ -72,8 +72,6 @@ export interface SettingsPanelObjectInputSchema {
 
 /** A file the operator picks before the action runs. */
 export interface SettingsPanelActionFileInput {
-  /** The file picker title. */
-  title: SettingsPanelLocalizedText;
   /** Accepted file name extensions without the dot, such as `mender`. Omit to accept any file. */
   extensions?: string[];
 }
@@ -86,7 +84,10 @@ export interface SettingsPanelActionDefinition {
   params?: SettingsPanelObjectInputSchema;
   value?: SettingsPanelActionInputSchema;
   fields?: SettingsPanelObjectInputSchema;
-  /** Ask the operator to pick a file. Bind the action to a button. */
+  /**
+   * Ask the operator to pick a file. Requires `label`, which is the picker
+   * title. Bind the action to a button.
+   */
   file?: SettingsPanelActionFileInput;
 }
 
@@ -352,7 +353,7 @@ export interface SettingsPanelError {
     | "load_failed"
     | "action_failed"
     | "session_changed"
-    | "file_rejected";
+    | "cancelled";
   message: string;
   fields?: Record<string, string>;
 }
@@ -362,7 +363,5 @@ export interface SettingsPanelResponse {
 }
 export interface SettingsPanelActionResponse {
   success: boolean;
-  /** The operator cancelled the file picker, so the action did not run. */
-  cancelled?: boolean;
   error?: SettingsPanelError;
 }

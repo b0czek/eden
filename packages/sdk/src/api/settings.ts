@@ -19,6 +19,8 @@ export interface SettingsPanelFile {
   /**
    * Runs `use` with the file's real path. The file's volume stays mounted
    * until the returned Effect ends, also when it fails or is interrupted.
+   * Works only while the action handler runs; the handler's end also
+   * releases the volume.
    */
   withPath<A, E>(
     use: (realPath: string) => Effect.Effect<A, E>,

@@ -1,12 +1,14 @@
 import type {
   FilePickerResult,
   FilesystemLocation,
-  SettingsPanelActionFileInput,
+  SettingsPanelActionDefinition,
+  SettingsPanelLocalizedText,
   UserProfile,
 } from "@edenapp/types";
 import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Scope from "effect/Scope";
 import type { SettingsPanelFile } from "../../../api/settings";
 import type { FilePicker } from "../../../desktop/file-picker/service";
 import type { Filesystem } from "../../../platform/filesystem/service";
@@ -23,11 +25,19 @@ export class SettingsPanelFileRejected extends Data.TaggedError(
   "SettingsPanelFileRejected",
 )<{ readonly message: string }> {}
 
-/** Asks the operator for an action's file; `undefined` when they cancel. */
+/** `withPath` was called after the action that picked the file ended. */
+export class SettingsPanelFileUnavailable extends Data.TaggedError(
+  "SettingsPanelFileUnavailable",
+)<{ readonly message: string }> {}
+
+/**
+ * Asks the operator for an action's file; `undefined` when they cancel. The
+ * file's `withPath` works only while the provided scope stays open.
+ */
 export type SettingsPanelFileChooser = (
-  input: SettingsPanelActionFileInput,
+  action: SettingsPanelActionDefinition,
   user: UserProfile,
-) => Effect.Effect<SettingsPanelFile | undefined, Error>;
+) => Effect.Effect<SettingsPanelFile | undefined, Error, Scope.Scope>;
 
 /**
  * Opens the file picker as the Settings view that invoked the action. The
@@ -38,7 +48,7 @@ export function createSettingsPanelFileChooser(
   services: {
     picker: Pick<FilePicker, "openPicker" | "closePicker" | "closed">;
     files: Pick<Filesystem, "resolvePath">;
-    volumes: Pick<Volumes, "withVolumes">;
+    volumes: Pick<Volumes, "lease">;
     execution: Pick<ExecutionContext, "provide">;
     i18n: Pick<I18n, "getLocale">;
   },
@@ -83,19 +93,20 @@ export function createSettingsPanelFileChooser(
       }),
     );
 
-  return (input, user) =>
+  return (action, user) =>
     Effect.gen(function* () {
       const locale = yield* Effect.orElseSucceed(i18n.getLocale(), () => "en");
+      const extensions = action.file?.extensions;
       const result = yield* pick(
-        localize(input.title, locale),
-        input.extensions,
+        localize(action.label ?? "", locale),
+        extensions,
       );
       const location = result.reason === "select" && result.locations?.[0];
       if (!location) return undefined;
       const name = location.path.toLowerCase();
       if (
-        input.extensions &&
-        !input.extensions.some((extension) =>
+        extensions &&
+        !extensions.some((extension) =>
           name.endsWith(`.${extension.toLowerCase()}`),
         )
       )
@@ -105,32 +116,55 @@ export function createSettingsPanelFileChooser(
               "The picked file has an extension the action does not accept",
           }),
         );
-      return pickedFile({ ...location }, user);
+      return yield* pickedFile({ ...location }, user);
     });
 
-  function pickedFile(
-    location: FilesystemLocation,
-    user: UserProfile,
-  ): SettingsPanelFile {
-    const principal = { kind: "user" as const, profile: user };
-    return Object.freeze({
-      location: Object.freeze(location),
-      withPath: <A, E>(use: (realPath: string) => Effect.Effect<A, E>) =>
-        volumes.withVolumes(
-          [location.volume],
-          Effect.flatMap(
-            execution.provide(files.resolvePath(location), { principal }),
-            use,
+  /** A file whose paths are available only while the current scope is open. */
+  function pickedFile(location: FilesystemLocation, user: UserProfile) {
+    return Effect.gen(function* () {
+      const action = yield* Effect.scope;
+      let ended = false;
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          ended = true;
+        }),
+      );
+      const principal = { kind: "user" as const, profile: user };
+      const resolve = execution.provide(files.resolvePath(location), {
+        principal,
+      });
+      const file: SettingsPanelFile = {
+        location: Object.freeze(location),
+        withPath: <A, E>(use: (realPath: string) => Effect.Effect<A, E>) =>
+          Effect.suspend(
+            (): Effect.Effect<A, E | Error> =>
+              ended
+                ? Effect.fail(
+                    new SettingsPanelFileUnavailable({
+                      message: "The action that picked this file has ended",
+                    }),
+                  )
+                : Effect.scoped(
+                    Effect.gen(function* () {
+                      // The lease ends with this call or with the action, whichever is first.
+                      const lease = yield* Scope.fork(action);
+                      yield* Effect.addFinalizer((exit) =>
+                        Scope.close(lease, exit),
+                      );
+                      const access = yield* Scope.provide(lease)(
+                        volumes.lease([location.volume]),
+                      );
+                      return yield* access.effect(Effect.flatMap(resolve, use));
+                    }),
+                  ),
           ),
-        ),
+      };
+      return Object.freeze(file);
     });
   }
 }
 
-function localize(
-  text: SettingsPanelActionFileInput["title"],
-  locale: string,
-): string {
+function localize(text: SettingsPanelLocalizedText, locale: string): string {
   if (typeof text === "string") return text;
   return text[locale] ?? text.en ?? Object.values(text)[0] ?? "";
 }

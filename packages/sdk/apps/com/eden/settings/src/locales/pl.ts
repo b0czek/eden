@@ -17,11 +17,11 @@ export const pl = {
     errors: {
       authorization: "Brak dostępu",
       not_found: "Nie znaleziono panelu",
-      validation: "Sprawdź wprowadzone wartości",
+      validation: "Sprawdź wprowadzone wartości lub wybrany plik",
       load_failed: "Nie można wczytać ustawień",
       action_failed: "Operacja nie powiodła się",
       session_changed: "Sesja uległa zmianie",
-      file_rejected: "Nie można tu użyć tego pliku",
+      cancelled: "Anulowano",
     },
     validation: {
       number: "Wpisz liczbę.",

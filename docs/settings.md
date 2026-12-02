@@ -296,10 +296,7 @@ and bind the action to a button:
   id: "install-from-file",
   label: { en: "Install from file", pl: "Zainstaluj z pliku" },
   grant: "updates/install",
-  file: {
-    title: { en: "Choose an update file", pl: "Wybierz plik aktualizacji" },
-    extensions: ["mender"],
-  },
+  file: { extensions: ["mender"] },
 }
 
 // Handler
@@ -310,17 +307,21 @@ and bind the action to a button:
 Settings applies these rules:
 
 - When the operator taps the button, Eden opens the file picker for Settings.
-  The action runs only after the operator picks a file.
+  The action's `label` is the picker title.
+- The action runs only after the operator picks a file.
   When the operator cancels or the picker closes, nothing runs.
+  The response has the error code `cancelled`, and Settings shows no notice.
 - The handler gets the picked file as `file`. Clients cannot send a file or a location to the action.
 - With `extensions`, Eden accepts only a file name that ends with one of them, in any letter case.
-  For another file, the action does not run and Settings shows an error.
+  For another file, the action does not run, and the response has the error code `validation`.
 - `file.location` is the picked location. `file.withPath(use)` runs `use` with the real path of the file.
   The volume of the file stays mounted until the Effect that `withPath` returns ends,
   also when it fails or is interrupted. A volume eject waits for it.
+- `withPath` works only while the action handler runs. After the handler ends, it fails,
+  and Eden releases the volume of each `withPath` call that is still running.
 - The button stays busy while the picker is open and while the action runs.
 
-An action with `file` accepts `params`, but not `value` or `fields`.
+An action with `file` requires `label` and accepts `params`, but not `value` or `fields`.
 
 ## Explain disabled controls
 

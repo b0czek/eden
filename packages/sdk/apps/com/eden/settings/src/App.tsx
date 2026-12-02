@@ -257,7 +257,12 @@ const App: Component = () => {
         },
       };
     }
-    setActionFailure(panelId, instancePath, result.error);
+    // A cancelled file picker is the operator's choice, not a failure.
+    setActionFailure(
+      panelId,
+      instancePath,
+      result.error?.code === "cancelled" ? undefined : result.error,
+    );
     try {
       // An action is never retried. State is always read again because the
       // operation may have completed before its response failed.

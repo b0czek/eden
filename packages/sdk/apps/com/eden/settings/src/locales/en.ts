@@ -17,11 +17,11 @@ export const en = {
     errors: {
       authorization: "Access denied",
       not_found: "Panel not found",
-      validation: "Check the entered values",
+      validation: "Check the entered values or the chosen file",
       load_failed: "Unable to load settings",
       action_failed: "Operation failed",
       session_changed: "Session changed",
-      file_rejected: "This file cannot be used here",
+      cancelled: "Cancelled",
     },
     validation: {
       number: "Enter a number.",
