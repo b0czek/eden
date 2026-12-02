@@ -14,6 +14,8 @@ import { coalesce } from "./coalesce";
 import SettingsContent from "./components/SettingsContent";
 import SettingsSidebar from "./components/SettingsSidebar";
 import { initLocale } from "./i18n";
+import { en } from "./locales/en";
+import { pl } from "./locales/pl";
 import type { LoadedPanel } from "./types";
 import "./App.css";
 
@@ -253,7 +255,10 @@ const App: Component = () => {
         success: false,
         error: {
           code: "action_failed",
-          message: "The settings operation failed.",
+          message: {
+            en: en.settings.errors.action_failed,
+            pl: pl.settings.errors.action_failed,
+          },
         },
       };
     }
