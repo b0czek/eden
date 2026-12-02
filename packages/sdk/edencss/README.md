@@ -31,6 +31,10 @@ the text size and padding, but do not make a control smaller than this size.
 `.eden-btn-square` is exactly this size, with its icon in the centre. Use
 `eden-btn eden-btn-ghost eden-btn-square` for an icon button without a frame.
 
+`.eden-toggle`, `.eden-checkbox`, `.eden-radio`, and `.eden-modal-close` are drawn
+smaller, but they accept taps in an area at least this size in both directions,
+centred on the control. The larger area does not change the layout.
+
 Use the token for app-specific controls that sit beside EdenCSS controls. Do not
 repeat the 44px value. To change the size, set the token on `:root` for the full
 app, or on a container for the controls in it.
