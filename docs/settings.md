@@ -414,6 +414,7 @@ Settings and Eden apply these rules:
 
 - When the operator taps the button, Settings opens the file picker with the action's `label` as its title.
   When the operator cancels, Settings does not call the action and keeps the control's earlier notice.
+  When the picker cannot open, Settings shows the control's usual failure notice.
 - If the button is gone or disabled when the operator picks the file, for example because a refresh
   disabled it after a job started, the action does not run.
 - Settings sends the picked location as the action's `file`.
