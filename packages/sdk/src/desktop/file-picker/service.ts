@@ -135,10 +135,7 @@ export const FilePickerLive = Layer.effect(
       const { opener } = activeRequest;
       activeRequest = null;
       closed.emit({ payload: result, viewIds: targets(opener.viewId) });
-      if (
-        waitingRequest &&
-        views.get(waitingRequest.opener.viewId)?.alive !== true
-      )
+      if (waitingRequest && !openerPresent(waitingRequest.opener))
         closeWaitingRequest("close");
       if (waitingRequest && !disposed) openWaitingRequest();
       else scheduleIdleStop();
@@ -147,6 +144,13 @@ export const FilePickerLive = Layer.effect(
     function closeActiveRequest(reason: FilePickerResult["reason"]) {
       if (activeRequest)
         endActiveRequest({ requestId: activeRequest.requestId, reason });
+    }
+
+    function openerPresent(opener: FilePickerRequest["opener"]) {
+      return (
+        views.get(opener.viewId)?.alive === true &&
+        processes.getAppInstance(opener.appId) !== undefined
+      );
     }
 
     function stopWaiting() {
@@ -182,9 +186,11 @@ export const FilePickerLive = Layer.effect(
         ensureDisplayProvider().pipe(
           Effect.andThen(
             Effect.suspend(() =>
-              activeRequest === request
-                ? showPicker(args, request)
-                : Effect.void,
+              activeRequest !== request
+                ? Effect.void
+                : openerPresent(opener)
+                  ? showPicker(args, request)
+                  : Effect.sync(() => closeActiveRequest("close")),
             ),
           ),
           Effect.catch((error) =>
@@ -208,6 +214,7 @@ export const FilePickerLive = Layer.effect(
         closeWaitingRequest("close");
       if (providers.clearIfStale()) {
         cancelIdleStop();
+        closeWaitingRequest("close");
         closeActiveRequest("close");
         return;
       }
@@ -221,10 +228,16 @@ export const FilePickerLive = Layer.effect(
     yield* listen(processes.stopped, ({ appId }) => {
       if (waitingRequest?.opener.appId === appId) closeWaitingRequest("close");
       if (providers.clearIfAppStopped(appId)) {
+        // Do not relaunch the provider for a waiting request, e.g. on logout.
         cancelIdleStop();
+        closeWaitingRequest("close");
         closeActiveRequest("close");
       } else if (activeRequest?.opener.appId === appId)
         closeActiveRequest("close");
+    });
+    yield* listen(views.removed, ({ viewId }) => {
+      if (waitingRequest?.opener.viewId === viewId)
+        closeWaitingRequest("close");
     });
     yield* listen(notifications.removed, ({ payload }) => {
       if (waitingRequest?.noticeId === payload.id)
@@ -373,6 +386,17 @@ export const FilePickerLive = Layer.effect(
             }),
           );
         const identity = { appId: caller.appId, viewId };
+        if (
+          viewId === activeRequest?.opener.viewId ||
+          viewId === waitingRequest?.opener.viewId
+        )
+          return yield* Effect.fail(
+            new FilePickerRequestRejected({
+              operation: "open",
+              reason: "busy",
+              message: "This view already has a file picker open or waiting",
+            }),
+          );
         yield* ensureDisplayProvider();
         // Resolved now, under the opener's principal, also for a busy open.
         const initialLocation =

@@ -6,10 +6,15 @@ import type { FilePickerViews } from "./ports";
 export function createFilePickerViews(
   views: Pick<
     Views,
-    "getViewIdByWebContentsId" | "getViewInfo" | "showView" | "focusView"
+    | "getViewIdByWebContentsId"
+    | "getViewInfo"
+    | "showView"
+    | "focusView"
+    | "viewRemoved"
   >,
 ): FilePickerViews {
   return {
+    removed: views.viewRemoved,
     resolve: (id) =>
       id === undefined ? undefined : views.getViewIdByWebContentsId(id),
     get: (id) => {
