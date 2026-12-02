@@ -327,11 +327,20 @@ describe("Settings app actions", () => {
                   label: `Run ${id}`,
                   action: { actionId: "run" },
                 },
+                {
+                  kind: "button",
+                  id: "other",
+                  label: `Other ${id}`,
+                  action: { actionId: "other" },
+                },
               ],
             },
           ],
         },
-        actions: [{ id: "run", authorized: true }],
+        actions: [
+          { id: "run", authorized: true },
+          { id: "other", authorized: true },
+        ],
       },
     });
     window.edenAPI = {
@@ -374,5 +383,35 @@ describe("Settings app actions", () => {
 
     expect((await open("Panel B", "Run b")).disabled).toBe(false);
     expect((await open("Panel A", "Run a")).disabled).toBe(true);
+  });
+
+  it("keeps an action failure with the panel visit it belongs to", async () => {
+    const { pending, view, open } = createHost();
+    await fireEvent.click(await open("Panel A", "Run a"));
+    await waitFor(() => expect(pending).toHaveLength(1));
+
+    await open("Panel B", "Run b");
+    pending[0]?.({
+      success: false,
+      error: { code: "action_failed", message: "Failed." },
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(view.queryByRole("alert")).toBeNull();
+
+    // An action that ended while the operator was away reports on return.
+    const other = await open("Panel A", "Other a");
+    expect(view.getByRole("alert")).toBeTruthy();
+
+    // Another action's success leaves the failure in place.
+    await fireEvent.click(other);
+    await waitFor(() => expect(pending).toHaveLength(2));
+    pending[1]?.({ success: true });
+    await waitFor(() => expect(other.disabled).toBe(false));
+    expect(view.getByRole("alert")).toBeTruthy();
+
+    // Leaving the panel ends the visit and its failures.
+    await open("Panel B", "Run b");
+    await open("Panel A", "Run a");
+    expect(view.queryByRole("alert")).toBeNull();
   });
 });
