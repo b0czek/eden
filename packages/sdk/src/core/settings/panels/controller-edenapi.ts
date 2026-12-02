@@ -19,10 +19,10 @@ export function createSettingsPanelsController(panels: SettingsPanels) {
         input: v.object({ panelId: v.string() }),
         handle: ({ panelId }) => panels.loadPanel(panelId),
       }),
-      // Provider handlers have no commit boundary, so they are never interrupted:
-      // the caller cannot cancel, and logout and shutdown wait for completion.
+      // Cancellable so logout and shutdown stop a running action.
       action: operation({
         permission: "panels",
+        cancellable: true,
         input: v.object({
           panelId: v.string(),
           actionId: v.string(),

@@ -216,9 +216,9 @@ An action runs as an Eden [operation](ipc-architecture.md#operations):
 - Eden owns a running action. It keeps running when Settings closes.
   Settings opened again shows the panel's current state,
   without the busy control or failure notice of the earlier action.
-- Nobody can cancel an action, because a handler has no commit boundary.
-  Logout and shutdown wait until running actions end,
-  so a handler must end when its work ends or fails.
+- Logout and shutdown stop a running action, and the app that started it can cancel it.
+  Settings shows no cancel control.
+  Eden interrupts the handler, so release resources and undo partial work in finalizers.
 
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
