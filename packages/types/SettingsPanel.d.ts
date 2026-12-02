@@ -344,6 +344,10 @@ export interface SettingsPanelError {
     | "session_changed";
   message: string;
   fields?: Record<string, string>;
+  /** Why an action failed, written by its provider for the operator. */
+  notice?: SettingsPanelLocalizedText;
+  /** More about `notice`, shown under it. */
+  detail?: SettingsPanelLocalizedText;
 }
 export interface SettingsPanelResponse {
   panel?: SettingsPanelSnapshot;

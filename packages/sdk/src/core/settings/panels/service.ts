@@ -18,6 +18,7 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as v from "valibot";
 import { PackageCatalog } from "../../../applications/packages/catalog";
 import { SessionContext } from "../../../desktop/session/context";
 import { log } from "../../../platform/logging/logger";
@@ -33,6 +34,7 @@ import {
   hasUserGrant,
 } from "./authorization";
 import {
+  SettingsPanelActionFailure,
   SettingsPanelRegistrationError,
   SettingsPanelViewValidationError,
 } from "./errors";
@@ -52,6 +54,7 @@ import {
   cloneAndValidatePanelDefinition,
   validatePanelProvider,
 } from "./validation/definition";
+import { localized } from "./validation/primitives";
 import { cloneAndValidatePanelView } from "./validation/view";
 
 export interface SettingsPanels {
@@ -336,7 +339,7 @@ export const SettingsPanelsLive = Layer.effect(
         }
         return { success: true };
       }).pipe(
-        Effect.catch(() =>
+        Effect.catch((error) =>
           Effect.sync((): SettingsPanelActionResponse => {
             // Action input is deliberately never included in diagnostics.
             log.warn(`Settings panel "${panelId}" action "${actionId}" failed`);
@@ -345,6 +348,7 @@ export const SettingsPanelsLive = Layer.effect(
               error: {
                 code: "action_failed",
                 message: "The settings operation failed.",
+                ...operatorFailure(error),
               },
             };
           }),
@@ -479,6 +483,18 @@ export const SettingsPanelsLive = Layer.effect(
         code: "session_changed",
         message: "The active session changed. Reload the settings panel.",
       };
+    }
+    // Only a provider's explicit failure reaches the operator. Other error
+    // messages can hold internal details and are not localized.
+    function operatorFailure(
+      error: unknown,
+    ): Pick<SettingsPanelError, "notice" | "detail"> {
+      if (!(error instanceof SettingsPanelActionFailure)) return {};
+      if (!v.is(localized, error.notice)) return {};
+      return cloneRendererValue({
+        notice: error.notice,
+        detail: v.is(localized, error.detail) ? error.detail : undefined,
+      });
     }
     function errorMessage(error: unknown): string {
       return error instanceof Error ? error.message : "Unknown error";

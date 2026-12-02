@@ -9,9 +9,12 @@ import type {
 
 import type * as Effect from "effect/Effect";
 
+export { SettingsPanelActionFailure } from "../core/settings/panels/errors";
+
 export type SettingsPanelLoader = (
   context: SettingsPanelProviderContext,
 ) => Effect.Effect<SettingsPanelView, Error>;
+/** Fail with `SettingsPanelActionFailure` to tell the operator why. */
 export type SettingsPanelActionHandler = (
   invocation: SettingsPanelActionInvocation,
   context: SettingsPanelProviderContext,
