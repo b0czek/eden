@@ -47,6 +47,11 @@ it("executes a native notification action to replace the busy file picker across
     );
     await eden.execute(
       "event/subscribe",
+      { eventName: "notification/removed" },
+      provider.caller,
+    );
+    await eden.execute(
+      "event/subscribe",
       { eventName: "file-picker/closed" },
       first.caller,
     );
@@ -88,7 +93,8 @@ it("executes a native notification action to replace the busy file picker across
     expect(events("file-picker/opened", second.caller.webContentsId)).toEqual(
       [],
     );
-    // The toaster reports the click and then the dismissal without waiting.
+    // The toaster reports the click and then the dismissal without waiting;
+    // Force open has already removed the notice by then.
     await expect(
       Promise.all([
         eden.execute(
@@ -105,7 +111,12 @@ it("executes a native notification action to replace the busy file picker across
           provider.caller,
         ),
       ]),
-    ).resolves.toEqual([{ success: true }, { success: true }]);
+    ).resolves.toEqual([{ success: true }, { success: false }]);
+    expect(
+      events("notification/removed", provider.caller.webContentsId),
+    ).toEqual([{ id: notification.id }]);
+    // The forced picker opens on its own fiber.
+    await new Promise((resolve) => setImmediate(resolve));
     expect(
       events<FilePickerResult>(
         "file-picker/closed",

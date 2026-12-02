@@ -197,7 +197,7 @@ function reportNotificationDismissed(notificationId: string): void {
 /**
  * Dismiss a toast locally
  */
-function dismissToast(id: string): void {
+function dismissToast(id: string, report = true): void {
   const toast = visibleToasts.get(id);
   if (!toast) return;
 
@@ -209,12 +209,27 @@ function dismissToast(id: string): void {
   // Remove immediately
   toast.element.remove();
   visibleToasts.delete(id);
-  reportNotificationDismissed(id);
+  if (report) reportNotificationDismissed(id);
   updateDismissAllButton();
   updateOverlayBounds();
 
   // Try to show next pending toast
   showNextPendingToast();
+}
+
+/**
+ * Drop a toast that Eden removed; Eden already knows, so nothing is reported.
+ */
+function handleToastRemoved({ id }: { id: string }): void {
+  const queued = pendingQueue.findIndex(
+    (notification) => notification.id === id,
+  );
+  if (queued >= 0) {
+    pendingQueue.splice(queued, 1);
+    updateDismissAllButton();
+    return;
+  }
+  dismissToast(id, false);
 }
 
 /**
@@ -510,6 +525,7 @@ async function init(): Promise<void> {
 
   // Subscribe to notification events
   eden.notification.subscribe("added", handleToastAdded);
+  eden.notification.subscribe("removed", handleToastRemoved);
 
   // Subscribe to window size changes
   eden.view.subscribe(

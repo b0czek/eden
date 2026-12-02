@@ -700,6 +700,31 @@ describe("file picker composition and request lifecycle", () => {
     ]);
   });
 
+  it("opens a waiting request under its ID when the active picker ends", async () => {
+    const s = await scenario();
+    await s.register();
+    const first = await s.open();
+    const waiting = await s.open({ mode: "open" }, other);
+    const [notice] = s.notificationsAdded;
+    await s.run(
+      s.picker.resolvePicker(
+        { requestId: first.requestId, reason: "cancel" },
+        provider,
+      ),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(s.opened[1]).toMatchObject({
+      viewIds: [10, 21],
+      payload: { picker: { requestId: waiting.requestId } },
+    });
+    expect(s.notifications.handleDismissed(notice.id, provider)).toEqual({
+      success: false,
+    });
+    expect(s.closed.map((entry) => entry.payload)).toEqual([
+      { requestId: first.requestId, reason: "cancel" },
+    ]);
+  });
+
   it("cancels a busy open when its notice is dismissed", async () => {
     const s = await scenario();
     await s.register();

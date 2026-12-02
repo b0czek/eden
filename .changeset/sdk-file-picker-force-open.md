@@ -1,5 +1,6 @@
 ---
 "@edenapp/sdk": patch
+"com.eden.toaster": patch
 ---
 
-**Force open** on the "File picker is busy" notification now delivers the selection to the app that opened the picker. A busy open no longer fails: it waits for **Force open** and ends as cancelled if the notification is dismissed.
+A file picker opened while another picker is open no longer fails. It waits and opens when the current picker closes, or at once on **Force open**, and the selection goes to the app that opened it. Dismissing the "File picker is busy" notification cancels the waiting picker. Host code can remove a notification it pushed with `removeNotification`, and the toaster hides removed notifications.

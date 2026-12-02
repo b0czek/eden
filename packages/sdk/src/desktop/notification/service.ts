@@ -37,13 +37,15 @@ export interface Notifications {
     actionId: string,
     caller?: NotificationCaller,
   ) => Effect.Effect<{ success: boolean }, Error>;
+  /** Takes a notification off the display, such as one whose subject ended. */
+  removeNotification: (notificationId: string) => { success: boolean };
   /** Synchronously throws NotificationsClosed or NotificationCallerRejected. */
   handleDismissed: (
     notificationId: string,
     caller?: NotificationCaller,
   ) => { success: boolean };
   added: Event<TargetedNotification<{ notification: Notification }>>;
-  /** Every dismissal; only the source view, if any, receives it over IPC. */
+  /** Every dismissal or removal; the display provider also hears removals. */
   removed: Event<TargetedNotification<{ id: string }>>;
   actionClicked: Event<
     RoutedNotification<{ notificationId: string; actionId: string }>
@@ -223,6 +225,17 @@ export const NotificationsLive = Layer.effect(
       });
     }
 
+    function removeNotification(notificationId: string) {
+      const active = activeNotifications.get(notificationId);
+      if (!active) return { success: false };
+      activeNotifications.delete(notificationId);
+      const viewIds = [getProvider()?.viewId, active.sourceViewId].filter(
+        (id) => id !== undefined,
+      );
+      removed.emit({ payload: { id: notificationId }, viewIds });
+      return { success: true };
+    }
+
     function handleDismissed(
       notificationId: string,
       caller: NotificationCaller = {},
@@ -243,6 +256,7 @@ export const NotificationsLive = Layer.effect(
       registerDisplayProvider,
       pushNotification,
       handleActionClicked,
+      removeNotification,
       handleDismissed,
       added,
       removed,
