@@ -105,6 +105,10 @@ export interface SettingsPanelDefinition {
   parentId?: string;
   title: SettingsPanelLocalizedText;
   description?: SettingsPanelLocalizedText;
+  /**
+   * The sidebar icon of a top-level panel: `palette`, `settings`, `keyboard`,
+   * `code`, `image`, `package`, `cpu` or `monitor`. Any other name shows a gear.
+   */
   icon?: string;
   banner?: SettingsPanelBanner;
   /** Omit to add no grant requirement beyond the parent panel, if any. */
