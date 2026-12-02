@@ -221,6 +221,9 @@ const confirmed = await dialogs.confirm({
 });
 ```
 
+Dialog text wraps at spaces. A word wider than the dialog, such as a long hash,
+breaks inside the word instead of overflowing.
+
 Pass `signal` to tie a dialog to the code that opened it.
 When the signal aborts, the dialog closes as cancelled. A queued dialog is
 removed and does not open. A dialog opened with an aborted signal does not
