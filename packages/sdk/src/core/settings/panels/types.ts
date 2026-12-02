@@ -1,6 +1,5 @@
 import type {
   SettingsCategory,
-  SettingsPanelActionInvocation,
   SettingsPanelCustomSnapshot,
   SettingsPanelDefinition,
   SettingsPanelProviderContext,
@@ -9,6 +8,7 @@ import type {
   SettingsPanelView,
 } from "@edenapp/types";
 import type * as Effect from "effect/Effect";
+import type { SettingsPanelActionHandlerInvocation } from "../../../api/settings";
 
 export type PanelRenderer = "generic" | SettingsPanelCustomSnapshot["renderer"];
 export type PanelSource = SettingsPanelSummary["source"];
@@ -23,7 +23,7 @@ export interface InternalSettingsPanelProvider {
   actions?: Record<
     string,
     (
-      invocation: SettingsPanelActionInvocation,
+      invocation: SettingsPanelActionHandlerInvocation,
       context: SettingsPanelProviderContext,
     ) => Effect.Effect<void, Error>
   >;

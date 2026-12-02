@@ -21,6 +21,7 @@ export const pl = {
       load_failed: "Nie można wczytać ustawień",
       action_failed: "Operacja nie powiodła się",
       session_changed: "Sesja uległa zmianie",
+      file_rejected: "Nie można tu użyć tego pliku",
     },
     validation: {
       number: "Wpisz liczbę.",

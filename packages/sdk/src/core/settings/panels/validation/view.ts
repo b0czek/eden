@@ -208,11 +208,13 @@ const panelView = v.strictObject({
 
 const validateBinding = (
   value: SettingsPanelActionBinding,
+  kind: SettingsPanelNode["kind"],
   definition: SettingsPanelDefinition,
   path: string,
 ): void => {
   const action = definition.actions?.find(({ id }) => id === value.actionId);
-  if (!action) throw invalidPanelView(`${path}.actionId`);
+  if (!action || (action.file && kind !== "button"))
+    throw invalidPanelView(`${path}.actionId`);
   const failures = validatePanelActionInput(
     value.params,
     action.params,
@@ -228,7 +230,7 @@ const validateNode = (
   path: string,
 ): void => {
   if (value.kind !== "status" && value.kind !== "collection")
-    validateBinding(value.action, definition, `${path}.action`);
+    validateBinding(value.action, value.kind, definition, `${path}.action`);
   if (value.kind === "input") {
     try {
       validateRules(value.validation, `${path}.validation`);

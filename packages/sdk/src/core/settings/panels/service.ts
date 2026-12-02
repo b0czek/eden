@@ -18,6 +18,7 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type { SettingsPanelFile } from "../../../api/settings";
 import { PackageCatalog } from "../../../applications/packages/catalog";
 import { SessionContext } from "../../../desktop/session/context";
 import { log } from "../../../platform/logging/logger";
@@ -36,6 +37,10 @@ import {
   SettingsPanelRegistrationError,
   SettingsPanelViewValidationError,
 } from "./errors";
+import {
+  type SettingsPanelFileChooser,
+  SettingsPanelFileRejected,
+} from "./file-input";
 import {
   createGeneratedSettingsPanel,
   type GeneratedPanelOwner,
@@ -69,10 +74,12 @@ export interface SettingsPanels {
   registerGeneratedBuiltinCategory: (category: SettingsCategory) => void;
   listPanels: () => Effect.Effect<SettingsPanelSummary[]>;
   loadPanel: (panelId: string) => Effect.Effect<SettingsPanelResponse>;
+  /** `chooseFile` asks the operator for the file of an action that declares one. */
   invokeAction: (
     panelId: string,
     actionId: string,
     invocation: SettingsPanelActionInvocation,
+    chooseFile?: SettingsPanelFileChooser,
   ) => Effect.Effect<SettingsPanelActionResponse>;
   listGrantOptions: () => UserGrantOption[];
   dispose: () => void;
@@ -278,6 +285,7 @@ export const SettingsPanelsLive = Layer.effect(
       panelId: string,
       actionId: string,
       invocation: SettingsPanelActionInvocation,
+      chooseFile?: SettingsPanelFileChooser,
     ): Effect.fn.Return<SettingsPanelActionResponse> {
       const snapshot = activeSnapshot();
       if (!snapshot) return { success: false, error: authorizationError() };
@@ -319,6 +327,31 @@ export const SettingsPanelsLive = Layer.effect(
           },
         };
       }
+      let file: SettingsPanelFile | undefined;
+      if (action.file) {
+        // Only a client view can show the file picker.
+        if (!chooseFile) return { success: false, error: actionFailedError() };
+        const picked = yield* Effect.result(
+          chooseFile(action.file, snapshot.user),
+        );
+        if (picked._tag === "Failure") {
+          log.warn(
+            `Settings panel "${panelId}" action "${actionId}" file was not picked`,
+          );
+          return {
+            success: false,
+            error:
+              picked.failure instanceof SettingsPanelFileRejected
+                ? {
+                    code: "file_rejected",
+                    message: "The picked file cannot be used for this action.",
+                  }
+                : actionFailedError(),
+          };
+        }
+        if (!picked.success) return { success: false, cancelled: true };
+        file = picked.success;
+      }
       const current = recheck(record, snapshot);
       if (!current) {
         return { success: false, error: sessionChangedError() };
@@ -328,7 +361,10 @@ export const SettingsPanelsLive = Layer.effect(
       }
       return yield* Effect.gen(function* () {
         yield* executionContext.provide(
-          handler(validated.invocation, providerContext(record, current)),
+          handler(
+            file ? { ...validated.invocation, file } : validated.invocation,
+            providerContext(record, current),
+          ),
           { principal: { kind: "user", profile: current.user } },
         );
         if (!recheck(record, snapshot)) {
@@ -340,13 +376,7 @@ export const SettingsPanelsLive = Layer.effect(
           Effect.sync((): SettingsPanelActionResponse => {
             // Action input is deliberately never included in diagnostics.
             log.warn(`Settings panel "${panelId}" action "${actionId}" failed`);
-            return {
-              success: false,
-              error: {
-                code: "action_failed",
-                message: "The settings operation failed.",
-              },
-            };
+            return { success: false, error: actionFailedError() };
           }),
         ),
       );
@@ -466,6 +496,12 @@ export const SettingsPanelsLive = Layer.effect(
       return {
         code: "authorization",
         message: "You are not authorized to access this settings panel.",
+      };
+    }
+    function actionFailedError(): SettingsPanelError {
+      return {
+        code: "action_failed",
+        message: "The settings operation failed.",
       };
     }
     function notFoundError(): SettingsPanelError {

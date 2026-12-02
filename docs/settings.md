@@ -285,6 +285,43 @@ Settings applies these rules:
   removes it or the panel fails to load, the dialog closes and the action does not run.
 - One tap asks one time.
 
+## Ask for a file
+
+Add `file` to an action to make the operator pick a file before it runs,
+and bind the action to a button:
+
+```ts
+// Definition
+{
+  id: "install-from-file",
+  label: { en: "Install from file", pl: "Zainstaluj z pliku" },
+  grant: "updates/install",
+  file: {
+    title: { en: "Choose an update file", pl: "Wybierz plik aktualizacji" },
+    extensions: ["mender"],
+  },
+}
+
+// Handler
+"install-from-file": ({ file }) =>
+  file!.withPath((realPath) => prepareUpdate(realPath)),
+```
+
+Settings applies these rules:
+
+- When the operator taps the button, Eden opens the file picker for Settings.
+  The action runs only after the operator picks a file.
+  When the operator cancels or the picker closes, nothing runs.
+- The handler gets the picked file as `file`. Clients cannot send a file or a location to the action.
+- With `extensions`, Eden accepts only a file name that ends with one of them, in any letter case.
+  For another file, the action does not run and Settings shows an error.
+- `file.location` is the picked location. `file.withPath(use)` runs `use` with the real path of the file.
+  The volume of the file stays mounted until the Effect that `withPath` returns ends,
+  also when it fails or is interrupted. A volume eject waits for it.
+- The button stays busy while the picker is open and while the action runs.
+
+An action with `file` accepts `params`, but not `value` or `fields`.
+
 ## Explain disabled controls
 
 Button, toggle, input, and dialog nodes and collection items accept `disabledReason`:

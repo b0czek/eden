@@ -1,4 +1,5 @@
 import type {
+  FilesystemLocation,
   SettingsPanelActionInvocation,
   SettingsPanelDefinition,
   SettingsPanelProviderContext,
@@ -12,8 +13,24 @@ import type * as Effect from "effect/Effect";
 export type SettingsPanelLoader = (
   context: SettingsPanelProviderContext,
 ) => Effect.Effect<SettingsPanelView, Error>;
+/** The file the operator picked for an action that declares `file`. */
+export interface SettingsPanelFile {
+  readonly location: FilesystemLocation;
+  /**
+   * Runs `use` with the file's real path. The file's volume stays mounted
+   * until the returned Effect ends, also when it fails or is interrupted.
+   */
+  withPath<A, E>(
+    use: (realPath: string) => Effect.Effect<A, E>,
+  ): Effect.Effect<A, E | Error>;
+}
+export interface SettingsPanelActionHandlerInvocation
+  extends SettingsPanelActionInvocation {
+  /** Present only for an action that declares `file`. */
+  file?: SettingsPanelFile;
+}
 export type SettingsPanelActionHandler = (
-  invocation: SettingsPanelActionInvocation,
+  invocation: SettingsPanelActionHandlerInvocation,
   context: SettingsPanelProviderContext,
 ) => Effect.Effect<void, Error>;
 export interface SettingsPanelProvider {
