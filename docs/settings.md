@@ -191,6 +191,11 @@ Settings limits the panel and catalog reads that refreshes and actions cause:
 - A slow read of one panel does not delay reads of other panels.
   Settings shows only the selected panel's loading state and read results.
 
+An action belongs to the panel that started it.
+Its control stays busy until the action ends and Settings reads the panel again,
+also when the operator opens another panel and returns.
+Other panels do not show the action as busy.
+
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
 `unregister()` releases the registration.
