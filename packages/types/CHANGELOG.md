@@ -1,5 +1,11 @@
 # @edenapp/types
 
+## 0.18.2
+
+### Patch Changes
+
+- 96a9d9f: Settings panels can use the `monitor` icon.
+
 ## 0.18.1
 
 ### Patch Changes

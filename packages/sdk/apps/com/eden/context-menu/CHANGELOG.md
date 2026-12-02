@@ -1,5 +1,11 @@
 # com.eden.context-menu
 
+## 0.18.2
+
+### Patch Changes
+
+- @edenapp/client@0.18.2
+
 ## 0.18.1
 
 ### Patch Changes

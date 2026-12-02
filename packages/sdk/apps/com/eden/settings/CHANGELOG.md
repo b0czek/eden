@@ -1,5 +1,14 @@
 # com.eden.settings
 
+## 0.18.2
+
+### Patch Changes
+
+- 96a9d9f: Settings panels can use the `monitor` icon.
+  - @edenapp/client@0.18.2
+  - @edenapp/solid-kit@0.18.2
+  - @edenapp/tablets@0.18.2
+
 ## 0.18.1
 
 ### Patch Changes
