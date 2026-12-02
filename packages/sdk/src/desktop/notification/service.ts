@@ -37,12 +37,15 @@ export interface Notifications {
     actionId: string,
     caller?: NotificationCaller,
   ) => Effect.Effect<{ success: boolean }, Error>;
+  /** Takes a notification off the display, such as one whose subject ended. */
+  removeNotification: (notificationId: string) => { success: boolean };
   /** Synchronously throws NotificationsClosed or NotificationCallerRejected. */
   handleDismissed: (
     notificationId: string,
     caller?: NotificationCaller,
   ) => { success: boolean };
   added: Event<TargetedNotification<{ notification: Notification }>>;
+  /** Every dismissal or removal; the display provider also hears removals. */
   removed: Event<TargetedNotification<{ id: string }>>;
   actionClicked: Event<
     RoutedNotification<{ notificationId: string; actionId: string }>
@@ -204,7 +207,10 @@ export const NotificationsLive = Layer.effect(
               delete active.callbacks?.[actionId];
             }),
           );
-          const fiber = yield* Effect.forkIn(work, scope);
+          // Start now so a dismissal reported after the click cannot overtake it.
+          const fiber = yield* Effect.forkIn(work, scope, {
+            startImmediately: true,
+          });
           yield* Fiber.join(fiber);
         } else {
           actionClicked.emit({
@@ -219,6 +225,17 @@ export const NotificationsLive = Layer.effect(
       });
     }
 
+    function removeNotification(notificationId: string) {
+      const active = activeNotifications.get(notificationId);
+      if (!active) return { success: false };
+      activeNotifications.delete(notificationId);
+      const viewIds = [getProvider()?.viewId, active.sourceViewId].filter(
+        (id) => id !== undefined,
+      );
+      removed.emit({ payload: { id: notificationId }, viewIds });
+      return { success: true };
+    }
+
     function handleDismissed(
       notificationId: string,
       caller: NotificationCaller = {},
@@ -228,11 +245,10 @@ export const NotificationsLive = Layer.effect(
       const active = activeNotifications.get(notificationId);
       if (!active) return { success: false };
       activeNotifications.delete(notificationId);
-      if (active.sourceViewId !== undefined)
-        removed.emit({
-          payload: { id: notificationId },
-          viewIds: [active.sourceViewId],
-        });
+      removed.emit({
+        payload: { id: notificationId },
+        viewIds: active.sourceViewId === undefined ? [] : [active.sourceViewId],
+      });
       return { success: true };
     }
 
@@ -240,6 +256,7 @@ export const NotificationsLive = Layer.effect(
       registerDisplayProvider,
       pushNotification,
       handleActionClicked,
+      removeNotification,
       handleDismissed,
       added,
       removed,
