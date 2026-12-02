@@ -15,7 +15,7 @@ export const pl: SolidKitStrings = {
     },
     done: "Gotowe",
   },
-  dialogs: { ok: "OK", cancel: "Anuluj" },
+  dialogs: { ok: "OK", cancel: "Anuluj", close: "Zamknij" },
   keyboard: { toggle: "Przełącz klawiaturę" },
   notices: {
     dismiss: "Zamknij",

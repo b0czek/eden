@@ -8,7 +8,7 @@ export interface SolidKitStrings {
     later: Record<DateTimeUnit, string>;
     done: string;
   };
-  dialogs: { ok: string; cancel: string };
+  dialogs: { ok: string; cancel: string; close: string };
   keyboard: { toggle: string };
   notices: { dismiss: string; showMore: string; showLess: string };
   sidebar: { collapse: string; expand: string };
@@ -25,7 +25,7 @@ export const en: SolidKitStrings = {
     later: { day: "Later day", hour: "Later hour", minute: "Later minute" },
     done: "Done",
   },
-  dialogs: { ok: "OK", cancel: "Cancel" },
+  dialogs: { ok: "OK", cancel: "Cancel", close: "Close" },
   keyboard: { toggle: "Toggle keyboard" },
   notices: {
     dismiss: "Dismiss",

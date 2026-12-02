@@ -1,5 +1,7 @@
+import { FiX } from "solid-icons/fi";
 import type { Accessor, Component, Setter } from "solid-js";
 import { createEffect, onCleanup } from "solid-js";
+import { solidKitStrings } from "../locale.js";
 import { getDialogRuntime } from "./runtimeRegistry.js";
 import type { DialogRequest } from "./runtimeTypes.js";
 import type {
@@ -160,9 +162,11 @@ export const DialogHost: Component<DialogHostProps> = (props) => {
                     <button
                       type="button"
                       class="eden-modal-close"
+                      aria-label={solidKitStrings("dialogs").close}
+                      title={solidKitStrings("dialogs").close}
                       onClick={() => dialogs.cancel()}
                     >
-                      ×
+                      <FiX size={18} aria-hidden="true" />
                     </button>
                   )}
                 </div>
