@@ -346,7 +346,7 @@ describe("SettingsPanels snapshots and actions", () => {
   it("passes a provider's failure text to the operator but hides other error messages", async () => {
     const warning = jest.spyOn(log, "warn").mockImplementation(() => {});
     const { panels } = harness();
-    const notice = {
+    const message = {
       en: "The controller did not answer.",
       pl: "Brak odpowiedzi.",
     };
@@ -356,7 +356,7 @@ describe("SettingsPanels snapshots and actions", () => {
       actions: {
         toggle: ({ value }) =>
           value
-            ? Effect.fail(new SettingsPanelActionFailure({ notice, detail }))
+            ? Effect.fail(new SettingsPanelActionFailure({ message, detail }))
             : Effect.fail(new Error("EACCES: /etc/secret")),
       },
     });
@@ -367,12 +367,15 @@ describe("SettingsPanels snapshots and actions", () => {
 
     expect(await invoke(true)).toEqual({
       success: false,
-      error: expect.objectContaining({ code: "action_failed", notice, detail }),
+      error: expect.objectContaining({
+        code: "action_failed",
+        message,
+        detail,
+      }),
     });
     const ordinary = await invoke(false);
     expect(ordinary.error?.code).toBe("action_failed");
     expect(JSON.stringify(ordinary)).not.toContain("EACCES");
-    expect(ordinary.error).not.toHaveProperty("notice");
     warning.mockRestore();
   });
 

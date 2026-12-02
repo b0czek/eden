@@ -347,7 +347,6 @@ export const SettingsPanelsLive = Layer.effect(
               success: false,
               error: {
                 code: "action_failed",
-                message: "The settings operation failed.",
                 ...operatorFailure(error),
               },
             };
@@ -488,11 +487,17 @@ export const SettingsPanelsLive = Layer.effect(
     // messages can hold internal details and are not localized.
     function operatorFailure(
       error: unknown,
-    ): Pick<SettingsPanelError, "notice" | "detail"> {
-      if (!(error instanceof SettingsPanelActionFailure)) return {};
-      if (!v.is(localized, error.notice)) return {};
+    ): Pick<SettingsPanelError, "message" | "detail"> {
+      if (
+        !(error instanceof SettingsPanelActionFailure) ||
+        !v.is(localized, error.localizedMessage)
+      ) {
+        return {
+          message: { en: "Operation failed", pl: "Operacja nie powiodła się" },
+        };
+      }
       return cloneRendererValue({
-        notice: error.notice,
+        message: error.localizedMessage,
         detail: v.is(localized, error.detail) ? error.detail : undefined,
       });
     }

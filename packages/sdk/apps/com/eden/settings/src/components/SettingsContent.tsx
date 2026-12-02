@@ -170,13 +170,12 @@ const SettingsContent: Component<SettingsContentProps> = (props) => {
               <Show when={props.operationError()}>
                 {(error) => (
                   <div class="operation-error" role="alert">
+                    {error().code === "action_failed"
+                      ? getLocalizedValue(error().message, locale())
+                      : t(`settings.errors.${error().code}`)}
                     <Show
-                      when={error().notice}
-                      fallback={t(`settings.errors.${error().code}`)}
+                      when={error().code === "action_failed" && error().detail}
                     >
-                      {(notice) => getLocalizedValue(notice(), locale())}
-                    </Show>
-                    <Show when={error().notice && error().detail}>
                       {(detail) => (
                         <p class="operation-error-detail">
                           {getLocalizedValue(detail(), locale())}

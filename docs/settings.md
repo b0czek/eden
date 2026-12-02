@@ -212,7 +212,7 @@ To tell the operator why, fail the action handler with a `SettingsPanelActionFai
 import { SettingsPanelActionFailure } from "@edenapp/sdk";
 
 const offline = new SettingsPanelActionFailure({
-  notice: { en: "The controller did not answer.", pl: "Sterownik nie odpowiedział." },
+  message: { en: "The controller did not answer.", pl: "Sterownik nie odpowiedział." },
   detail: { en: "Check its network cable.", pl: "Sprawdź jego kabel sieciowy." },
 });
 
@@ -227,7 +227,8 @@ actions: {
 In `Effect.gen`, use `return yield* offline`.
 Settings applies these rules:
 
-- The notice shows `notice` in the operator's language, and `detail`, when present, under it.
+- The notice shows `message` in the operator's language, and `detail`, when present, under it.
+  The action response carries them in `error.message` and `error.detail`.
 - Any other failure shows only "Operation failed".
   Settings never shows the message of another error,
   because it can contain paths or internal details and is not localized.

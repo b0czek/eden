@@ -27,19 +27,27 @@ export class SettingsPanelViewValidationError extends Data.TaggedError(
 
 /**
  * Fails a settings panel action with text for the operator. Settings shows
- * `notice`, and `detail` under it, in the action's failure notice. Other
- * failures show only a generic notice.
+ * `message`, and `detail` under it, in the action's failure notice. Other
+ * failures show only a generic notice. `Error.message` is the English or
+ * plain text, for logs.
  */
 export class SettingsPanelActionFailure extends Data.TaggedError(
   "SettingsPanelActionFailure",
 )<{
-  readonly notice: SettingsPanelLocalizedText;
+  readonly localizedMessage: SettingsPanelLocalizedText;
   readonly detail?: SettingsPanelLocalizedText;
 }> {
+  constructor(args: {
+    readonly message: SettingsPanelLocalizedText;
+    readonly detail?: SettingsPanelLocalizedText;
+  }) {
+    super({ localizedMessage: args.message, detail: args.detail });
+  }
+
   override get message() {
-    const { notice } = this;
-    return typeof notice === "string"
-      ? notice
-      : (notice.en ?? Object.values(notice)[0] ?? "");
+    const text = this.localizedMessage;
+    return typeof text === "string"
+      ? text
+      : (text.en ?? Object.values(text)[0] ?? "");
   }
 }
