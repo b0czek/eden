@@ -1,5 +1,13 @@
 # @edenapp/scripts
 
+## 0.18.1
+
+### Patch Changes
+
+- Updated dependencies [e3104fe]
+  - @edenapp/types@0.18.1
+  - @edenapp/genesis@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes
