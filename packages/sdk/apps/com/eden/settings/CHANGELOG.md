@@ -1,5 +1,19 @@
 # com.eden.settings
 
+## 0.18.0
+
+### Patch Changes
+
+- da01d3b: Settings asks to confirm a panel button's action in its own dialog instead of the browser's pop-up. The action runs as the operator tapped it, and the question closes when the button goes away.
+- 23c3125: Settings shows panel, section, and row descriptions and details at the base font size, so they are readable on a touch screen.
+- 2168e55: Settings collection rows no longer break short status values and badges in the middle of a word. The row wraps instead.
+- 3e9807f: The Apps tab asks to confirm an app or DLC uninstall in its own dialog instead of the browser's pop-up. The question stays open across a refresh and closes when the package goes away.
+- Updated dependencies [3d8089c]
+- Updated dependencies [1f8f7b2]
+  - @edenapp/solid-kit@0.18.0
+  - @edenapp/client@0.18.0
+  - @edenapp/tablets@0.18.0
+
 ## 0.17.2
 
 ### Patch Changes

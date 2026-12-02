@@ -1,5 +1,17 @@
 # @edenapp/client
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [63565aa]
+- Updated dependencies [06a6585]
+- Updated dependencies [fe6dff9]
+- Updated dependencies [d892473]
+- Updated dependencies [92092e9]
+- Updated dependencies [8ea5a7c]
+  - @edenapp/types@0.18.0
+
 ## 0.17.2
 
 ### Patch Changes

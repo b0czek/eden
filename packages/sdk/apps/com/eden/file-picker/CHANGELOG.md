@@ -1,5 +1,17 @@
 # com.eden.file-picker
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [3d8089c]
+- Updated dependencies [1f8f7b2]
+  - @edenapp/solid-kit@0.18.0
+  - @edenapp/babel@0.18.0
+  - @edenapp/client@0.18.0
+  - @edenapp/files-core@0.18.0
+  - @edenapp/tablets@0.18.0
+
 ## 0.17.2
 
 ### Patch Changes

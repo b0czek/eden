@@ -1,5 +1,16 @@
 # @edenapp/types
 
+## 0.18.0
+
+### Minor Changes
+
+- 63565aa: Settings panel action handlers can fail with `SettingsPanelActionFailure` to tell the operator why an action failed. The Settings app shows its localized message, and an optional detail, in the panel's failure notice. Other failures still show only "Operation failed". `SettingsPanelError.message` is now `SettingsPanelLocalizedText`, and the error has an optional `detail`.
+- 06a6585: A Settings panel action can declare `file` to make the operator pick a file for it. Settings opens the file picker and sends the picked location; Eden resolves it as the session user, follows links, and accepts only a regular file with a declared extension. `file.withPath` gives the provider the file's real path and keeps its volume mounted while that work runs, also in a job that outlives the action. Releasing the panel registration interrupts that work.
+- fe6dff9: Settings panel nodes and collection items accept `disabledReason`. The Settings app shows it as text with a disabled control, and Eden adds a standard reason to controls it disables because the user lacks an action's grant.
+- d892473: Settings panel providers can call `context.hasGrant(grant)` to check a grant for the session user with Eden's panel access rules.
+- 92092e9: Settings panel status rows accept `format: "code"`. Settings shows the value in a monospace font that wraps at any character, and collapses a value longer than three lines behind a "Show full value" button, so a panel can show a fingerprint, hash, or path without an extra action.
+- 8ea5a7c: Settings panel status nodes accept `progress`, a `{ completed, total }` amount or `"indeterminate"`, which Settings shows as a progress bar on the row.
+
 ## 0.17.2
 
 ## 0.17.1

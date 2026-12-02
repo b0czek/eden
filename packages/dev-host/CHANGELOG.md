@@ -1,5 +1,27 @@
 # @edenapp/dev-host
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [23c3125]
+- Updated dependencies [03e87b7]
+- Updated dependencies [f5e86fa]
+- Updated dependencies [896f3d4]
+- Updated dependencies [7c4250a]
+- Updated dependencies [63565aa]
+- Updated dependencies [06a6585]
+- Updated dependencies [fe6dff9]
+- Updated dependencies [0f2bb35]
+- Updated dependencies [c745f46]
+- Updated dependencies [d892473]
+- Updated dependencies [7c8e597]
+- Updated dependencies [092508f]
+- Updated dependencies [92092e9]
+- Updated dependencies [8ea5a7c]
+- Updated dependencies [a77a7f8]
+  - @edenapp/sdk@0.18.0
+
 ## 0.17.2
 
 ### Patch Changes
