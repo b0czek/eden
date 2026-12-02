@@ -245,9 +245,11 @@ const App: Component = () => {
     setActionFailure(panelId, instancePath, undefined);
     let result: SettingsPanelActionResponse;
     try {
-      result = await eden.settings.action(panelId, actionId, {
+      // Eden owns the action; its completion has no deadline.
+      const action = await eden.settings.action(panelId, actionId, {
         invocation: unwrap(invocation),
       });
+      result = await action.result();
     } catch {
       result = {
         success: false,

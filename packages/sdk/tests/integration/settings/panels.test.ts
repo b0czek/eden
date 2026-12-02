@@ -1,12 +1,58 @@
 import type { SettingsPanelResponse } from "@edenapp/types";
 import * as Effect from "effect/Effect";
+import { testApp } from "../../support/apps";
 import { createTestEden, type TestEden } from "../../support/create-test-eden";
 
 describe("SettingsPanels integration", () => {
   let eden: TestEden;
 
   afterEach(async () => {
+    jest.useRealTimers();
     await eden?.dispose();
+  });
+
+  it("returns an action's response to the renderer after the IPC deadline", async () => {
+    eden = await createTestEden();
+    const user = await eden.runtime.effects.run(
+      eden.runtime.users.create({
+        username: "operator",
+        name: "Operator",
+        password: "password",
+        grants: ["*"],
+      }),
+    );
+    await eden.runtime.effects.run(
+      eden.runtime.sessions.login(user.username, "password"),
+    );
+    const app = testApp("com.example.settings", {
+      permissions: ["settings/panels"],
+    });
+    eden.runtime.services.installedPackages.register(app);
+    eden.runtime.services.permissions.registerApp(app.id, app.permissions);
+    await eden.complete("process/launch", { appId: app.id });
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const registration = eden.runtime.settings.registerPanel(
+      { id: "vendor.updates", title: "Updates", actions: [{ id: "install" }] },
+      {
+        load: () => Effect.succeed({ sections: [] }),
+        actions: { install: () => Effect.promise(() => finished) },
+      },
+    );
+    jest.useFakeTimers({ doNotFake: ["queueMicrotask", "setImmediate"] });
+
+    const response = eden.executeFromView(
+      eden.getAppView(app.id).view.webContents.id,
+      "settings/action",
+      { panelId: registration.panelId, actionId: "install" },
+      { waitForCompletion: true },
+    );
+    const settled = expect(response).resolves.toEqual({ success: true });
+    await jest.advanceTimersByTimeAsync(60_000);
+    finish();
+    await settled;
   });
 
   it("runs built-in actions through real domain managers and persistence", async () => {
@@ -150,11 +196,13 @@ describe("SettingsPanels integration", () => {
       },
     });
     await expect(
-      eden.execute("settings/action", {
-        panelId: registration.panelId,
-        actionId: "remove",
-        invocation: { params: { deviceId: "one" } },
-      }),
+      eden.runtime.effects.run(
+        eden.runtime.services.settingsPanels.invokeAction(
+          registration.panelId,
+          "remove",
+          { params: { deviceId: "one" } },
+        ),
+      ),
     ).resolves.toEqual({ success: true });
     registration.invalidate();
     const after = await eden.execute<SettingsPanelResponse>("settings/panel", {

@@ -287,17 +287,12 @@ describe("package and daemon SDK boundaries", () => {
       eden.runtime.sessions.login(standard.username, "password"),
     );
     await expect(
-      eden.execute(
-        "settings/action",
-        {
-          panelId: "eden.daemons",
-          actionId: "update-definition",
-          invocation: { value: { definition } },
-        },
-        {
-          appId: management,
-          principal: { kind: "user", profile: standard },
-        },
+      eden.runtime.effects.run(
+        eden.runtime.services.settingsPanels.invokeAction(
+          "eden.daemons",
+          "update-definition",
+          { value: { definition: { ...definition } } },
+        ),
       ),
     ).resolves.toMatchObject({
       success: false,

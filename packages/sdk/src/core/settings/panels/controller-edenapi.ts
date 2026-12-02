@@ -1,6 +1,10 @@
 import type { SettingsPanelActionInvocation } from "@edenapp/types";
 import * as v from "valibot";
-import { command, defineController } from "../../controllers/controller";
+import {
+  command,
+  defineController,
+  operation,
+} from "../../controllers/controller";
 import type { SettingsPanels } from "./service";
 export function createSettingsPanelsController(panels: SettingsPanels) {
   return defineController("settings", {
@@ -15,7 +19,9 @@ export function createSettingsPanelsController(panels: SettingsPanels) {
         input: v.object({ panelId: v.string() }),
         handle: ({ panelId }) => panels.loadPanel(panelId),
       }),
-      action: command({
+      // Provider handlers have no commit boundary, so they are never interrupted:
+      // the caller cannot cancel, and logout and shutdown wait for completion.
+      action: operation({
         permission: "panels",
         input: v.object({
           panelId: v.string(),
@@ -30,8 +36,10 @@ export function createSettingsPanelsController(panels: SettingsPanels) {
             {},
           ),
         }),
-        handle: ({ panelId, actionId, invocation }) =>
-          panels.invokeAction(panelId, actionId, invocation),
+        prepare:
+          ({ panelId, actionId, invocation }) =>
+          () =>
+            panels.invokeAction(panelId, actionId, invocation),
       }),
     },
     events: { "panels-changed": panels.changed },

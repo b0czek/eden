@@ -210,6 +210,16 @@ A failed action shows a notice on its own panel:
 - The notice stays until the same control runs its action again or the visit ends.
   Other actions do not clear it.
 
+An action runs as an Eden [operation](ipc-architecture.md#operations):
+
+- An action has no time limit. Settings waits until its handler ends.
+- Eden owns a running action. It keeps running when Settings closes.
+  Settings opened again shows the panel's current state,
+  without the busy control or failure notice of the earlier action.
+- Nobody can cancel an action, because a handler has no commit boundary.
+  Logout and shutdown wait until running actions end,
+  so a handler must end when its work ends or fails.
+
 `setVisible(false)` hides a panel and blocks loading and actions.
 Its grants remain in the administrative grant catalog.
 `unregister()` releases the registration.

@@ -732,9 +732,10 @@ export interface SessionCommands {
  */
 export interface SettingsCommands {
   "settings/action": {
-    mode: "result";
+    mode: "operation";
     args: { panelId: string; actionId: string; invocation?: import("./index").SettingsPanelActionInvocation | undefined; };
-    response: import("./index").SettingsPanelActionResponse;
+    response: import("./index").OperationHandle<"settings/action">;
+    completion: import("./index").SettingsPanelActionResponse;
   };
   /**
    * Get a setting value (scoped to caller's app)

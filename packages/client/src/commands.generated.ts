@@ -431,8 +431,8 @@ const sessionCommands = {
 export { sessionCommands as session };
 
 const settingsCommands = {
-  ["action"]: (panelId: CommandArgs<"settings/action">["panelId"], actionId: CommandArgs<"settings/action">["actionId"], options?: Pick<CommandArgs<"settings/action">, "invocation">): Promise<CommandResult<"settings/action">> =>
-    invoke("settings/action", { ["panelId"]: panelId, ["actionId"]: actionId, ["invocation"]: options?.["invocation"] }),
+  ["action"]: (panelId: CommandArgs<"settings/action">["panelId"], actionId: CommandArgs<"settings/action">["actionId"], options?: Pick<CommandArgs<"settings/action">, "invocation"> & { submission?: OperationSubmission }): Promise<CommandResult<"settings/action">> =>
+    invoke("settings/action", { ["panelId"]: panelId, ["actionId"]: actionId, ["invocation"]: options?.["invocation"] }, options?.submission),
   /**
    * Get a setting value (scoped to caller's app)
    */

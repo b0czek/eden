@@ -8,6 +8,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** `settings/action` is an operation; Settings awaits its result. */
+const actionOperation = (result: () => Promise<unknown>) => ({ result });
+
 describe("Settings app transport", () => {
   it("sends cloneable brightness parameters from the reconciled panel", async () => {
     let brightness = 100;
@@ -57,7 +60,7 @@ describe("Settings app transport", () => {
       if (command === "settings/action") {
         received.push(request.invocation);
         brightness = request.invocation.value;
-        return { success: true };
+        return actionOperation(async () => ({ success: true }));
       }
       throw new Error(`Unexpected command ${command}`);
     });
@@ -139,7 +142,9 @@ describe("Settings app transport", () => {
           },
         };
       }
-      if (command === "settings/action") return { success: true };
+      if (command === "settings/action") {
+        return actionOperation(async () => ({ success: true }));
+      }
       throw new Error(`Unexpected command ${command}`);
     });
     window.edenAPI = {
@@ -357,7 +362,9 @@ describe("Settings app actions", () => {
         const { panelId } = args as { panelId: string };
         if (command === "settings/panel") return panel(panelId);
         if (command === "settings/action") {
-          return new Promise((settle) => pending.push(settle));
+          return actionOperation(
+            () => new Promise((settle) => pending.push(settle)),
+          );
         }
         throw new Error(`Unexpected command ${command}`);
       }),
