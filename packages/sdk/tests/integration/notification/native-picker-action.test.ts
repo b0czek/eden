@@ -73,13 +73,11 @@ it("executes a native notification action to replace the busy file picker across
       { mode: "open" },
       first.caller,
     );
-    await expect(
-      eden.execute(
-        "file-picker/open",
-        { mode: "save", suggestedName: "report.txt" },
-        second.caller,
-      ),
-    ).rejects.toThrow("File picker is busy");
+    const waiting = await eden.execute<{ requestId: string }>(
+      "file-picker/open",
+      { mode: "save", suggestedName: "report.txt" },
+      second.caller,
+    );
     const [{ notification }] = events<{ notification: Notification }>(
       "notification/added",
       provider.caller.webContentsId,
@@ -90,13 +88,24 @@ it("executes a native notification action to replace the busy file picker across
     expect(events("file-picker/opened", second.caller.webContentsId)).toEqual(
       [],
     );
+    // The toaster reports the click and then the dismissal without waiting.
     await expect(
-      eden.execute(
-        "notification/action-clicked",
-        { notificationId: notification.id, actionId: "force-open-file-picker" },
-        provider.caller,
-      ),
-    ).resolves.toEqual({ success: true });
+      Promise.all([
+        eden.execute(
+          "notification/action-clicked",
+          {
+            notificationId: notification.id,
+            actionId: "force-open-file-picker",
+          },
+          provider.caller,
+        ),
+        eden.execute(
+          "notification/dismissed",
+          { notificationId: notification.id },
+          provider.caller,
+        ),
+      ]),
+    ).resolves.toEqual([{ success: true }, { success: true }]);
     expect(
       events<FilePickerResult>(
         "file-picker/closed",
@@ -111,6 +120,7 @@ it("executes a native notification action to replace the busy file picker across
     ).toEqual([
       {
         picker: expect.objectContaining({
+          requestId: waiting.requestId,
           mode: "save",
           suggestedName: "report.txt",
           opener: expect.objectContaining({

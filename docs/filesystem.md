@@ -186,6 +186,14 @@ Save pickers exclude read-only destinations.
 Picker calls require `file-picker/display`; file reads also require `fs/read`.
 See [Tablets](../packages/tablets/README.md) for options.
 
+Only one picker is open at a time.
+If an app opens a picker while another picker is open, Eden shows a "File picker is busy" notification and the request waits:
+
+- **Force open** closes the current picker and opens the waiting one. The selection goes to the app that asked.
+- If the operator dismisses the notification, the waiting request ends as cancelled.
+- A newer busy request replaces the waiting one, which ends with no selection.
+- The waiting request also ends with no selection if its app closes it, or if the app's view closes.
+
 ## Copy and move
 
 Source and destination can use different volumes:

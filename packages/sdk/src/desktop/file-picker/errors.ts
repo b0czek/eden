@@ -15,7 +15,6 @@ export class FilePickerRequestRejected extends Data.TaggedError(
     | "missing-caller"
     | "missing-view"
     | "provider-caller"
-    | "busy"
     | "unauthorized"
     | "invalid-selection"
     | "volume-removing"

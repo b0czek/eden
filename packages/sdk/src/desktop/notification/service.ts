@@ -43,6 +43,7 @@ export interface Notifications {
     caller?: NotificationCaller,
   ) => { success: boolean };
   added: Event<TargetedNotification<{ notification: Notification }>>;
+  /** Every dismissal; only the source view, if any, receives it over IPC. */
   removed: Event<TargetedNotification<{ id: string }>>;
   actionClicked: Event<
     RoutedNotification<{ notificationId: string; actionId: string }>
@@ -204,7 +205,10 @@ export const NotificationsLive = Layer.effect(
               delete active.callbacks?.[actionId];
             }),
           );
-          const fiber = yield* Effect.forkIn(work, scope);
+          // Start now so a dismissal reported after the click cannot overtake it.
+          const fiber = yield* Effect.forkIn(work, scope, {
+            startImmediately: true,
+          });
           yield* Fiber.join(fiber);
         } else {
           actionClicked.emit({
@@ -228,11 +232,10 @@ export const NotificationsLive = Layer.effect(
       const active = activeNotifications.get(notificationId);
       if (!active) return { success: false };
       activeNotifications.delete(notificationId);
-      if (active.sourceViewId !== undefined)
-        removed.emit({
-          payload: { id: notificationId },
-          viewIds: [active.sourceViewId],
-        });
+      removed.emit({
+        payload: { id: notificationId },
+        viewIds: active.sourceViewId === undefined ? [] : [active.sourceViewId],
+      });
       return { success: true };
     }
 

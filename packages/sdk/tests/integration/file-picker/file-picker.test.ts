@@ -664,39 +664,55 @@ describe("file picker composition and request lifecycle", () => {
     },
   );
 
-  it("lets a busy notification replace the active request and route both outcomes", async () => {
+  it("delivers a force-opened pick under the busy open's request ID", async () => {
     const s = await scenario();
     await s.register();
     const first = await s.open();
-    await expect(
-      s.open({ mode: "save", suggestedName: "report.md" }, other),
-    ).rejects.toThrow("File picker is busy");
+    const waiting = await s.open(
+      { mode: "save", suggestedName: "report.md" },
+      other,
+    );
     expect(s.opened).toHaveLength(1);
-    const [notification] = s.notificationsAdded;
+    const [notice] = s.notificationsAdded;
     await s.run(
       s.notifications.handleActionClicked(
-        notification.id,
+        notice.id,
         "force-open-file-picker",
         provider,
       ),
     );
+    expect(s.opened[1]).toMatchObject({
+      viewIds: [10, 21],
+      payload: { picker: { requestId: waiting.requestId, mode: "save" } },
+    });
+    const pick: FilePickerResult = {
+      requestId: waiting.requestId,
+      reason: "select",
+      locations: [{ volume: "home", path: "/report.md" }],
+    };
+    await s.run(s.picker.resolvePicker(pick, provider));
     expect(s.closed).toEqual([
       {
         viewIds: [10, 20],
         payload: { requestId: first.requestId, reason: "close" },
       },
+      { viewIds: [10, 21], payload: pick },
     ]);
-    expect(s.opened[1]).toMatchObject({
-      viewIds: [10, 21],
-      payload: {
-        picker: {
-          requestId: expect.any(String),
-          mode: "save",
-          suggestedName: "report.md",
-        },
+  });
+
+  it("cancels a busy open when its notice is dismissed", async () => {
+    const s = await scenario();
+    await s.register();
+    await s.open();
+    const waiting = await s.open({ mode: "open" }, other);
+    const [notice] = s.notificationsAdded;
+    s.notifications.handleDismissed(notice.id, provider);
+    expect(s.closed).toEqual([
+      {
+        viewIds: [21],
+        payload: { requestId: waiting.requestId, reason: "cancel" },
       },
-    });
-    expect(s.opened[1].payload.picker.requestId).not.toBe(first.requestId);
+    ]);
   });
 
   it("permits provider close, re-registration and cancellation to release the active request", async () => {

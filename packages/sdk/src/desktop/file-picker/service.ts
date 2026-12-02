@@ -34,7 +34,11 @@ import {
   type FilePickerResolveError,
 } from "./errors";
 import { FilePickerViews } from "./ports";
-import type { FilePickerCaller, FilePickerRequest } from "./types";
+import type {
+  FilePickerCaller,
+  FilePickerRequest,
+  FilePickerWaitingRequest,
+} from "./types";
 
 export interface FilePicker {
   registerDisplayProvider: (
@@ -73,6 +77,7 @@ export const FilePickerLive = Layer.effect(
     const notifications = yield* Notifications;
     let idCounter = 0;
     let activeRequest: FilePickerRequest | null = null;
+    let waitingRequest: FilePickerWaitingRequest | null = null;
     let idleStop: Fiber.Fiber<void> | undefined;
     let disposed = false;
     const providers = createPickerDisplayProvider(views);
@@ -135,7 +140,22 @@ export const FilePickerLive = Layer.effect(
       scheduleIdleStop();
     }
 
+    function closeWaitingRequest(reason: FilePickerResult["reason"]) {
+      if (!waitingRequest) return;
+      const { requestId, opener } = waitingRequest;
+      waitingRequest = null;
+      closed.emit({
+        payload: { requestId, reason },
+        viewIds: [opener.viewId],
+      });
+    }
+
     function pruneStaleState() {
+      if (
+        waitingRequest &&
+        views.get(waitingRequest.opener.viewId)?.alive !== true
+      )
+        closeWaitingRequest("close");
       if (providers.clearIfStale()) {
         cancelIdleStop();
         closeActiveRequest("close");
@@ -154,10 +174,16 @@ export const FilePickerLive = Layer.effect(
         closeActiveRequest("close");
       } else if (activeRequest?.opener.appId === appId)
         closeActiveRequest("close");
+      if (waitingRequest?.opener.appId === appId) closeWaitingRequest("close");
+    });
+    yield* listen(notifications.removed, ({ payload }) => {
+      if (waitingRequest?.noticeId === payload.id)
+        closeWaitingRequest("cancel");
     });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         disposed = true;
+        closeWaitingRequest("close");
         closeActiveRequest("close");
         providers.dispose();
       }),
@@ -298,37 +324,24 @@ export const FilePickerLive = Layer.effect(
           );
         const identity = { appId: caller.appId, viewId };
         yield* ensureDisplayProvider();
-        if (activeRequest) {
-          const replace = forceOpenPicker({ ...args }, { ...caller });
-          yield* notifications
-            .pushNotification(
-              "File picker is busy",
-              "Resolve the current file picker before opening another.",
-              0,
-              "warning",
-              [{ id: "force-open-file-picker", label: "Force open" }],
-              { "force-open-file-picker": () => Effect.asVoid(replace) },
-            )
-            .pipe(
-              Effect.mapError(
-                (cause) =>
-                  new FilePickerIoFailed({
-                    operation: "notify-busy",
-                    message: cause.message,
-                    cause,
-                  }),
-              ),
-            );
-          return yield* Effect.fail(
-            new FilePickerRequestRejected({
-              operation: "open",
-              reason: "busy",
-              requestId: activeRequest.requestId,
-              message:
-                "File picker is busy. Resolve the current file picker before opening another.",
-            }),
-          );
-        }
+        if (activeRequest)
+          return { requestId: yield* waitForForceOpen(args, identity) };
+        const requestId = nextRequestId();
+        yield* showPicker(args, identity, requestId);
+        return { requestId };
+      });
+    }
+
+    function nextRequestId() {
+      return `file-picker-${clock.currentTimeMillisUnsafe()}-${++idCounter}`;
+    }
+
+    function showPicker(
+      args: FilePickerOpenArgs,
+      identity: FilePickerRequest["opener"],
+      requestId: string,
+    ): Effect.Effect<void, FilePickerOpenError> {
+      return Effect.gen(function* () {
         const provider = providers.get();
         if (!provider)
           return yield* Effect.fail(
@@ -344,7 +357,6 @@ export const FilePickerLive = Layer.effect(
             catch: accessRejection,
           }));
         cancelIdleStop();
-        const requestId = `file-picker-${clock.currentTimeMillisUnsafe()}-${++idCounter}`;
         activeRequest = {
           requestId,
           mode: args.mode,
@@ -368,20 +380,68 @@ export const FilePickerLive = Layer.effect(
         });
         yield* views.reveal(provider.viewId);
         log.info(`File picker opened (${requestId})`);
-        return { requestId };
+      });
+    }
+
+    // A busy open keeps its request ID and waits for the operator's choice.
+    function waitForForceOpen(
+      args: FilePickerOpenArgs,
+      opener: FilePickerRequest["opener"],
+    ): Effect.Effect<string, FilePickerIoFailed> {
+      return Effect.gen(function* () {
+        const requestId = nextRequestId();
+        const notice = yield* notifications
+          .pushNotification(
+            "File picker is busy",
+            "Resolve the current file picker before opening another.",
+            0,
+            "warning",
+            [{ id: "force-open-file-picker", label: "Force open" }],
+            { "force-open-file-picker": () => forceOpenPicker(requestId) },
+          )
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new FilePickerIoFailed({
+                  operation: "notify-busy",
+                  message: cause.message,
+                  cause,
+                }),
+            ),
+          );
+        closeWaitingRequest("close");
+        waitingRequest = {
+          requestId,
+          args: { ...args },
+          opener,
+          noticeId: notice.id,
+        };
+        return requestId;
       });
     }
 
     function forceOpenPicker(
-      args: FilePickerOpenArgs,
-      caller: FilePickerCaller,
-    ): Effect.Effect<{ requestId: string }, FilePickerOpenError> {
-      return Effect.gen(function* () {
-        yield* Effect.sync(() => {
-          pruneStaleState();
-          closeActiveRequest("close");
-        });
-        return yield* openPicker(args, caller);
+      requestId: string,
+    ): Effect.Effect<void, FilePickerOpenError> {
+      return Effect.suspend(() => {
+        // Claim the waiting request before the notice's dismissal can cancel it.
+        pruneStaleState();
+        const waiting = waitingRequest;
+        if (waiting?.requestId !== requestId) return Effect.void;
+        waitingRequest = null;
+        closeActiveRequest("close");
+        return ensureDisplayProvider().pipe(
+          Effect.andThen(showPicker(waiting.args, waiting.opener, requestId)),
+          Effect.tapError(() =>
+            Effect.sync(() => {
+              if (activeRequest?.requestId === requestId) activeRequest = null;
+              closed.emit({
+                payload: { requestId, reason: "close" },
+                viewIds: [waiting.opener.viewId],
+              });
+            }),
+          ),
+        );
       });
     }
 
@@ -470,6 +530,8 @@ export const FilePickerLive = Layer.effect(
     ) {
       return Effect.gen(function* () {
         pruneStaleState();
+        if (requestId !== undefined && requestId === waitingRequest?.requestId)
+          return yield* closeWaiting(waitingRequest, caller);
         if (!activeRequest) return { success: false };
         const targetId = requestId ?? activeRequest.requestId;
         if (targetId !== activeRequest.requestId) return { success: false };
@@ -500,6 +562,29 @@ export const FilePickerLive = Layer.effect(
           );
         }
         closeActiveRequest("close");
+        return { success: true };
+      });
+    }
+
+    function closeWaiting(
+      waiting: FilePickerWaitingRequest,
+      caller?: FilePickerCaller,
+    ) {
+      return Effect.gen(function* () {
+        if (
+          !caller?.appId ||
+          providers.resolveCallerViewId(caller.webContentsId) !==
+            waiting.opener.viewId
+        )
+          return yield* Effect.fail(
+            new FilePickerRequestRejected({
+              operation: "close",
+              requestId: waiting.requestId,
+              reason: caller?.appId ? "unauthorized" : "missing-caller",
+              message: "Only the original opener can close this file picker",
+            }),
+          );
+        closeWaitingRequest("close");
         return { success: true };
       });
     }
