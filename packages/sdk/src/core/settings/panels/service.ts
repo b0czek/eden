@@ -20,6 +20,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as v from "valibot";
+import type { SettingsPanelFile } from "../../../api/settings";
 import { PackageCatalog } from "../../../applications/packages/catalog";
 import { SessionContext } from "../../../desktop/session/context";
 import { log } from "../../../platform/logging/logger";
@@ -39,11 +40,16 @@ import {
   SettingsPanelRegistrationError,
   SettingsPanelViewValidationError,
 } from "./errors";
+import type { SettingsPanelFileResolver } from "./file-input";
 import {
   createGeneratedSettingsPanel,
   type GeneratedPanelOwner,
 } from "./generated";
-import { PanelRegistry, type SettingsPanelEvents } from "./registry";
+import {
+  PanelRegistry,
+  releaseFileWork,
+  type SettingsPanelEvents,
+} from "./registry";
 import { cloneRendererValue } from "./serialization";
 import type {
   InternalSettingsPanelProvider,
@@ -73,10 +79,12 @@ export interface SettingsPanels {
   registerGeneratedBuiltinCategory: (category: SettingsCategory) => void;
   listPanels: () => Effect.Effect<SettingsPanelSummary[]>;
   loadPanel: (panelId: string) => Effect.Effect<SettingsPanelResponse>;
+  /** `resolveFile` resolves the file sent with an action that declares one. */
   invokeAction: (
     panelId: string,
     actionId: string,
     invocation: SettingsPanelActionInvocation,
+    resolveFile?: SettingsPanelFileResolver,
   ) => Effect.Effect<SettingsPanelActionResponse>;
   listGrantOptions: () => UserGrantOption[];
   dispose: () => void;
@@ -282,6 +290,7 @@ export const SettingsPanelsLive = Layer.effect(
       panelId: string,
       actionId: string,
       invocation: SettingsPanelActionInvocation,
+      resolveFile?: SettingsPanelFileResolver,
     ): Effect.fn.Return<SettingsPanelActionResponse> {
       const snapshot = activeSnapshot();
       if (!snapshot) return { success: false, error: authorizationError() };
@@ -323,42 +332,75 @@ export const SettingsPanelsLive = Layer.effect(
           },
         };
       }
-      const current = recheck(record, snapshot);
-      if (!current) {
-        return { success: false, error: sessionChangedError() };
-      }
-      if (action.grant && !hasUserGrant(current.user, action.grant)) {
-        return { success: false, error: authorizationError() };
-      }
-      return yield* Effect.gen(function* () {
-        yield* executionContext.provide(
-          handler(validated.invocation, providerContext(record, current)),
-          { principal: { kind: "user", profile: current.user } },
-        );
-        // A completed action stays completed even if the session changed meanwhile.
-        return { success: true };
-      }).pipe(
-        Effect.catch((error) =>
-          Effect.sync((): SettingsPanelActionResponse => {
-            const failure = operatorFailure(error);
-            // Action input is deliberately never included in diagnostics.
-            // Operator text from the provider is safe to log.
-            log.warn(
-              `Settings panel "${panelId}" action "${actionId}" failed${failure.log ? `: ${failure.log}` : ""}`,
+      const { file: _location, ...input } = validated.invocation;
+      const run = (file?: SettingsPanelFile) =>
+        Effect.gen(function* (): Effect.fn.Return<SettingsPanelActionResponse> {
+          const current = recheck(record, snapshot);
+          if (!current) {
+            return { success: false, error: sessionChangedError() };
+          }
+          if (action.grant && !hasUserGrant(current.user, action.grant)) {
+            return { success: false, error: authorizationError() };
+          }
+          return yield* Effect.gen(function* () {
+            yield* executionContext.provide(
+              handler(
+                { ...input, ...(file && { file }) },
+                providerContext(record, current),
+              ),
+              { principal: { kind: "user", profile: current.user } },
             );
-            return {
-              success: false,
-              error: {
-                code: "action_failed",
-                message: failure.message,
-                ...(failure.detail === undefined
-                  ? {}
-                  : { detail: failure.detail }),
-              },
-            };
-          }),
-        ),
+            // A completed action stays completed even if the session changed meanwhile.
+            return { success: true };
+          }).pipe(
+            Effect.catch((error) =>
+              Effect.sync((): SettingsPanelActionResponse => {
+                const failure = operatorFailure(error);
+                // Action input is deliberately never included in diagnostics.
+                // Operator text from the provider is safe to log.
+                log.warn(
+                  `Settings panel "${panelId}" action "${actionId}" failed${failure.log ? `: ${failure.log}` : ""}`,
+                );
+                return {
+                  success: false,
+                  error: {
+                    code: "action_failed",
+                    message: failure.message,
+                    ...(failure.detail === undefined
+                      ? {}
+                      : { detail: failure.detail }),
+                  },
+                };
+              }),
+            ),
+          );
+        });
+      const location = validated.invocation.file;
+      if (!action.file || !location) return yield* run();
+      // Only the client command supplies a resolver.
+      if (!resolveFile)
+        return {
+          success: false,
+          error: { code: "action_failed", message: operatorFailure(0).message },
+        };
+      const file = yield* Effect.result(
+        resolveFile(location, action.file, snapshot.user, record.fileWork),
       );
+      if (file._tag === "Failure") {
+        // The reason never includes the path.
+        log.warn(
+          `Settings panel "${panelId}" action "${actionId}" rejected its file: ${file.failure.message}`,
+        );
+        return {
+          success: false,
+          error: {
+            code: "validation",
+            message: "The settings action input is invalid.",
+            fields: { file: "This file cannot be used." },
+          },
+        };
+      }
+      return yield* run(file.success);
     });
     function listGrantOptions(): UserGrantOption[] {
       return collectPanelGrantOptions(panels.values());
@@ -383,7 +425,9 @@ export const SettingsPanelsLive = Layer.effect(
           deletePanelTree(record.definition.id);
         }
       }
+      const record = panels.get(panelId);
       panels.delete(panelId);
+      if (record) releaseFileWork(record);
     }
     function registerGeneratedPanel(
       panelId: string,

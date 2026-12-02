@@ -14,6 +14,7 @@ export const en = {
     operationPending: "Working…",
     showMore: "Show full value",
     showLess: "Show less",
+    fileRejected: "This file cannot be used here",
     errors: {
       authorization: "Access denied",
       not_found: "Panel not found",

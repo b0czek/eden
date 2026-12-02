@@ -1,4 +1,5 @@
 import type {
+  SettingsPanelActionInvocation,
   SettingsPanelButtonNode,
   SettingsPanelInputNode,
   SettingsPanelLocalizedText,
@@ -8,8 +9,9 @@ import type {
   SettingsPanelToggleNode,
   SettingsPanelValue,
 } from "@edenapp/types";
-import { type Accessor, createSignal, Show } from "solid-js";
+import { type Accessor, createSignal, onCleanup, Show } from "solid-js";
 import { unwrap } from "solid-js/store";
+import { useActionFile } from "../../actionFile";
 import { useConfirm } from "../../confirmation";
 import type { PanelAction } from "../../types";
 import CodeValue from "./CodeValue";
@@ -97,13 +99,20 @@ const ButtonNode = (props: {
   onAction: PanelAction;
 }) => {
   const confirm = useConfirm();
+  const actionFile = useActionFile();
   let confirming = false;
+  let mounted = true;
+  onCleanup(() => {
+    mounted = false;
+  });
   const press = async () => {
     // A reload can change the node while the operator reads the question.
     // The action that runs is the one the operator tapped.
     const path = props.path;
     const actionId = props.node.action.actionId;
-    const invocation = structuredClone(unwrap(withParams(props.node.action)));
+    const invocation: SettingsPanelActionInvocation = structuredClone(
+      unwrap(withParams(props.node.action)),
+    );
     const confirmation = props.node.confirmation;
     if (confirmation) {
       if (confirming) return;
@@ -121,6 +130,14 @@ const ButtonNode = (props: {
         confirming = false;
       }
     }
+    if (actionFile.declares(actionId))
+      return void props.onAction(path, actionId, invocation, async () => {
+        const file = await actionFile.pick(actionId);
+        // A cancelled pick runs nothing. A button that went away or became
+        // unavailable while the picker was open does not run its action.
+        if (!file || !mounted || props.disabled) return null;
+        return { ...invocation, file };
+      });
     void props.onAction(path, actionId, invocation);
   };
   return (

@@ -133,6 +133,8 @@ export function createEdenRuntime(options: EdenRuntimeOptions) {
     disposal ??= Effect.runPromise(
       Effect.gen(function* () {
         if (startup) yield* Fiber.interrupt(startup);
+        // Panel file work holds volume leases; it ends before the services.
+        yield* registrations.releaseFileWork;
         // Background finalizers can release leases needed by accepted operations.
         yield* Scope.close(backgroundScope, Exit.void);
         if (bundle) yield* bundle.shutdown();

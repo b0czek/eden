@@ -1,3 +1,4 @@
+import type { FilesystemLocation } from "./Filesystem";
 import type { UserProfile } from "./User";
 
 export type SettingsPanelLocalizedText =
@@ -70,6 +71,12 @@ export interface SettingsPanelObjectInputSchema {
   additionalProperties?: boolean;
 }
 
+/** A file the operator picks before the action runs. */
+export interface SettingsPanelActionFileInput {
+  /** Accepted file name extensions without the dot, such as `mender`. Omit to accept any file. */
+  extensions?: string[];
+}
+
 export interface SettingsPanelActionDefinition {
   id: string;
   label?: SettingsPanelLocalizedText;
@@ -78,6 +85,11 @@ export interface SettingsPanelActionDefinition {
   params?: SettingsPanelObjectInputSchema;
   value?: SettingsPanelActionInputSchema;
   fields?: SettingsPanelObjectInputSchema;
+  /**
+   * Ask the operator to pick a file. Requires `label`, which is the picker
+   * title. Bind the action to a button.
+   */
+  file?: SettingsPanelActionFileInput;
 }
 
 /** Serializable metadata that remains stable for a registration's lifetime. */
@@ -102,6 +114,8 @@ export interface SettingsPanelActionInvocation {
   params?: Record<string, SettingsPanelValue>;
   value?: SettingsPanelValue;
   fields?: Record<string, SettingsPanelValue>;
+  /** The picked file, for an action that declares `file`. */
+  file?: FilesystemLocation;
 }
 
 interface SettingsPanelNodeBase {
@@ -303,6 +317,9 @@ export interface SettingsPanelSummary {
 export interface SettingsPanelActionAuthorization {
   id: string;
   authorized: boolean;
+  /** For an action that declares `file`: its label and file input. */
+  label?: SettingsPanelLocalizedText;
+  file?: SettingsPanelActionFileInput;
 }
 interface SettingsPanelSnapshotBase extends SettingsPanelSummary {
   actions: SettingsPanelActionAuthorization[];

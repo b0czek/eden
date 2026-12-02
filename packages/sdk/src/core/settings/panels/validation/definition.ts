@@ -62,6 +62,11 @@ const objectActionSchema = v.strictObject({
   properties: v.optional(v.record(v.string(), actionSchema)),
   additionalProperties: v.optional(v.boolean()),
 });
+const fileInput = v.strictObject({
+  extensions: v.optional(
+    v.pipe(v.array(v.pipe(v.string(), v.regex(/^[^./\\]+$/))), v.minLength(1)),
+  ),
+});
 const actionDefinition = v.strictObject({
   id: itemId,
   label: v.optional(localized),
@@ -70,6 +75,7 @@ const actionDefinition = v.strictObject({
   params: v.optional(objectActionSchema),
   value: v.optional(actionSchema),
   fields: v.optional(objectActionSchema),
+  file: v.optional(fileInput),
 });
 const panelDefinition = v.strictObject({
   id: v.pipe(v.string(), v.regex(PANEL_ID)),
@@ -140,6 +146,14 @@ export function cloneAndValidatePanelDefinition(
     if (action.grant && !action.label)
       throw new SettingsPanelValidationError({
         message: `Action "${action.id}" requires a label when it declares a grant`,
+      });
+    if (action.file && (action.value || action.fields))
+      throw new SettingsPanelValidationError({
+        message: `Action "${action.id}" with a file accepts only params`,
+      });
+    if (action.file && !action.label)
+      throw new SettingsPanelValidationError({
+        message: `Action "${action.id}" requires a label when it declares a file`,
       });
     if (action.params)
       validateSchema(action.params, `actions.${action.id}.params`);

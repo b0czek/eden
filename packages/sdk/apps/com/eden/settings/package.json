@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@edenapp/solid-kit": "workspace:*",
+    "@edenapp/tablets": "workspace:*",
     "solid-icons": "catalog:",
     "solid-js": "catalog:",
     "@edenapp/client": "workspace:*"

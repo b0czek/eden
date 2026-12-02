@@ -1,8 +1,12 @@
 import type { SettingsPanelActionInvocation } from "@edenapp/types";
 import * as v from "valibot";
 import { command, defineController } from "../../controllers/controller";
+import type { SettingsPanelFileResolver } from "./file-input";
 import type { SettingsPanels } from "./service";
-export function createSettingsPanelsController(panels: SettingsPanels) {
+export function createSettingsPanelsController(
+  panels: SettingsPanels,
+  resolveFile: SettingsPanelFileResolver,
+) {
   return defineController("settings", {
     commands: {
       panels: command({
@@ -31,7 +35,7 @@ export function createSettingsPanelsController(panels: SettingsPanels) {
           ),
         }),
         handle: ({ panelId, actionId, invocation }) =>
-          panels.invokeAction(panelId, actionId, invocation),
+          panels.invokeAction(panelId, actionId, invocation, resolveFile),
       }),
     },
     events: { "panels-changed": panels.changed },

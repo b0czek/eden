@@ -51,3 +51,8 @@ export class SettingsPanelActionFailure extends Data.TaggedError(
       : (text.en ?? Object.values(text)[0] ?? "");
   }
 }
+
+/** The panel registration that owned a file's `withPath` work was released. */
+export class SettingsPanelFileReleased extends Data.TaggedError(
+  "SettingsPanelFileReleased",
+)<{ readonly message: string }> {}

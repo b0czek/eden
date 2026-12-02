@@ -23,6 +23,7 @@ const record = (
   source: "host",
   renderer: "generic",
   token: Symbol("panel"),
+  fileWork: { released: false, running: new Set() },
   visible: true,
   ...overrides,
 });

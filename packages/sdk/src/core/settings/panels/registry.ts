@@ -5,6 +5,8 @@ import type {
   SettingsPanelRegistrationOptions,
 } from "@edenapp/types";
 import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import { createEvent, type Event } from "../../events/event";
 import { SettingsPanelRegistrationError } from "./errors";
 import { cloneRendererValue } from "./serialization";
@@ -39,6 +41,8 @@ export interface PanelRegistry {
     provider: InternalSettingsPanelProvider,
     options?: SettingsPanelRegistrationOptions,
   ): SettingsPanelRegistration;
+  /** Interrupts the `withPath` work of every registration and waits for it. */
+  releaseFileWork: Effect.Effect<void>;
   dispose(): void;
 }
 
@@ -46,6 +50,15 @@ export const PanelRegistry = Context.Service<
   "eden/PanelRegistry",
   PanelRegistry
 >("eden/PanelRegistry");
+
+/**
+ * A released registration interrupts the work inside `withPath` of its files.
+ * Each lease ends after its interruption has finished.
+ */
+export function releaseFileWork(record: SettingsPanelRecord): void {
+  record.fileWork.released = true;
+  for (const fiber of record.fileWork.running) fiber.interruptUnsafe();
+}
 
 /** Synchronous host registrations have a lifetime independent of service startup. */
 export function createPanelRegistry(): PanelRegistry {
@@ -143,6 +156,7 @@ export function createPanelRegistry(): PanelRegistry {
       generatedSettings,
       token,
       visible,
+      fileWork: { released: false, running: new Set() },
     });
     changed.emit({ reason: "catalog" });
 
@@ -163,7 +177,9 @@ export function createPanelRegistry(): PanelRegistry {
         });
       }
       active = false;
+      const record = panels.get(cloned.id);
       panels.delete(cloned.id);
+      if (record) releaseFileWork(record);
       changed.emit({ reason: "catalog" });
     };
     return Object.freeze({
@@ -213,8 +229,16 @@ export function createPanelRegistry(): PanelRegistry {
     changed,
     register,
     registerPanel,
+    releaseFileWork: Effect.suspend(() => {
+      const running = [...panels.values()].flatMap((record) => {
+        record.fileWork.released = true;
+        return [...record.fileWork.running];
+      });
+      return Fiber.interruptAll(running);
+    }),
     dispose: () => {
       disposed = true;
+      for (const record of panels.values()) releaseFileWork(record);
       panels.clear();
       changed.dispose();
     },

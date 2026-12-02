@@ -5,6 +5,7 @@ import type {
   SettingsPanelValue,
 } from "@edenapp/types";
 import * as v from "valibot";
+import { filesystemLocationSchema } from "../../../../platform/filesystem/location-schema";
 import {
   checkSettingsFieldValue,
   type SettingsFieldIssue,
@@ -22,6 +23,7 @@ const invocationSchema = v.strictObject({
   params: v.optional(v.record(v.string(), jsonValue)),
   value: v.optional(jsonValue),
   fields: v.optional(v.record(v.string(), jsonValue)),
+  file: v.optional(filesystemLocationSchema),
 });
 
 const issueMessage = (issue: SettingsFieldIssue): string => {
@@ -150,6 +152,17 @@ export function cloneAndValidatePanelActionInvocation(
       ...validatePanelActionInput(cloned.params, definition.params, "params"),
       ...validatePanelActionInput(cloned.value, definition.value, "value"),
       ...validatePanelActionInput(cloned.fields, definition.fields, "fields"),
+      ...(definition.file && !cloned.file
+        ? [{ path: "file", message: issueMessage({ code: "required" }) }]
+        : []),
+      ...(!definition.file && cloned.file
+        ? [
+            {
+              path: "file",
+              message: "This action does not accept this member.",
+            },
+          ]
+        : []),
     ],
   };
 }

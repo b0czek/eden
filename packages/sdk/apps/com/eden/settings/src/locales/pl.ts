@@ -14,6 +14,7 @@ export const pl = {
     operationPending: "Przetwarzanie…",
     showMore: "Pokaż całą wartość",
     showLess: "Pokaż mniej",
+    fileRejected: "Nie można tu użyć tego pliku",
     errors: {
       authorization: "Brak dostępu",
       not_found: "Nie znaleziono panelu",
