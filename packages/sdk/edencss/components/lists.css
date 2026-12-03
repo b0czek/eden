@@ -188,13 +188,13 @@ button.eden-list-item:active:not(:disabled):not(.eden-list-item-disabled) {
 .eden-step-active .eden-step-number {
   background: var(--eden-color-accent-primary);
   border-color: var(--eden-color-accent-primary);
-  color: white;
+  color: var(--eden-color-text-on-accent);
 }
 
 .eden-step-completed .eden-step-number {
   background: var(--eden-color-success);
   border-color: var(--eden-color-success);
-  color: white;
+  color: var(--eden-color-text-on-accent);
 }
 
 .eden-step-label {

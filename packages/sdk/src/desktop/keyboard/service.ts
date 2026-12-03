@@ -27,7 +27,7 @@ import {
   keyboardState,
   workspaceLift,
 } from "./placement";
-import { KeyboardAssets, KeyboardViews } from "./ports";
+import { KeyboardAssets, KeyboardTheme, KeyboardViews } from "./ports";
 import { keyboardChannels as channel } from "./protocol";
 import {
   defaultKeyboardPreferences,
@@ -56,6 +56,7 @@ export const KeyboardLive = Layer.effect(
     const assets = yield* KeyboardAssets;
     const settings = yield* Settings;
     const views = yield* KeyboardViews;
+    const theme = yield* KeyboardTheme;
     const processes = yield* Processes;
     const windows = yield* WindowingPort;
     const rendererIpc = yield* RendererIpcPort;
@@ -368,11 +369,18 @@ export const KeyboardLive = Layer.effect(
     yield* listen(overlay.loaded, () => {
       schedule(
         Effect.gen(function* () {
+          yield* overlay.applyTheme(theme.stylesheet());
           if (state.visibilityRequested && !overlay.visible())
             yield* overlay.show();
           yield* notifyStateChanged();
         }),
         "Failed to initialize keyboard overlay:",
+      );
+    });
+    yield* listen(theme.changed, () => {
+      schedule(
+        overlay.applyTheme(theme.stylesheet()),
+        "Failed to apply the theme to the keyboard:",
       );
     });
     yield* listen(overlay.moved, () => {

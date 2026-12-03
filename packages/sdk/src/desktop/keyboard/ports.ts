@@ -1,4 +1,4 @@
-import type { ViewBounds } from "@edenapp/types";
+import type { AppearanceState, ViewBounds } from "@edenapp/types";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type { Event } from "../../core/events/event";
@@ -27,3 +27,13 @@ export const KeyboardAssets = Context.Service<
   "eden/KeyboardAssets",
   KeyboardAssets
 >("eden/KeyboardAssets");
+
+/** The active theme's colors, which the keyboard window applies. */
+export interface KeyboardTheme {
+  stylesheet(): string;
+  changed: Pick<Event<AppearanceState>, "on">;
+}
+export const KeyboardTheme = Context.Service<
+  "eden/KeyboardTheme",
+  KeyboardTheme
+>("eden/KeyboardTheme");

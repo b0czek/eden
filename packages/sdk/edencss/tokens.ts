@@ -30,6 +30,7 @@ export const EdenColorTextTertiary = "rgba(189, 189, 189, 0.9)";
 export const EdenColorTextMuted = "rgba(255, 255, 255, 0.6)";
 export const EdenColorTextInverse = "#1a1a1a";
 export const EdenColorTextOnDark = "#ffffff";
+export const EdenColorTextOnAccent = "#ffffff";
 export const EdenColorAccentPrimary = "#4a9eff";
 export const EdenColorAccentPrimaryHover = "#5ca8ff";
 export const EdenColorAccentPrimaryActive = "#3b8ee8";
