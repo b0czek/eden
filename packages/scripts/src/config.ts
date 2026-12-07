@@ -8,6 +8,7 @@ import * as path from "node:path";
 import type {
   EdenSeedConfig,
   EdenSeedSettings,
+  EdenSeedStorage,
   EdenUserConfig,
 } from "@edenapp/types";
 import { resolveConsumerPackageJson } from "./package-resolution";
@@ -44,7 +45,7 @@ export type AppSource = BuiltinAppSource | LocalAppSource | NpmAppSource;
  * Eden project configuration (build-time only)
  *
  * This is used by the build scripts to determine what to include.
- * Seed data (users, settings) is extracted into eden-seed.json.
+ * Seed data (users, settings, app storage) is extracted into eden-seed.json.
  */
 export interface EdenBuildConfig {
   apps: AppSource[];
@@ -59,6 +60,8 @@ export interface EdenBuildConfig {
   defaultUsername?: string;
   /** Settings to seed (namespaced by appId) */
   settings?: EdenSeedSettings;
+  /** App storage (`eden.db`) entries to seed (namespaced by appId) */
+  storage?: EdenSeedStorage;
 }
 
 /**
@@ -78,7 +81,7 @@ export async function loadConfig(configPath: string): Promise<EdenBuildConfig> {
 /**
  * Build seed configuration from build config
  *
- * Extracts seed data (users, settings, defaultUsername) and hashes passwords
+ * Extracts seed data (users, settings, storage, defaultUsername) and hashes passwords
  * for users.
  */
 export async function buildSeedConfig(
@@ -88,9 +91,10 @@ export async function buildSeedConfig(
 
   const hasUsers = config.users && config.users.length > 0;
   const hasDefaultUser = !!config.defaultUsername;
-  const hasSettings = hasSeedSettings(config.settings);
+  const hasSettings = hasNamespacedEntries(config.settings);
+  const hasStorage = hasNamespacedEntries(config.storage);
 
-  if (!hasUsers && !hasDefaultUser && !hasSettings) {
+  if (!hasUsers && !hasDefaultUser && !hasSettings && !hasStorage) {
     return null;
   }
 
@@ -129,13 +133,16 @@ export async function buildSeedConfig(
     users,
     defaultUsername: config.defaultUsername,
     settings: hasSettings ? config.settings : undefined,
+    storage: hasStorage ? config.storage : undefined,
   };
 }
 
-function hasSeedSettings(settings?: EdenSeedSettings): boolean {
-  if (!settings) return false;
-  return Object.values(settings).some(
-    (appSettings) => appSettings && Object.keys(appSettings).length > 0,
+function hasNamespacedEntries(
+  section?: Record<string, Record<string, string>>,
+): boolean {
+  if (!section) return false;
+  return Object.values(section).some(
+    (entries) => entries && Object.keys(entries).length > 0,
   );
 }
 

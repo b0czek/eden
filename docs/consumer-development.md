@@ -104,6 +104,28 @@ See [users and grants](users.md) for restricted accounts and vendor administrati
 and generate `dist/eden-seed.json`. Passwords are hashed in the generated seed.
 Eden applies seed data once. Rebuilding the seed does not overwrite existing user choices.
 
+### Seed app storage
+
+Use `storage` to give an app initial values in its own storage, the store that
+the app reads with `eden.db.get`. Keys and values are strings, as in
+`eden.db.set`. This example pins apps in the Eveshell dock:
+
+```json
+{
+  "storage": {
+    "com.eden.eveshell": {
+      "pinned-dock-apps": "[\"com.eden.files\",\"com.eden.settings\"]"
+    }
+  }
+}
+```
+
+Eden writes each key only if the app does not already have it.
+After Eden applies the `storage` section, it does not apply it again.
+Keys that the user changes or deletes stay as the user left them.
+Keys that you add to the section later do not reach a profile that already
+applied it.
+
 ## Create the Electron entry point
 
 Create `main.ts`:

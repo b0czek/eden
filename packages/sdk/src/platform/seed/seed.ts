@@ -15,9 +15,8 @@ import { ensureDirectoryRestriction } from "../../core/user/directory-restrictio
 import { defaultGrantsForRole } from "../../core/user/grants";
 import { openKeyvSqlite } from "../storage/keyv-sqlite";
 
-// Key constants matching user and settings storage schemas
+// Key constants matching the user storage schema
 const USERS_SEED_VERSION_KEY = "_seed:users:version";
-const SETTINGS_SEED_VERSION_KEY = "_seed:settings:version";
 const USERS_INDEX_KEY = "users:index";
 const DEFAULT_USER_KEY = "users:default";
 
@@ -48,19 +47,17 @@ export const seedDatabase = Effect.fn(function* (
     closedMessage: "User seed storage closed",
   });
   const usersSeeded = Boolean(yield* usersDb.read(USERS_SEED_VERSION_KEY));
-  const settingsSeed = normalizeSeedSettings(seedConfig);
-  const settingsDb =
-    Object.keys(settingsSeed).length > 0
-      ? yield* openKeyvSqlite({
-          dbPath: path.join(systemDirectory, "settings.db"),
-          label: "settings seed storage",
-          closedMessage: "Settings seed storage closed",
-        })
-      : undefined;
-  const settingsSeeded = settingsDb
-    ? Boolean(yield* settingsDb.read(SETTINGS_SEED_VERSION_KEY))
-    : false;
-  if (usersSeeded && (!settingsDb || settingsSeeded)) {
+  const settings = yield* openNamespacedSeed(
+    systemDirectory,
+    SETTINGS_SECTION,
+    seedConfig.settings,
+  );
+  const storage = yield* openNamespacedSeed(
+    systemDirectory,
+    STORAGE_SECTION,
+    seedConfig.storage,
+  );
+  if (usersSeeded && !settings?.pending && !storage?.pending) {
     log.info("All sections already seeded, skipping");
     return;
   }
@@ -74,13 +71,8 @@ export const seedDatabase = Effect.fn(function* (
     }
     yield* usersDb.write(USERS_SEED_VERSION_KEY, "1");
   } else log.info("Users already seeded, skipping");
-  if (settingsDb) {
-    if (settingsSeeded) log.info("Settings already seeded, skipping");
-    else {
-      yield* seedSettings(settingsDb, settingsSeed);
-      yield* settingsDb.write(SETTINGS_SEED_VERSION_KEY, "1");
-    }
-  }
+  if (settings) yield* seedNamespaced(SETTINGS_SECTION, settings);
+  if (storage) yield* seedNamespaced(STORAGE_SECTION, storage);
   log.info("Seeding complete");
 }, Effect.scoped);
 
@@ -135,45 +127,85 @@ const seedUsers = Effect.fn(function* (
   yield* db.write(USERS_INDEX_KEY, mergedUsernames);
 });
 
-function normalizeSeedSettings(
-  seedConfig: EdenSeedConfig,
-): Record<string, Record<string, string>> {
-  const settings: Record<string, Record<string, string>> = {};
-
-  if (seedConfig.settings && typeof seedConfig.settings === "object") {
-    for (const [appId, appSettings] of Object.entries(seedConfig.settings)) {
-      if (!appId || !appSettings || typeof appSettings !== "object") continue;
-      const entries = Object.entries(appSettings).filter(
-        ([key, value]) => key && value !== undefined && value !== null,
-      );
-      if (entries.length === 0) continue;
-      if (!settings[appId]) {
-        settings[appId] = {};
-      }
-      for (const [key, value] of entries) {
-        settings[appId][key] = String(value);
-      }
-    }
-  }
-
-  return settings;
+/**
+ * A seed section of `appId -> key -> string` entries written to one store as
+ * `${appId}:${key}`. Its version key gates the whole section, so entries the
+ * user later deletes are not restored on the next start.
+ */
+interface NamespacedSection {
+  name: string;
+  fileName: string;
+  versionKey: string;
 }
 
-const seedSettings = Effect.fn(function* (
-  db: SeedConnection,
-  settings: Record<string, Record<string, string>>,
+const SETTINGS_SECTION: NamespacedSection = {
+  name: "settings",
+  fileName: "settings.db",
+  versionKey: "_seed:settings:version",
+};
+
+const STORAGE_SECTION: NamespacedSection = {
+  name: "storage",
+  fileName: "storage.db",
+  versionKey: "_seed:storage:version",
+};
+
+type NamespacedEntries = Record<string, Record<string, string>>;
+
+const openNamespacedSeed = Effect.fn(function* (
+  systemDirectory: string,
+  section: NamespacedSection,
+  raw: unknown,
 ) {
-  for (const [appId, appSettings] of Object.entries(settings)) {
-    for (const [key, value] of Object.entries(appSettings)) {
+  const entries = normalizeNamespacedEntries(raw);
+  if (Object.keys(entries).length === 0) return undefined;
+  const db = yield* openKeyvSqlite({
+    dbPath: path.join(systemDirectory, section.fileName),
+    label: `${section.name} seed storage`,
+    closedMessage: `${section.name} seed storage closed`,
+  });
+  const pending = !(yield* db.read(section.versionKey));
+  return { db, entries, pending };
+});
+
+function normalizeNamespacedEntries(raw: unknown): NamespacedEntries {
+  const result: NamespacedEntries = {};
+  if (!raw || typeof raw !== "object") return result;
+  for (const [appId, appEntries] of Object.entries(raw)) {
+    if (!appId || !appEntries || typeof appEntries !== "object") continue;
+    const entries = Object.entries(appEntries).filter(
+      ([key, value]) => key && value !== undefined && value !== null,
+    );
+    if (entries.length === 0) continue;
+    result[appId] ??= {};
+    for (const [key, value] of entries) result[appId][key] = String(value);
+  }
+  return result;
+}
+
+const seedNamespaced = Effect.fn(function* (
+  section: NamespacedSection,
+  {
+    db,
+    entries,
+    pending,
+  }: { db: SeedConnection; entries: NamespacedEntries; pending: boolean },
+) {
+  if (!pending) {
+    log.info(`Seed section "${section.name}" already seeded, skipping`);
+    return;
+  }
+  for (const [appId, appEntries] of Object.entries(entries)) {
+    for (const [key, value] of Object.entries(appEntries)) {
       const namespacedKey = `${appId}:${key}`;
       const existing = yield* db.read(namespacedKey);
       if (existing !== undefined) {
-        log.info(`Setting "${appId}:${key}" already exists, skipping`);
+        log.info(`${section.name} "${namespacedKey}" already exists, skipping`);
         continue;
       }
-
       yield* db.write(namespacedKey, value);
-      log.info(`Seeded setting: ${appId}:${key}`);
+      log.info(`Seeded ${section.name}: ${namespacedKey}`);
     }
   }
+  yield* db.write(section.versionKey, "1");
 });
