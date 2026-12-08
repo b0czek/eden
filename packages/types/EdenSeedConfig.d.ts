@@ -5,6 +5,11 @@ export interface EdenSeedSettings {
   [appId: string]: Record<string, string>;
 }
 
+export interface EdenSeedStorage {
+  /** Map of appId to app storage (`eden.db`) key/value pairs */
+  [appId: string]: Record<string, string>;
+}
+
 /**
  * Seed data for one-time initialization
  *
@@ -21,4 +26,7 @@ export interface EdenSeedConfig {
 
   /** Settings to seed (namespaced by appId) */
   settings?: EdenSeedSettings;
+
+  /** App storage (`eden.db`) entries to seed (namespaced by appId) */
+  storage?: EdenSeedStorage;
 }

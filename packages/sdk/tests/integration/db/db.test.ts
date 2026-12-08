@@ -203,3 +203,62 @@ it("reads legacy non-string values and keeps listing permissive when SQLite iter
     await fs.rm(systemDirectory, { recursive: true, force: true });
   }
 });
+
+it("seeds missing app storage keys once without overwriting or restoring the user's entries", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "eden-storage-seed-"));
+  const seedPath = path.join(root, "eden-seed.json");
+  let starts = 0;
+  const start = async () => {
+    const eden = await createTestEden({ root, config: { seedPath } });
+    try {
+      // Users persist in the profile, so each start needs a new account.
+      const { caller } = await createTestCaller(eden, "app.shell", ["db/rw"], {
+        username: `operator-${++starts}`,
+      });
+      const get = (key: string) => eden.execute("db/get", { key }, caller);
+      return { eden, caller, get };
+    } catch (error) {
+      await eden.dispose();
+      throw error;
+    }
+  };
+  try {
+    const existing = await start();
+    try {
+      await existing.eden.execute(
+        "db/set",
+        { key: "pinned", value: '["user.app"]' },
+        existing.caller,
+      );
+    } finally {
+      await existing.eden.dispose();
+    }
+
+    await fs.writeFile(
+      seedPath,
+      JSON.stringify({
+        storage: {
+          "app.shell": { pinned: '["seed.app"]', layout: "compact" },
+        },
+      }),
+    );
+    const seeded = await start();
+    try {
+      expect(await seeded.get("pinned")).toEqual({ value: '["user.app"]' });
+      expect(await seeded.get("layout")).toEqual({ value: "compact" });
+      await seeded.eden.execute("db/delete", { key: "layout" }, seeded.caller);
+    } finally {
+      await seeded.eden.dispose();
+    }
+
+    const restarted = await start();
+    try {
+      expect(await restarted.get("layout")).toEqual({ value: undefined });
+      expect(await restarted.get("pinned")).toEqual({ value: '["user.app"]' });
+    } finally {
+      await restarted.eden.dispose();
+    }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
