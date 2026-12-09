@@ -1,5 +1,14 @@
 # @edenapp/sdk
 
+## 0.18.3
+
+### Patch Changes
+
+- 023c2fb: The `storage` section in `eden.config.json` seeds initial values into an app's own storage (`eden.db`). Eden applies it once and does not overwrite keys that already exist.
+- Updated dependencies [023c2fb]
+  - @edenapp/types@0.18.3
+  - @edenapp/genesis@0.18.3
+
 ## 0.18.2
 
 ### Patch Changes
