@@ -1,6 +1,6 @@
 {
   "name": "@edenapp/tablets",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "description": "Context menu utilities for Eden apps",
   "type": "module",
   "main": "dist/index.js",

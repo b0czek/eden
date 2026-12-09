@@ -1,5 +1,12 @@
 # @edenapp/genesis
 
+## 0.18.3
+
+### Patch Changes
+
+- Updated dependencies [023c2fb]
+  - @edenapp/types@0.18.3
+
 ## 0.18.2
 
 ### Patch Changes

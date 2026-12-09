@@ -1,5 +1,11 @@
 # @edenapp/types
 
+## 0.18.3
+
+### Patch Changes
+
+- 023c2fb: The `storage` section in `eden.config.json` seeds initial values into an app's own storage (`eden.db`). Eden applies it once and does not overwrite keys that already exist.
+
 ## 0.18.2
 
 ### Patch Changes
