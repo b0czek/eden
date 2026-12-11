@@ -368,6 +368,8 @@ export const KeyboardLive = Layer.effect(
     yield* listen(overlay.loaded, () => {
       schedule(
         Effect.gen(function* () {
+          // Loading the page resets the zoom set when the window was created.
+          yield* overlay.scale(state.preferences.interfaceScale);
           if (state.visibilityRequested && !overlay.visible())
             yield* overlay.show();
           yield* notifyStateChanged();

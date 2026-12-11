@@ -227,6 +227,63 @@ test.describe
     });
   });
 
+test.describe("keyboard with an interface scale set at startup", () => {
+  const getHost = useElectronHost({
+    fixtures: ["integration"],
+    launchFixture: true,
+    settings: { "com.eden": { "general.interfaceScale": "1.5" } },
+  });
+
+  test("fills its window with keys drawn at that scale", async () => {
+    const host = getHost();
+    const focused = await host.electronApp?.evaluate(
+      ({ webContents }, appId) => {
+        const contents = webContents
+          .getAllWebContents()
+          .find((candidate) => candidate.getURL().includes(appId));
+        if (!contents) throw new Error("Integration app view not found");
+        contents.focus();
+        return contents.executeJavaScript(`(() => {
+          const input = document.getElementById("number-input");
+          input.focus();
+          return input === document.activeElement;
+        })()`);
+      },
+      APP_ID,
+    );
+    expect(focused).toBe(true);
+
+    const keyboard = await expect
+      .poll(() =>
+        host.electronApp
+          ?.context()
+          .pages()
+          .some((page) => page.url().includes("keyboard-ui/index.html")),
+      )
+      .toBe(true)
+      .then(() =>
+        host.electronApp
+          ?.context()
+          .pages()
+          .find((page) => page.url().includes("keyboard-ui/index.html")),
+      );
+    if (!keyboard) throw new Error("Keyboard view unavailable");
+
+    // The window is sized for the scaled rows; at 1.5 the rows must reach
+    // its bottom instead of ending a third of the way up.
+    await expect
+      .poll(() =>
+        keyboard.evaluate(() => {
+          const rows = document.querySelectorAll(".hg-row");
+          const last = rows[rows.length - 1];
+          if (!last) return Number.POSITIVE_INFINITY;
+          return window.innerHeight - last.getBoundingClientRect().bottom;
+        }),
+      )
+      .toBeLessThan(32);
+  });
+});
+
 for (const shutdown of ["close foundation", "quit host"] as const) {
   test.describe(`keyboard shutdown: ${shutdown}`, () => {
     const getHost = useElectronHost();
