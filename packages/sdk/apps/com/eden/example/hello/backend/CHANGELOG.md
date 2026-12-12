@@ -1,5 +1,11 @@
 # com.eden.example.hello-backend
 
+## 0.18.4
+
+### Patch Changes
+
+- @edenapp/client@0.18.4
+
 ## 0.18.3
 
 ### Patch Changes

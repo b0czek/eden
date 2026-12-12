@@ -1,5 +1,12 @@
 # @edenapp/files-core
 
+## 0.18.4
+
+### Patch Changes
+
+- @edenapp/tablets@0.18.4
+- @edenapp/client@0.18.4
+
 ## 0.18.3
 
 ### Patch Changes
