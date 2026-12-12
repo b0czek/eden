@@ -1,5 +1,11 @@
 # @edenapp/genesis
 
+## 0.18.4
+
+### Patch Changes
+
+- @edenapp/types@0.18.4
+
 ## 0.18.3
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @edenapp/sdk
 
+## 0.18.4
+
+### Patch Changes
+
+- 6351720: Draw the on-screen keyboard at the configured interface scale when it first opens, so its keys fill the keyboard window.
+  - @edenapp/types@0.18.4
+  - @edenapp/genesis@0.18.4
+
 ## 0.18.3
 
 ### Patch Changes

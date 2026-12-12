@@ -1,5 +1,13 @@
 # com.eden.login
 
+## 0.18.4
+
+### Patch Changes
+
+- @edenapp/babel@0.18.4
+- @edenapp/solid-kit@0.18.4
+- @edenapp/client@0.18.4
+
 ## 0.18.3
 
 ### Patch Changes
