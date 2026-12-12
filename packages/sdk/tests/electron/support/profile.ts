@@ -16,6 +16,8 @@ export interface ElectronProfileOptions {
   apps?: readonly string[];
   fixtures?: readonly ("integration" | "remote-dlc")[];
   additionalAppsDirectory?: string;
+  /** Settings seeded before the first start, namespaced by app ID. */
+  settings?: Record<string, Record<string, string>>;
 }
 
 export interface ElectronProfile extends DataLayout {
@@ -89,6 +91,7 @@ export async function createElectronProfile(
           },
         ],
         defaultUsername: "integration-vendor",
+        ...(options.settings ? { settings: options.settings } : {}),
       }),
     );
     return profile;
