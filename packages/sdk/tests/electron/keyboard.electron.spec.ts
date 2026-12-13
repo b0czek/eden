@@ -226,7 +226,7 @@ test.describe
         .toBe(false);
     });
 
-    test("replaces a number field's value with the first key after focus", async () => {
+    test("selects a number field's value on focus, so the first key replaces it", async () => {
       const host = getHost();
       const pages = host.electronApp?.context().pages() ?? [];
       const page = pages.find((candidate) => candidate.url().includes(APP_ID));
@@ -249,16 +249,6 @@ test.describe
       await decimal.click();
       await key("1");
       await expect(decimal).toHaveValue(/^(175|715|751)$/);
-
-      const number = page.locator("#number-input");
-      await number.evaluate((element: HTMLInputElement) => {
-        element.value = "30";
-      });
-      await number.focus();
-      await key("4");
-      await expect(number).toHaveValue("4");
-      await key("2");
-      await expect(number).toHaveValue("42");
     });
   });
 

@@ -30,9 +30,6 @@ export interface KeyboardAutodetectionController {
   restoreActiveContentEditableSelection(): RestoredContentEditableSelection | null;
   scheduleFocusStateRefresh(): void;
   setup(): void;
-  /** Whether the next edit of `element` replaces its whole value, as the
-   * first key in a number field just focused does. Answers once. */
-  takeValueReplacement(element: EditableElement): boolean;
   syncContentEditableSelection(): void;
 }
 
@@ -52,7 +49,6 @@ export const createKeyboardAutodetection = ({
   let keyboardSessionId = 0;
   let savedContentEditableRange: Range | null = null;
   let pendingRefreshFrame: number | null = null;
-  let replaceValueOf: EditableElement | null = null;
 
   const emitFocusState = (visible: boolean): void => {
     const payload: EdenKeyboardFocusState = {
@@ -138,12 +134,9 @@ export const createKeyboardAutodetection = ({
 
     if (!isSameElement) {
       keyboardSessionId += 1;
-      replaceValueOf = null;
       if (usesNumberKeypad(element)) {
         // A number field is entered anew, as on a calculator: the first key
-        // replaces the value shown. Selecting it shows that, and does the
-        // same for a hardware keyboard.
-        replaceValueOf = element;
+        // replaces the value shown, and a tap in the field places the caret.
         element.select();
       }
     }
@@ -163,7 +156,6 @@ export const createKeyboardAutodetection = ({
     activeEditableElement = null;
     activeKeyboardTarget = undefined;
     savedContentEditableRange = null;
-    replaceValueOf = null;
     emitFocusState(false);
   };
 
@@ -214,12 +206,6 @@ export const createKeyboardAutodetection = ({
 
       return { element, selection };
     };
-
-  const takeValueReplacement = (element: EditableElement): boolean => {
-    const replace = replaceValueOf === element;
-    replaceValueOf = null;
-    return replace;
-  };
 
   const setup = (): void => {
     const observedShadowRoots = new WeakSet<ShadowRoot>();
@@ -303,29 +289,6 @@ export const createKeyboardAutodetection = ({
     };
 
     document.addEventListener(
-      "pointerdown",
-      (event) => {
-        // A tap in the field it already edits places the caret there, so
-        // keys insert at the caret from then on.
-        if (replaceValueOf && event.composedPath().includes(replaceValueOf)) {
-          replaceValueOf = null;
-        }
-      },
-      { capture: true },
-    );
-
-    document.addEventListener(
-      "input",
-      (event) => {
-        // Typing on a hardware keyboard replaced the selected value already.
-        if (replaceValueOf && event.composedPath().includes(replaceValueOf)) {
-          replaceValueOf = null;
-        }
-      },
-      { capture: true },
-    );
-
-    document.addEventListener(
       "dragstart",
       (event) => {
         // The keyboard opening can move a number field under a press still
@@ -401,6 +364,5 @@ export const createKeyboardAutodetection = ({
     scheduleFocusStateRefresh,
     setup,
     syncContentEditableSelection,
-    takeValueReplacement,
   };
 };
