@@ -5,11 +5,14 @@ import {
   getMediaKind,
   getMediaKindFromType,
   getParentPath,
+  insertName,
   joinPath,
   listMediaFiles,
   neighbour,
+  retainSkipped,
   sameLocation,
   seekTarget,
+  visibleNames,
 } from "./media";
 
 describe("media files", () => {
@@ -105,5 +108,40 @@ describe("media files", () => {
     expect(clampVolume(1.2)).toBe(1);
     expect(clampVolume(-0.1)).toBe(0);
     expect(clampVolume(0.30000000000000004)).toBe(0.3);
+  });
+
+  it("leaves out folders and skipped files from a listing", () => {
+    const isFile = new Map([
+      ["a.png", true],
+      ["b.jpg", false],
+    ]);
+    expect(
+      visibleNames(
+        ["a.png", "b.jpg", "c.png", "d.png"],
+        isFile,
+        new Set(["d.png"]),
+      ),
+    ).toEqual(["a.png", "c.png"]);
+  });
+
+  it("lists a skipped file again after it was removed from the folder", () => {
+    const skipped = new Set(["gone.png", "broken.png"]);
+    expect([...retainSkipped(skipped, ["broken.png", "c.png"])]).toEqual([
+      "broken.png",
+    ]);
+  });
+
+  it("adds an opened file to a listing in natural order", () => {
+    expect(insertName(["img2.png", "img10.png"], ".img3.png")).toEqual([
+      ".img3.png",
+      "img2.png",
+      "img10.png",
+    ]);
+    expect(insertName(["img2.png"], "img2.png")).toEqual(["img2.png"]);
+    expect(insertName(["a.png", "c.png"], "b")).toEqual([
+      "a.png",
+      "b",
+      "c.png",
+    ]);
   });
 });

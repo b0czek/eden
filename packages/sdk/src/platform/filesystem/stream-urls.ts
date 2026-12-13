@@ -144,11 +144,14 @@ export const FileStreamUrlsLive = Layer.effect(
         return binding.contentType;
       }).pipe(
         // A closed handle still ends the request; other failures only lose
-        // the detected type.
+        // the detected type, and later requests do not detect it again.
         Effect.catch((error) =>
           error instanceof FilesystemHandleRejected
             ? Effect.fail(error)
-            : Effect.succeed(UNKNOWN_CONTENT_TYPE),
+            : Effect.sync(() => {
+                binding.contentType = UNKNOWN_CONTENT_TYPE;
+                return UNKNOWN_CONTENT_TYPE;
+              }),
         ),
       );
 

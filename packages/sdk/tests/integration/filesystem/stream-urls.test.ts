@@ -205,6 +205,7 @@ describe("file stream URLs", () => {
     );
     await fs.writeFile(path.join(root, "photo"), png);
     await fs.writeFile(path.join(root, "page.data"), "<!doctype html><p>hi");
+    await fs.writeFile(path.join(root, "empty"), "");
     const typeOf = async (name: string) => {
       const handle = await execute<FilesystemHandle>("fs/open", {
         location: { volume: "media", path: `/${name}` },
@@ -222,5 +223,6 @@ describe("file stream URLs", () => {
     expect(photo.bytes?.equals(png.subarray(0, 8))).toBe(true);
     // Only media types are declared; other content stays opaque.
     expect((await typeOf("page.data")).type).toBe("application/octet-stream");
+    expect((await typeOf("empty")).type).toBe("application/octet-stream");
   });
 });

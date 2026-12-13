@@ -1,7 +1,15 @@
 import * as eden from "@edenapp/client";
 import type { FilesystemChangeKind, FilesystemLocation } from "@edenapp/types";
 import { type Accessor, createSignal } from "solid-js";
-import { getFileName, getParentPath, joinPath, listMediaFiles } from "./media";
+import {
+  getFileName,
+  getParentPath,
+  insertName,
+  joinPath,
+  listMediaFiles,
+  retainSkipped,
+  visibleNames,
+} from "./media";
 
 export interface Folder {
   volume: string;
@@ -30,6 +38,8 @@ export function createFolderListing(options: {
   const [folder, setFolder] = createSignal<Folder>();
   // Whether each checked entry of the listed folder is a file.
   let isFile = new Map<string, boolean>();
+  // Entries that could not be opened, or that were moved to Trash.
+  let skipped = new Set<string>();
   let listedKey = "";
   let listVersion = 0;
   let relistTimer: number | undefined;
@@ -44,8 +54,23 @@ export function createFolderListing(options: {
   };
   let disposed = false;
 
-  const visible = (names: string[]) =>
-    names.filter((name) => isFile.get(name) !== false);
+  const visible = (names: string[]) => visibleNames(names, isFile, skipped);
+  const isListed = (location: FilesystemLocation) => {
+    const listed = folder();
+    return (
+      listed !== undefined &&
+      listed.volume === location.volume &&
+      listed.path === getParentPath(location.path)
+    );
+  };
+  /** Leaves an entry out of the listing until the folder changes. */
+  const skip = (location: FilesystemLocation) => {
+    const listed = folder();
+    if (!listed || !isListed(location)) return;
+    const name = getFileName(location.path);
+    skipped.add(name);
+    setFolder({ ...listed, names: visible(listed.names) });
+  };
 
   const stopWatch = async () => {
     const id = watch.id;
@@ -68,6 +93,8 @@ export function createFolderListing(options: {
       watch = { key, id: watchId, request, folder: { volume, path } };
     } catch (error) {
       console.warn("Failed to watch media folder", error);
+      // Try again at the next listing of the folder.
+      if (watch.request === request) watch = { key: "", request };
     }
   };
 
@@ -111,6 +138,7 @@ export function createFolderListing(options: {
       window.clearTimeout(relistTimer);
       listedKey = key;
       isFile = new Map();
+      skipped = new Set();
       setFolder(undefined);
     }
     // Watch before reading, so a change during the read is not missed.
@@ -128,6 +156,8 @@ export function createFolderListing(options: {
       names = current ? [current] : [];
     }
     if (disposed || version !== listVersion) return;
+    // A skipped entry that was removed is listed again if it comes back.
+    skipped = retainSkipped(skipped, names);
     setFolder({ volume, path, names: visible(names) });
     await verify(volume, path, names, version);
   };
@@ -144,11 +174,13 @@ export function createFolderListing(options: {
       void stopWatch();
       return;
     }
+    window.clearTimeout(relistTimer);
     if (event.kind === "watch-error") {
-      void stopWatch().then(() => startWatch(listed.volume, listed.path));
+      // Changes can be missed until the folder is watched again.
+      void stopWatch().then(() => list(listed.volume, listed.path));
+      return;
     }
     const key = watch.key;
-    window.clearTimeout(relistTimer);
     relistTimer = window.setTimeout(() => {
       if (watch.key === key) void list(listed.volume, listed.path);
     }, RELIST_DELAY_MS);
@@ -177,28 +209,20 @@ export function createFolderListing(options: {
         }
       }
       if (isFile.get(name) === true) return true;
-      const listed = folder();
-      if (listed)
-        setFolder({
-          ...listed,
-          names: listed.names.filter((candidate) => candidate !== name),
-        });
+      skip(location);
       return false;
     },
-    /** Removes an entry that could not be opened. */
-    forget: (location: FilesystemLocation) => {
+    /** Removes an entry that could not be opened, or that was trashed. */
+    forget: skip,
+    /** Adds an opened entry, for example a hidden file, to the listing. */
+    include: (location: FilesystemLocation) => {
       const listed = folder();
+      if (!listed || !isListed(location)) return;
       const name = getFileName(location.path);
-      if (
-        !listed ||
-        listed.volume !== location.volume ||
-        listed.path !== getParentPath(location.path)
-      )
-        return;
-      setFolder({
-        ...listed,
-        names: listed.names.filter((candidate) => candidate !== name),
-      });
+      skipped.delete(name);
+      isFile.set(name, true);
+      if (!listed.names.includes(name))
+        setFolder({ ...listed, names: insertName(listed.names, name) });
     },
     dispose: () => {
       disposed = true;

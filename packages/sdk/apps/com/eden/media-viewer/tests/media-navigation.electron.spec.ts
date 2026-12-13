@@ -131,6 +131,7 @@ test.describe
         Volume: { "a.webm": CLIP, "b.webm": CLIP },
         Sizes: { "small.png": PHOTO },
         Bin: { "1.png": PHOTO, "2.png": PHOTO, "3.png": PHOTO },
+        Shelf: { "1.png": PHOTO, "2.png": PHOTO },
         Watch: { "1.png": PHOTO, ".hidden.png": PHOTO, "._1.png": PHOTO },
         Raw: { snapshot: PHOTO },
       })) {
@@ -138,6 +139,7 @@ test.describe
         for (const [name, data] of Object.entries(files))
           await fs.writeFile(path.join(home, folder, name), data);
       }
+      await fs.mkdir(path.join(home, "Shelf", "3.png"));
     });
 
     test("opens a picture, steps through the folder, and releases files", async () => {
@@ -457,6 +459,77 @@ test.describe
         .poll(() => shown(host), { timeout: 15_000 })
         .toMatchObject({ title: "3.png", position: "2 of 2" });
       expect((await fs.readdir(bin)).sort()).toEqual(["1.png", "3.png"]);
+
+      // The next entry is a folder named like a picture, so the previous
+      // picture is shown instead.
+      await openFile(host, "/Shelf/2.png");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "2.png", position: "2 of 2" });
+      await press(host, "Delete");
+      await expect
+        .poll(() =>
+          host.evaluateApp(
+            APP_ID,
+            `document.querySelector('[aria-modal="true"] .eden-btn-danger') !== null`,
+          ),
+        )
+        .toBe(true);
+      await host.evaluateApp(
+        APP_ID,
+        `document.querySelector('[aria-modal="true"] .eden-btn-danger').click()`,
+      );
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({
+          title: "1.png",
+          position: null,
+          failed: false,
+          image: { width: 40 },
+        });
+    });
+
+    test("offers to replay a video that ended until it seeks back", async () => {
+      const host = getHost();
+      await openFile(host, "/Volume/b.webm");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "b.webm", video: { width: 32 } });
+      const state = () =>
+        host.evaluateApp(
+          APP_ID,
+          `(() => {
+            const video = document.querySelector(".media-viewer__video video");
+            return {
+              loop: video?.loop ?? null,
+              ended: video?.ended ?? null,
+              replay: document.querySelector(".media-viewer__overlay-action") !== null,
+            };
+          })()`,
+        ) as Promise<{ loop: boolean; ended: boolean; replay: boolean }>;
+      if ((await state()).loop) await press(host, "L");
+      await expect.poll(state).toMatchObject({ loop: false });
+
+      await host.evaluateApp(
+        APP_ID,
+        `(() => {
+          const video = document.querySelector(".media-viewer__video video");
+          video.currentTime = video.duration - 0.2;
+          void video.play();
+        })(); 0`,
+      );
+      await expect
+        .poll(state, { timeout: 15_000 })
+        .toEqual({ loop: false, ended: true, replay: true });
+
+      // Seeking back leaves the ended state without playing.
+      await host.evaluateApp(
+        APP_ID,
+        `document.querySelector(".media-viewer__video video").currentTime = 1; 0`,
+      );
+      await expect
+        .poll(state, { timeout: 15_000 })
+        .toEqual({ loop: false, ended: false, replay: false });
     });
 
     test("follows folder changes and opens files by content", async () => {
@@ -493,6 +566,30 @@ test.describe
       await expect
         .poll(() => shown(host), { timeout: 15_000 })
         .toMatchObject({ title: "2.png", image: { width: 40 } });
+
+      // Opening a hidden file of the listed folder adds it to the listing
+      // without reporting the shown file as removed.
+      await host.evaluateApp(
+        APP_ID,
+        `(() => {
+          window.__removedShown = false;
+          new MutationObserver(() => {
+            if (document.querySelector(".media-viewer__removed"))
+              window.__removedShown = true;
+          }).observe(document.body, { childList: true, subtree: true });
+        })(); 0`,
+      );
+      await openFile(host, "/Watch/.hidden.png");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({
+          title: ".hidden.png",
+          position: expect.stringMatching(/ of 2$/),
+          image: { width: 40 },
+        });
+      expect(await host.evaluateApp(APP_ID, "window.__removedShown")).toBe(
+        false,
+      );
 
       // A picture without an extension opens from its detected type.
       await openFile(host, "/Raw/snapshot");

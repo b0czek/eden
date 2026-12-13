@@ -124,22 +124,29 @@ export function ImageView(props: ImageViewProps) {
     };
   };
 
+  const startPinch = () => {
+    gesture = {
+      kind: "pinch",
+      distance: pinchState().distance,
+      scale: scale(),
+    };
+  };
+
   const handlePointerDown = (event: PointerEvent) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     container?.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
-    gesture =
-      pointers.size === 2
-        ? { kind: "pinch", distance: pinchState().distance, scale: scale() }
-        : { kind: "pan", last: point };
+    // More fingers do not change a pinch; it follows the first two.
+    if (pointers.size === 1) gesture = { kind: "pan", last: point };
+    else if (pointers.size === 2) startPinch();
   };
 
   const handlePointerMove = (event: PointerEvent) => {
     if (!pointers.has(event.pointerId)) return;
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
-    if (gesture?.kind === "pinch" && pointers.size === 2) {
+    if (gesture?.kind === "pinch" && pointers.size >= 2) {
       const { distance, centre } = pinchState();
       if (gesture.distance > 0)
         zoomTo((gesture.scale * distance) / gesture.distance, centre);
@@ -159,9 +166,10 @@ export function ImageView(props: ImageViewProps) {
   };
 
   const handlePointerEnd = (event: PointerEvent) => {
-    pointers.delete(event.pointerId);
+    if (!pointers.delete(event.pointerId)) return;
     const [remaining] = [...pointers.values()];
-    gesture = remaining ? { kind: "pan", last: remaining } : undefined;
+    if (pointers.size >= 2) startPinch();
+    else gesture = remaining ? { kind: "pan", last: remaining } : undefined;
   };
 
   onMount(() => {

@@ -24,10 +24,11 @@ export const createMimeDetector = Effect.fn(function* () {
   return {
     /** Detects the MIME type of leading file bytes. */
     detect: (bytes: Uint8Array) =>
-      Effect.map(detector, (magic) =>
-        bytes.byteLength === 0
-          ? undefined
-          : normalizeMimeType(magic.detect(Buffer.from(bytes))),
-      ),
+      bytes.byteLength === 0
+        ? // An empty file has no type, and does not load the detector.
+          Effect.succeed(undefined)
+        : Effect.map(detector, (magic) =>
+            normalizeMimeType(magic.detect(Buffer.from(bytes))),
+          ),
   };
 });

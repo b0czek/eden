@@ -155,7 +155,11 @@ export function VideoView(props: VideoViewProps) {
           }}
           onPlaying={() => setBuffering(false)}
           onCanPlay={() => setBuffering(false)}
-          onSeeked={() => setBuffering(false)}
+          onSeeking={(event) => setEnded(event.currentTarget.ended)}
+          onSeeked={(event) => {
+            setBuffering(false);
+            setEnded(event.currentTarget.ended);
+          }}
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
           onLoadedMetadata={(event) => {
             const element = event.currentTarget;

@@ -31,6 +31,7 @@ import {
   FiZoomOut,
 } from "solid-icons/fi";
 import {
+  batch,
   type Component,
   createMemo,
   createSignal,
@@ -181,14 +182,17 @@ const App: Component = () => {
     return neighbour(listed.names, current.name, delta) !== undefined;
   };
 
+  const writeVolume = () => {
+    window.clearTimeout(saveTimer);
+    saveTimer = undefined;
+    void Promise.all([
+      eden.db.set("volume", String(volume())),
+      eden.db.set("muted", String(muted())),
+    ]).catch((error) => console.warn("Failed to save the volume", error));
+  };
   const saveVolume = () => {
     window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => {
-      void Promise.all([
-        eden.db.set("volume", String(volume())),
-        eden.db.set("muted", String(muted())),
-      ]).catch((error) => console.warn("Failed to save the volume", error));
-    }, SAVE_DELAY_MS);
+    saveTimer = window.setTimeout(writeVolume, SAVE_DELAY_MS);
   };
   const changeVolume = (value: number) => {
     const next = clampVolume(value);
@@ -253,7 +257,12 @@ const App: Component = () => {
         return;
       }
       const previous = media();
-      setMedia({ location, name, kind, url, handle });
+      const opened = { location, name, kind, url, handle };
+      batch(() => {
+        // An opened hidden or extensionless file joins a listed folder.
+        listing.include(location);
+        setMedia(opened);
+      });
       showTitle(name);
       if (previous) closeHandle(previous.handle);
     } catch (error) {
@@ -271,7 +280,7 @@ const App: Component = () => {
   /** Opens the file `pick` selects from the listing, skipping non-files. */
   const openFromListing = async (
     pick: (names: string[], from: string) => string | undefined,
-  ) => {
+  ): Promise<void> => {
     const from = target;
     for (;;) {
       const listed = folder();
@@ -349,19 +358,12 @@ const App: Component = () => {
       return;
     }
     if (media() !== current) return;
-    const listed = folder();
-    const names = listing.contains(listed, current.location)
-      ? (listed?.names ?? []).filter((name) => name !== current.name)
-      : [];
     listing.forget(current.location);
-    const next =
-      neighbour(names, current.name, 1) ?? neighbour(names, current.name, -1);
-    if (next)
-      await openMedia({
-        volume: current.location.volume,
-        path: joinPath(getParentPath(current.location.path), next),
-      });
-    else clearMedia();
+    await openFromListing(
+      (names, from) => neighbour(names, from, 1) ?? neighbour(names, from, -1),
+    );
+    // Nothing else could be opened from the folder.
+    if (media() === current && target === current.location) clearMedia();
   };
 
   const wake = () => {
@@ -697,7 +699,7 @@ const App: Component = () => {
       void eden.file.unsubscribe("opened", handleFileOpened);
       window.removeEventListener("keydown", handleKeyDown);
       window.clearTimeout(idleTimer);
-      window.clearTimeout(saveTimer);
+      if (saveTimer !== undefined) writeVolume();
       listing.dispose();
       const current = media();
       if (current) closeHandle(current.handle);

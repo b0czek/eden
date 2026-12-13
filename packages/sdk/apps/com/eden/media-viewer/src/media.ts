@@ -159,3 +159,37 @@ export function seekTarget(
 export function clampVolume(volume: number): number {
   return Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
 }
+
+/**
+ * Names of a listing that can be shown: entries known not to be files and
+ * entries that were skipped, for example because they could not be opened,
+ * are left out.
+ */
+export function visibleNames(
+  names: readonly string[],
+  isFile: ReadonlyMap<string, boolean>,
+  skipped: ReadonlySet<string>,
+): string[] {
+  return names.filter(
+    (name) => isFile.get(name) !== false && !skipped.has(name),
+  );
+}
+
+/**
+ * Keeps only skipped names that are still in the folder, so a file that is
+ * created again under a skipped name is listed again.
+ */
+export function retainSkipped(
+  skipped: ReadonlySet<string>,
+  names: readonly string[],
+): Set<string> {
+  const present = new Set(names);
+  return new Set([...skipped].filter((name) => present.has(name)));
+}
+
+/** Adds a name to a sorted listing, keeping natural order. */
+export function insertName(names: readonly string[], name: string): string[] {
+  return names.includes(name)
+    ? [...names]
+    : [...names, name].sort(compareFileNames);
+}
