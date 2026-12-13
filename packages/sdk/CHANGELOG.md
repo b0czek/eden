@@ -1,5 +1,19 @@
 # @edenapp/sdk
 
+## 0.19.0
+
+### Minor Changes
+
+- ede6b13: Add `fs.streamUrl(handle)`, which returns an `eden-file:` URL for a file handle opened for reading. App views can use the URL in media elements or `fetch()` to stream and seek large files with HTTP range requests, without loading the complete file. The response declares the media type from the file extension, or from the file content when the extension is unknown. The URL works only in the view that requested it and stops working when the handle closes. DLC resource URLs also answer range requests.
+- f705a62: Number fields select their value when they get focus, so the first key replaces it, as on a calculator. A tap in the field places the caret. This applies to inputs with `inputmode="numeric"` or `"decimal"`; the on-screen keyboard cannot replace the selected value of a `type="number"` input. A press held while the keyboard opens no longer drags the selected value.
+- ebfc65a: Add Media Viewer, a built-in app that shows pictures and plays videos. It opens common image formats (JPEG, PNG, APNG, GIF, WebP, AVIF, SVG, BMP, ICO), videos (MP4, M4V, WebM, MKV, MOV, OGV), and such files without an extension. It moves through the media files of the same folder and follows changes to that folder. Pictures fit the window or show at actual size, and can be zoomed, panned, and rotated with the mouse, trackpad, touch, or keyboard. Videos have play, seek, loop, and volume controls, and the volume is kept between files and sessions. A full-screen mode fills the app window. The context menu opens the file in another app, shows its folder, or moves it to Trash. Press `?` to see all keyboard shortcuts.
+
+### Patch Changes
+
+- Updated dependencies [ede6b13]
+  - @edenapp/types@0.19.0
+  - @edenapp/genesis@0.19.0
+
 ## 0.18.4
 
 ### Patch Changes
