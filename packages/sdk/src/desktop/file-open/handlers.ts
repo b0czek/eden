@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import type { FileHandlerConfig, RuntimeAppManifest } from "@edenapp/types";
 import type { PackageCatalog } from "../../applications/packages/catalog";
+import { normalizeMimeType } from "../../platform/filesystem/mime-detection";
 
 type HandlerCatalog = Pick<PackageCatalog, "listApps" | "dlcsForHost">;
 
@@ -11,9 +12,7 @@ export function normalizeExtension(extension: string): string {
   return extension.toLowerCase().replace(/^\./, "");
 }
 
-export function normalizeMimeType(mimeType: string): string {
-  return mimeType.toLowerCase().split(";")[0].trim();
-}
+export { normalizeMimeType } from "../../platform/filesystem/mime-detection";
 
 export function getMimePreferenceKey(mimeType: string): string {
   return `file:mime:${normalizeMimeType(mimeType)}`;

@@ -17,6 +17,10 @@
       "source": "builtin"
     },
     {
+      "id": "com.eden.file-picker",
+      "source": "builtin"
+    },
+    {
       "id": "com.eden.files",
       "source": "builtin"
     },
@@ -54,6 +58,10 @@
     },
     {
       "id": "com.eden.pdf-viewer",
+      "source": "builtin"
+    },
+    {
+      "id": "com.eden.media-viewer",
       "source": "builtin"
     }
   ],

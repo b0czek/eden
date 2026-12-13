@@ -1,0 +1,74 @@
+{
+  "id": "com.eden.media-viewer",
+  "name": {
+    "en": "Media Viewer",
+    "pl": "Przeglądarka multimediów"
+  },
+  "description": "View pictures and play videos",
+  "build": {
+    "command": "pnpm run build",
+    "cwd": "."
+  },
+  "frontend": {
+    "entry": "dist/index.html"
+  },
+  "window": {
+    "mode": "both",
+    "defaultMode": "tiled",
+    "defaultSize": {
+      "width": 980,
+      "height": 720
+    },
+    "minSize": {
+      "width": 480,
+      "height": 360
+    },
+    "resizable": true,
+    "movable": true,
+    "showTitle": true
+  },
+  "permissions": ["fs/read", "fs/write", "db/rw", "volume/read"],
+  "fileHandlers": [
+    {
+      "name": "Images",
+      "extensions": [
+        "apng",
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "webp",
+        "avif",
+        "svg",
+        "bmp",
+        "ico"
+      ],
+      "mimeTypes": [
+        "image/apng",
+        "image/jpeg",
+        "image/png",
+        "image/gif",
+        "image/webp",
+        "image/avif",
+        "image/svg+xml",
+        "image/bmp",
+        "image/x-icon",
+        "image/vnd.microsoft.icon"
+      ]
+    },
+    {
+      "name": "Videos",
+      "extensions": ["mp4", "m4v", "webm", "mkv", "mov", "ogv"],
+      "mimeTypes": [
+        "video/mp4",
+        "video/x-m4v",
+        "video/webm",
+        "video/x-matroska",
+        "video/quicktime",
+        "video/ogg"
+      ]
+    }
+  ],
+  "icon": "icon.svg",
+  "hidden": false
+}
