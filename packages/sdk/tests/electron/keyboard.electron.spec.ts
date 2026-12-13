@@ -225,6 +225,31 @@ test.describe
         })
         .toBe(false);
     });
+
+    test("selects a number field's value on focus, so the first key replaces it", async () => {
+      const host = getHost();
+      const pages = host.electronApp?.context().pages() ?? [];
+      const page = pages.find((candidate) => candidate.url().includes(APP_ID));
+      const keyboard = pages.find((candidate) =>
+        candidate.url().includes("keyboard-ui/index.html"),
+      );
+      if (!page || !keyboard)
+        throw new Error("Keyboard or target view unavailable");
+      const key = (name: string) =>
+        keyboard.locator(`[data-skbtn="${name}"]`).click();
+
+      const decimal = page.locator("#decimal-input");
+      await decimal.click();
+      await expect(keyboard.locator('[data-skbtn="7"]')).toBeVisible();
+      await key("7");
+      await key("5");
+      await expect(decimal).toHaveValue("75");
+
+      // A tap in the field places the caret: keys no longer replace.
+      await decimal.click();
+      await key("1");
+      await expect(decimal).toHaveValue(/^(175|715|751)$/);
+    });
   });
 
 test.describe("keyboard with an interface scale set at startup", () => {

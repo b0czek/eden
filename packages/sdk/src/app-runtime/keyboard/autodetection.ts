@@ -2,6 +2,7 @@ import type {
   EdenKeyboardFocusState,
   EdenKeyboardTarget,
 } from "@edenapp/types";
+import { calculateKeyboardLayout } from "../../desktop/keyboard/geometry";
 import { getDeepActiveElement } from "./composed-tree";
 import {
   type EditableElement,
@@ -31,6 +32,14 @@ export interface KeyboardAutodetectionController {
   setup(): void;
   syncContentEditableSelection(): void;
 }
+
+/** A text control the keyboard edits with its number layout. */
+const usesNumberKeypad = (
+  element: EditableElement,
+): element is HTMLInputElement | HTMLTextAreaElement =>
+  (element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement) &&
+  calculateKeyboardLayout(getKeyboardTarget(element)) === "number";
 
 export const createKeyboardAutodetection = ({
   reportFocusState,
@@ -125,6 +134,11 @@ export const createKeyboardAutodetection = ({
 
     if (!isSameElement) {
       keyboardSessionId += 1;
+      if (usesNumberKeypad(element)) {
+        // A number field is entered anew, as on a calculator: the first key
+        // replaces the value shown, and a tap in the field places the caret.
+        element.select();
+      }
     }
 
     if (element instanceof HTMLElement && element.isContentEditable) {
@@ -273,6 +287,19 @@ export const createKeyboardAutodetection = ({
         observeOpenShadowRoots(shadowRoot);
       }
     };
+
+    document.addEventListener(
+      "dragstart",
+      (event) => {
+        // The keyboard opening can move a number field under a press still
+        // held on it. That press must not drag the selected value away.
+        const editableElement = getEditableElementFromEvent(event);
+        if (editableElement && usesNumberKeypad(editableElement)) {
+          event.preventDefault();
+        }
+      },
+      { capture: true },
+    );
 
     document.addEventListener("focusin", handleFocusIn, { capture: true });
     document.addEventListener("focusout", handleFocusOut, { capture: true });
