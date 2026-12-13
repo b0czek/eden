@@ -149,6 +149,8 @@ The URL supports `GET` and `HEAD` requests and single byte ranges
 (`bytes=X-Y`, `bytes=X-`, and `bytes=-N`), so media elements can seek.
 A range response has status 206. A range outside the file has status 416.
 The response type comes from the file extension, for common image, audio, and video types.
+If the extension is unknown, Eden detects the type from the file content.
+It declares a detected image, audio, or video type, and `application/octet-stream` for other content.
 
 Only the view that requested the URL can use it. Do not send it to another view or a backend.
 The URL stops working when the handle closes, including when its view closes.

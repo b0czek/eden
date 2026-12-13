@@ -197,4 +197,30 @@ describe("file stream URLs", () => {
     );
     await expect(request(reopenedUrl)).resolves.toEqual({ status: 403 });
   });
+
+  it("declares the detected media type of a file without a known extension", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAL0lEQVR4nO3NMQ0AMAgAsJFMCb5QhWEs8PG0BhrZ9S78k1UsFovFYrFYLBaLxSsDfrMBiInbDT8AAAAASUVORK5CYII=",
+      "base64",
+    );
+    await fs.writeFile(path.join(root, "photo"), png);
+    await fs.writeFile(path.join(root, "page.data"), "<!doctype html><p>hi");
+    const typeOf = async (name: string) => {
+      const handle = await execute<FilesystemHandle>("fs/open", {
+        location: { volume: "media", path: `/${name}` },
+      });
+      const url = await execute<string>("fs/stream-url", { handle });
+      const response = await request(url, { headers: { Range: "bytes=0-7" } });
+      return {
+        type: response.headers?.["Content-Type"],
+        bytes: await readBody(response),
+      };
+    };
+
+    const photo = await typeOf("photo");
+    expect(photo.type).toBe("image/png");
+    expect(photo.bytes?.equals(png.subarray(0, 8))).toBe(true);
+    // Only media types are declared; other content stays opaque.
+    expect((await typeOf("page.data")).type).toBe("application/octet-stream");
+  });
 });

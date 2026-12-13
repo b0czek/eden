@@ -13,6 +13,7 @@ import type {
   ResourceResponse,
 } from "../resources/protocols";
 import { FilesystemHandleRejected } from "./errors";
+import { createMimeDetector, MIME_DETECTION_BYTES } from "./mime-detection";
 import { FilesystemViews } from "./ports";
 import { Filesystem } from "./service";
 
@@ -50,7 +51,8 @@ export class FileStreamTruncated extends Data.TaggedError(
 interface Binding {
   webContentsId: number;
   handleId: string;
-  contentType: string;
+  /** Undefined until the file content has been checked. */
+  contentType: string | undefined;
 }
 
 const contentTypes: Record<string, string> = {
@@ -82,12 +84,19 @@ const contentTypes: Record<string, string> = {
   ".vtt": "text/vtt; charset=utf-8",
 };
 
+const UNKNOWN_CONTENT_TYPE = "application/octet-stream";
+
 /** Content type for a file name, from its extension. */
 export function streamContentType(fileName: string): string {
   return (
     contentTypes[path.posix.extname(fileName).toLowerCase()] ??
-    "application/octet-stream"
+    UNKNOWN_CONTENT_TYPE
   );
+}
+
+/** Detected types that a stream can declare when the extension is unknown. */
+export function isStreamableMediaType(mimeType: string | undefined): boolean {
+  return mimeType !== undefined && /^(image|video|audio)\//.test(mimeType);
 }
 
 function parseToken(urlValue: string): string | undefined {
@@ -108,10 +117,40 @@ export const FileStreamUrlsLive = Layer.effect(
     const files = yield* Filesystem;
     const views = yield* FilesystemViews;
     const protocols = yield* FileStreamProtocols;
+    const detector = yield* createMimeDetector();
     const bindings = new Map<string, Binding>();
     const tokenByViewHandle = new Map<string, string>();
     const tokensByHandle = new Map<string, Set<string>>();
     const tokensByView = new Map<number, Set<string>>();
+
+    const knownContentType = (filePath: string) => {
+      const type = streamContentType(filePath);
+      return type === UNKNOWN_CONTENT_TYPE ? undefined : type;
+    };
+
+    /** Detects the type of a file without a known extension from its content. */
+    const resolveContentType = (binding: Binding) =>
+      Effect.gen(function* () {
+        if (binding.contentType !== undefined) return binding.contentType;
+        const buffer = Buffer.alloc(MIME_DETECTION_BYTES);
+        const bytesRead = yield* files.useOwnedHandle(
+          binding.handleId,
+          (file) => file.read(buffer, 0),
+        );
+        const detected = yield* detector.detect(buffer.subarray(0, bytesRead));
+        binding.contentType = isStreamableMediaType(detected)
+          ? (detected as string)
+          : UNKNOWN_CONTENT_TYPE;
+        return binding.contentType;
+      }).pipe(
+        // A closed handle still ends the request; other failures only lose
+        // the detected type.
+        Effect.catch((error) =>
+          error instanceof FilesystemHandleRejected
+            ? Effect.fail(error)
+            : Effect.succeed(UNKNOWN_CONTENT_TYPE),
+        ),
+      );
 
     const viewHandleKey = (webContentsId: number, handleId: string) =>
       `${webContentsId}\0${handleId}`;
@@ -162,7 +201,7 @@ export const FileStreamUrlsLive = Layer.effect(
         bindings.set(token, {
           webContentsId,
           handleId: info.handleId,
-          contentType: streamContentType(info.location.path),
+          contentType: knownContentType(info.location.path),
         });
         tokenByViewHandle.set(key, token);
         index(tokensByHandle, info.handleId, token);
@@ -190,6 +229,7 @@ export const FileStreamUrlsLive = Layer.effect(
         const stats = yield* files.useOwnedHandle(handleId, (file) =>
           file.stat(),
         );
+        const contentType = yield* resolveContentType(binding);
         const range = byteRangeResponse(
           selectByteRange(request.headers?.range, stats.size),
           stats.size,
@@ -198,7 +238,7 @@ export const FileStreamUrlsLive = Layer.effect(
           status: range.status,
           headers: {
             ...range.headers,
-            "Content-Type": binding.contentType,
+            "Content-Type": contentType,
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "sandbox",
