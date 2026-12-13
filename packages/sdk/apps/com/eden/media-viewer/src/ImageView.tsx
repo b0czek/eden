@@ -1,11 +1,20 @@
-import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { t } from "./i18n";
+import { useDelayed } from "./useDelayed";
 import {
+  actualSize,
   clampOffset,
-  fitScale,
+  classifyWheel,
+  effectiveScale,
+  fitToWindow,
   type ImageViewState,
   initialViewState,
+  isActualSize,
   type Point,
+  panBy,
+  rotate,
   type Size,
+  wheelZoomFactor,
   ZOOM_STEP,
   zoomAt,
 } from "./viewport";
@@ -13,10 +22,14 @@ import {
 export interface ImageControls {
   /** Displayed size relative to the natural image size, in percent. */
   zoomPercent(): number;
+  isActualSize(): boolean;
   zoomIn(): void;
   zoomOut(): void;
   fit(): void;
-  rotate(): void;
+  actualSize(): void;
+  /** Switches between actual size and fit to window. */
+  toggleActualSize(): void;
+  rotate(direction: 1 | -1): void;
 }
 
 interface ImageViewProps {
@@ -32,18 +45,28 @@ export function ImageView(props: ImageViewProps) {
   const [natural, setNatural] = createSignal<Size>({ width: 0, height: 0 });
   const [bounds, setBounds] = createSignal<Size>({ width: 0, height: 0 });
   const [view, setView] = createSignal<ImageViewState>(initialViewState());
+  const loaded = () => natural().width > 0;
+  const showSpinner = useDelayed(() => !loaded());
   const pointers = new Map<number, Point>();
   let gesture:
-    | { kind: "pan"; start: Point; offset: Point }
-    | { kind: "pinch"; distance: number; zoom: number }
+    | { kind: "pan"; last: Point }
+    | { kind: "pinch"; distance: number; scale: number }
     | undefined;
 
-  const scale = createMemo(
-    () => fitScale(natural(), bounds(), view().rotation) * view().zoom,
-  );
+  const scale = createMemo(() => effectiveScale(view(), natural(), bounds()));
   const offset = createMemo(() =>
     clampOffset(view().offset, natural(), bounds(), view().rotation, scale()),
   );
+  const pannable = () => {
+    const size =
+      view().rotation % 180 === 0
+        ? natural()
+        : { width: natural().height, height: natural().width };
+    return (
+      size.width * scale() > bounds().width + 0.5 ||
+      size.height * scale() > bounds().height + 0.5
+    );
+  };
 
   const relativeToCentre = (clientX: number, clientY: number): Point => {
     const rect = container?.getBoundingClientRect();
@@ -54,35 +77,43 @@ export function ImageView(props: ImageViewProps) {
     };
   };
 
-  const zoomTo = (zoom: number, anchor: Point = { x: 0, y: 0 }) => {
-    setView((state) =>
-      zoomAt({ ...state, offset: offset() }, zoom, anchor, natural(), bounds()),
-    );
+  const update = (change: (state: ImageViewState) => ImageViewState) => {
+    if (!loaded()) return;
+    setView((state) => change({ ...state, offset: offset() }));
   };
+
+  const zoomTo = (next: number, anchor: Point = { x: 0, y: 0 }) =>
+    update((state) => zoomAt(state, next, anchor, natural(), bounds()));
 
   const controls: ImageControls = {
     zoomPercent: () => Math.round(scale() * 100),
-    zoomIn: () => zoomTo(view().zoom * ZOOM_STEP),
-    zoomOut: () => zoomTo(view().zoom / ZOOM_STEP),
-    fit: () => {
-      setView((state) => ({ ...initialViewState(), rotation: state.rotation }));
-    },
-    rotate: () => {
-      setView((state) => ({
-        ...initialViewState(),
-        rotation: (state.rotation + 90) % 360,
-      }));
-    },
+    isActualSize: () => isActualSize(view(), natural(), bounds()),
+    zoomIn: () => zoomTo(scale() * ZOOM_STEP),
+    zoomOut: () => zoomTo(scale() / ZOOM_STEP),
+    fit: () => update(fitToWindow),
+    actualSize: () => update(actualSize),
+    toggleActualSize: () =>
+      update(controls.isActualSize() ? fitToWindow : actualSize),
+    rotate: (direction) => update((state) => rotate(state, direction)),
   };
 
   const handleWheel = (event: WheelEvent) => {
     event.preventDefault();
-    // Trackpad pinches arrive as wheel events with ctrlKey set.
-    const speed = event.ctrlKey ? 0.01 : 0.002;
-    zoomTo(
-      view().zoom * Math.exp(-event.deltaY * speed),
-      relativeToCentre(event.clientX, event.clientY),
-    );
+    if (classifyWheel(event) === "zoom") {
+      zoomTo(
+        scale() * wheelZoomFactor(event),
+        relativeToCentre(event.clientX, event.clientY),
+      );
+    } else if (pannable()) {
+      update((state) =>
+        panBy(
+          state,
+          { x: -event.deltaX, y: -event.deltaY },
+          natural(),
+          bounds(),
+        ),
+      );
+    }
   };
 
   const pinchState = () => {
@@ -96,47 +127,41 @@ export function ImageView(props: ImageViewProps) {
   const handlePointerDown = (event: PointerEvent) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     container?.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.size === 2) {
-      gesture = {
-        kind: "pinch",
-        distance: pinchState().distance,
-        zoom: view().zoom,
-      };
-    } else if (pointers.size === 1) {
-      gesture = {
-        kind: "pan",
-        start: { x: event.clientX, y: event.clientY },
-        offset: offset(),
-      };
-    }
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    gesture =
+      pointers.size === 2
+        ? { kind: "pinch", distance: pinchState().distance, scale: scale() }
+        : { kind: "pan", last: point };
   };
 
   const handlePointerMove = (event: PointerEvent) => {
     if (!pointers.has(event.pointerId)) return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
     if (gesture?.kind === "pinch" && pointers.size === 2) {
       const { distance, centre } = pinchState();
       if (gesture.distance > 0)
-        zoomTo((gesture.zoom * distance) / gesture.distance, centre);
-    } else if (gesture?.kind === "pan" && view().zoom > 1) {
-      const { start, offset: from } = gesture;
-      setView((state) => ({
-        ...state,
-        offset: {
-          x: from.x + event.clientX - start.x,
-          y: from.y + event.clientY - start.y,
-        },
-      }));
+        zoomTo((gesture.scale * distance) / gesture.distance, centre);
+    } else if (gesture?.kind === "pan") {
+      const { last } = gesture;
+      gesture = { kind: "pan", last: point };
+      if (pannable())
+        update((state) =>
+          panBy(
+            state,
+            { x: point.x - last.x, y: point.y - last.y },
+            natural(),
+            bounds(),
+          ),
+        );
     }
   };
 
   const handlePointerEnd = (event: PointerEvent) => {
     pointers.delete(event.pointerId);
     const [remaining] = [...pointers.values()];
-    gesture = remaining
-      ? { kind: "pan", start: remaining, offset: offset() }
-      : undefined;
+    gesture = remaining ? { kind: "pan", last: remaining } : undefined;
   };
 
   onMount(() => {
@@ -162,7 +187,7 @@ export function ImageView(props: ImageViewProps) {
     <div
       ref={container}
       class="media-viewer__image"
-      classList={{ "media-viewer__image--zoomed": view().zoom > 1 }}
+      classList={{ "media-viewer__image--pannable": pannable() }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
@@ -174,21 +199,29 @@ export function ImageView(props: ImageViewProps) {
         alt={props.name}
         draggable={false}
         style={{
-          visibility: natural().width > 0 ? "visible" : "hidden",
+          visibility: loaded() ? "visible" : "hidden",
           width: `${natural().width}px`,
           height: `${natural().height}px`,
           transform: `translate(-50%, -50%) translate(${offset().x}px, ${offset().y}px) rotate(${view().rotation}deg) scale(${scale()})`,
+          "image-rendering": scale() >= 3 ? "pixelated" : "auto",
         }}
         onLoad={(event) => {
-          const loaded = event.currentTarget;
+          const target = event.currentTarget;
           // SVG files without an intrinsic size report zero; use a default.
           setNatural({
-            width: loaded.naturalWidth || 512,
-            height: loaded.naturalHeight || 512,
+            width: target.naturalWidth || 512,
+            height: target.naturalHeight || 512,
           });
         }}
         onError={() => props.onError(props.url)}
       />
+      <Show when={showSpinner()}>
+        <div
+          class="media-viewer__spinner eden-spinner"
+          role="status"
+          aria-label={t("common.loading")}
+        />
+      </Show>
     </div>
   );
 }

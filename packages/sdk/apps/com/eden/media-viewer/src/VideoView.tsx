@@ -1,29 +1,63 @@
-import { FiPause, FiPlay, FiVolume2, FiVolumeX } from "solid-icons/fi";
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import {
+  FiMusic,
+  FiPause,
+  FiPlay,
+  FiRepeat,
+  FiRotateCcw,
+  FiVolume2,
+  FiVolumeX,
+} from "solid-icons/fi";
+import {
+  createEffect,
+  createSignal,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from "solid-js";
 import { t } from "./i18n";
 import { formatTime, seekTarget } from "./media";
+import { useDelayed } from "./useDelayed";
+
+/** Time to wait for a second click before a click toggles playback. */
+const CLICK_DELAY_MS = 250;
+
+export type VideoErrorReason = "unsupported" | "damaged";
 
 export interface VideoControls {
   togglePlay(): void;
   seekBy(seconds: number): void;
-  toggleMute(): void;
 }
 
 interface VideoViewProps {
   url: string;
+  volume: number;
+  muted: boolean;
+  loop: boolean;
   ref: (controls: VideoControls) => void;
-  onError: (url: string) => void;
+  onVolumeInput: (volume: number) => void;
+  onToggleMute: () => void;
+  onToggleLoop: () => void;
+  onPlayingChange: (playing: boolean) => void;
+  onError: (url: string, reason: VideoErrorReason) => void;
 }
 
 export function VideoView(props: VideoViewProps) {
   let video: HTMLVideoElement | undefined;
+  let clickTimer: number | undefined;
   const [playing, setPlaying] = createSignal(false);
+  const [ended, setEnded] = createSignal(false);
   const [time, setTime] = createSignal(0);
   const [duration, setDuration] = createSignal(0);
-  const [volume, setVolume] = createSignal(1);
-  const [muted, setMuted] = createSignal(false);
-  // The volume that unmuting restores.
-  let audibleVolume = 1;
+  const [buffering, setBuffering] = createSignal(false);
+  const [audioOnly, setAudioOnly] = createSignal(false);
+  const showSpinner = useDelayed(buffering);
+
+  const updatePlaying = (value: boolean) => {
+    setPlaying(value);
+    props.onPlayingChange(value);
+  };
 
   const updateDuration = () => {
     if (!video) return;
@@ -45,23 +79,36 @@ export function VideoView(props: VideoViewProps) {
     },
     seekBy: (seconds) => {
       if (!video) return;
-      const time = seekTarget(video.currentTime, seconds, duration());
-      if (time !== undefined) video.currentTime = time;
-    },
-    toggleMute: () => {
-      if (!video) return;
-      if (video.muted || video.volume === 0) {
-        if (video.volume === 0) video.volume = audibleVolume;
-        video.muted = false;
-      } else {
-        video.muted = true;
-      }
+      const target = seekTarget(video.currentTime, seconds, duration());
+      if (target !== undefined) video.currentTime = target;
     },
   };
+
+  // A double-click toggles full screen, so a click waits to see if a second
+  // click follows before it toggles playback.
+  const handleClick = () => {
+    if (clickTimer !== undefined) return;
+    clickTimer = window.setTimeout(() => {
+      clickTimer = undefined;
+      controls.togglePlay();
+    }, CLICK_DELAY_MS);
+  };
+  const cancelClick = () => {
+    window.clearTimeout(clickTimer);
+    clickTimer = undefined;
+  };
+
+  createEffect(() => {
+    if (!video) return;
+    video.volume = props.volume;
+    video.muted = props.muted;
+    video.loop = props.loop;
+  });
 
   onMount(() => {
     props.ref(controls);
     onCleanup(() => {
+      cancelClick();
       // Stop loading before the app closes the file handle.
       if (!video) return;
       video.pause();
@@ -70,41 +117,104 @@ export function VideoView(props: VideoViewProps) {
     });
   });
 
+  const silent = () => props.muted || props.volume === 0;
+  const playLabel = () =>
+    ended()
+      ? t("mediaViewer.replay")
+      : playing()
+        ? t("mediaViewer.pause")
+        : t("mediaViewer.play");
+
   return (
     <div class="media-viewer__video eden-flex-col">
-      {/* biome-ignore lint/a11y/useMediaCaption: local video files do not come with caption tracks. */}
-      <video
-        ref={video}
-        class="media-viewer__video-element"
-        src={props.url}
-        autoplay
-        playsinline
-        onClick={() => controls.togglePlay()}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
-        onLoadedMetadata={updateDuration}
-        onDurationChange={updateDuration}
-        onVolumeChange={(event) => {
-          setVolume(event.currentTarget.volume);
-          setMuted(event.currentTarget.muted);
-        }}
-        onError={() => props.onError(props.url)}
-      />
+      <div class="media-viewer__video-frame">
+        {/* biome-ignore lint/a11y/useMediaCaption: local video files do not come with caption tracks. */}
+        <video
+          ref={video}
+          class="media-viewer__video-element"
+          src={props.url}
+          autoplay
+          playsinline
+          onClick={handleClick}
+          onDblClick={cancelClick}
+          onPlay={() => {
+            setEnded(false);
+            updatePlaying(true);
+          }}
+          onPause={() => {
+            setBuffering(false);
+            updatePlaying(false);
+          }}
+          onEnded={() => {
+            setEnded(true);
+            updatePlaying(false);
+          }}
+          onWaiting={() => setBuffering(true)}
+          onStalled={(event) => {
+            if (!event.currentTarget.paused) setBuffering(true);
+          }}
+          onPlaying={() => setBuffering(false)}
+          onCanPlay={() => setBuffering(false)}
+          onSeeked={() => setBuffering(false)}
+          onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+          onLoadedMetadata={(event) => {
+            const element = event.currentTarget;
+            setAudioOnly(element.videoWidth === 0 && element.videoHeight === 0);
+            updateDuration();
+          }}
+          onDurationChange={updateDuration}
+          onError={(event) => {
+            const code = event.currentTarget.error?.code;
+            props.onError(
+              props.url,
+              code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+                ? "unsupported"
+                : "damaged",
+            );
+          }}
+        />
+        <Switch>
+          <Match when={ended() && !props.loop}>
+            <button
+              type="button"
+              class="media-viewer__overlay-action eden-btn eden-btn-secondary eden-shadow-md"
+              onClick={() => controls.togglePlay()}
+            >
+              <FiRotateCcw />
+              {t("mediaViewer.replay")}
+            </button>
+          </Match>
+          <Match when={audioOnly()}>
+            <div class="media-viewer__audio-only eden-flex-col eden-items-center eden-gap-sm">
+              <FiMusic size={48} />
+              <span class="eden-text-sm">{t("mediaViewer.noPicture")}</span>
+            </div>
+          </Match>
+        </Switch>
+        <Show when={showSpinner()}>
+          <div
+            class="media-viewer__spinner eden-spinner"
+            role="status"
+            aria-label={t("mediaViewer.buffering")}
+          />
+        </Show>
+      </div>
       <div class="media-viewer__controls eden-flex eden-items-center eden-gap-sm eden-p-xs eden-surface-secondary">
         <button
           type="button"
           class="eden-btn eden-btn-ghost eden-btn-square"
-          aria-label={
-            playing() ? t("mediaViewer.pause") : t("mediaViewer.play")
-          }
-          title={playing() ? t("mediaViewer.pause") : t("mediaViewer.play")}
+          aria-label={playLabel()}
+          title={playLabel()}
           onClick={() => controls.togglePlay()}
         >
-          <Show when={playing()} fallback={<FiPlay />}>
-            <FiPause />
-          </Show>
+          <Switch fallback={<FiPlay />}>
+            <Match when={ended()}>
+              <FiRotateCcw />
+            </Match>
+            <Match when={playing()}>
+              <FiPause />
+            </Match>
+          </Switch>
         </button>
         <span class="media-viewer__time eden-text-sm">
           {formatTime(time())}
@@ -113,6 +223,7 @@ export function VideoView(props: VideoViewProps) {
           type="range"
           class="eden-range-input"
           aria-label={t("mediaViewer.seek")}
+          aria-valuetext={`${formatTime(time())} / ${formatTime(duration())}`}
           min="0"
           max={duration()}
           step="0.1"
@@ -128,11 +239,24 @@ export function VideoView(props: VideoViewProps) {
         <button
           type="button"
           class="eden-btn eden-btn-ghost eden-btn-square"
-          aria-label={muted() ? t("mediaViewer.unmute") : t("mediaViewer.mute")}
-          title={muted() ? t("mediaViewer.unmute") : t("mediaViewer.mute")}
-          onClick={() => controls.toggleMute()}
+          classList={{ "media-viewer__toggle--on": props.loop }}
+          aria-label={t("mediaViewer.loop")}
+          aria-pressed={props.loop}
+          title={t("mediaViewer.loop")}
+          onClick={() => props.onToggleLoop()}
         >
-          <Show when={muted() || volume() === 0} fallback={<FiVolume2 />}>
+          <FiRepeat />
+        </button>
+        <button
+          type="button"
+          class="eden-btn eden-btn-ghost eden-btn-square"
+          aria-label={
+            silent() ? t("mediaViewer.unmute") : t("mediaViewer.mute")
+          }
+          title={silent() ? t("mediaViewer.unmute") : t("mediaViewer.mute")}
+          onClick={() => props.onToggleMute()}
+        >
+          <Show when={silent()} fallback={<FiVolume2 />}>
             <FiVolumeX />
           </Show>
         </button>
@@ -143,13 +267,10 @@ export function VideoView(props: VideoViewProps) {
           min="0"
           max="1"
           step="0.05"
-          value={muted() ? 0 : volume()}
-          onInput={(event) => {
-            if (!video) return;
-            video.volume = Number(event.currentTarget.value);
-            if (video.volume > 0) audibleVolume = video.volume;
-            video.muted = video.volume === 0;
-          }}
+          value={props.muted ? 0 : props.volume}
+          onInput={(event) =>
+            props.onVolumeInput(Number(event.currentTarget.value))
+          }
         />
       </div>
     </div>

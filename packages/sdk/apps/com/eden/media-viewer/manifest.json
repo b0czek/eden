@@ -27,11 +27,12 @@
     "movable": true,
     "showTitle": true
   },
-  "permissions": ["fs/read"],
+  "permissions": ["fs/read", "fs/write", "db/rw", "volume/read"],
   "fileHandlers": [
     {
       "name": "Images",
       "extensions": [
+        "apng",
         "jpg",
         "jpeg",
         "png",
@@ -43,6 +44,7 @@
         "ico"
       ],
       "mimeTypes": [
+        "image/apng",
         "image/jpeg",
         "image/png",
         "image/gif",

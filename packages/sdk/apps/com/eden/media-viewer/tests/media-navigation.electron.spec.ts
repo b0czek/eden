@@ -57,7 +57,7 @@ function shown(host: Host) {
       const video = document.querySelector(".media-viewer__video video");
       return {
         title: document.getElementById("eden-app-frame-title-text")?.textContent ?? null,
-        position: document.querySelector(".media-viewer__position")?.textContent ?? null,
+        position: document.querySelector(".media-viewer__position")?.textContent || null,
         failed: document.querySelector(".media-viewer__failure") !== null,
         image: image && image.complete && image.naturalWidth > 0
           ? { src: image.src, width: image.naturalWidth }
@@ -126,10 +126,23 @@ test.describe
       await fs.writeFile(path.join(mixed, "3.png"), PHOTO);
       await fs.writeFile(path.join(mixed, "4.png"), PHOTO);
       await fs.mkdir(path.join(mixed, "Trip.mov"));
+
+      for (const [folder, files] of Object.entries({
+        Volume: { "a.webm": CLIP, "b.webm": CLIP },
+        Sizes: { "small.png": PHOTO },
+        Bin: { "1.png": PHOTO, "2.png": PHOTO, "3.png": PHOTO },
+        Watch: { "1.png": PHOTO, ".hidden.png": PHOTO, "._1.png": PHOTO },
+        Raw: { snapshot: PHOTO },
+      })) {
+        await fs.mkdir(path.join(home, folder));
+        for (const [name, data] of Object.entries(files))
+          await fs.writeFile(path.join(home, folder, name), data);
+      }
     });
 
     test("opens a picture, steps through the folder, and releases files", async () => {
       const host = getHost();
+
       await openFile(host, "/Media/01 photo.png");
 
       await expect
@@ -236,6 +249,18 @@ test.describe
         shellFullscreen: false,
       });
 
+      // Loop the short clip so it keeps playing while the controls hide.
+      await press(host, "L");
+      await host.evaluateApp(APP_ID, `document.querySelector("video").play()`);
+      await expect
+        .poll(() =>
+          host.evaluateApp(
+            APP_ID,
+            `(() => { const video = document.querySelector("video"); return video.loop && !video.paused; })()`,
+          ),
+        )
+        .toBe(true);
+
       // F fills the app's own view; the system window does not change.
       await press(host, "F");
       await expect.poll(fullscreen).toMatchObject({
@@ -244,10 +269,29 @@ test.describe
         fillsView: true,
         shellFullscreen: false,
       });
-      // Without pointer movement, the controls hide.
+      // Without input, the controls hide while the video plays.
       await expect
         .poll(fullscreen, { timeout: 10_000 })
         .toMatchObject({ idle: true, controlsVisible: false });
+
+      // Any key shows them again.
+      await press(host, "Shift");
+      await expect
+        .poll(fullscreen)
+        .toMatchObject({ idle: false, controlsVisible: true });
+
+      // They stay visible while the video is paused.
+      await press(host, "Space");
+      await expect
+        .poll(() =>
+          host.evaluateApp(APP_ID, `document.querySelector("video").paused`),
+        )
+        .toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 3500));
+      expect(await fullscreen()).toMatchObject({
+        idle: false,
+        controlsVisible: true,
+      });
 
       await press(host, "Escape");
       await expect.poll(fullscreen).toMatchObject({
@@ -256,6 +300,7 @@ test.describe
         controlsVisible: true,
         shellFullscreen: false,
       });
+      await press(host, "L");
     });
 
     test("skips folders, broken pictures, and removed files", async () => {
@@ -302,5 +347,161 @@ test.describe
         title: "4.png",
         failed: false,
       });
+    });
+
+    test("keeps the volume across videos and saves it", async () => {
+      const host = getHost();
+      await openFile(host, "/Volume/a.webm");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "a.webm", video: { width: 32 } });
+      await host.evaluateApp(
+        APP_ID,
+        `(() => {
+          const slider = document.querySelector(".media-viewer__volume");
+          slider.value = "0.4";
+          slider.dispatchEvent(new Event("input", { bubbles: true }));
+        })()`,
+      );
+      await press(host, "PageDown");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "b.webm", video: { width: 32 } });
+      const volume = () =>
+        host.evaluateApp(
+          APP_ID,
+          `(() => { const video = document.querySelector("video"); return { volume: video.volume, muted: video.muted }; })()`,
+        );
+      expect(await volume()).toEqual({ volume: 0.4, muted: false });
+
+      // M mutes; unmuting restores the volume.
+      await press(host, "M");
+      await expect.poll(volume).toEqual({ volume: 0.4, muted: true });
+      await expect
+        .poll(() =>
+          host.evaluateApp(
+            APP_ID,
+            `Promise.all([
+              window.edenAPI.shellCommand("db/get", { key: "volume" }),
+              window.edenAPI.shellCommand("db/get", { key: "muted" }),
+            ]).then(([volume, muted]) => [volume.value, muted.value])`,
+          ),
+        )
+        .toEqual(["0.4", "true"]);
+      await press(host, "M");
+      await expect.poll(volume).toEqual({ volume: 0.4, muted: false });
+    });
+
+    test("switches between fit to window and actual size", async () => {
+      const host = getHost();
+      await openFile(host, "/Sizes/small.png");
+      const zoom = () =>
+        host.evaluateApp(
+          APP_ID,
+          `(() => {
+            const toggle = document.querySelector(".media-viewer__actual-size");
+            return {
+              zoom: document.querySelector(".media-viewer__zoom")?.textContent ?? null,
+              actual: toggle?.getAttribute("aria-pressed") ?? null,
+            };
+          })()`,
+        );
+      // A small picture starts at its natural size.
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "small.png", image: { width: 40 } });
+      expect(await zoom()).toEqual({ zoom: "100%", actual: "true" });
+
+      await press(host, "0");
+      await expect
+        .poll(async () => {
+          const { zoom: label, actual } = (await zoom()) as {
+            zoom: string;
+            actual: string;
+          };
+          return { larger: Number.parseInt(label, 10) > 100, actual };
+        })
+        .toEqual({ larger: true, actual: "false" });
+
+      await press(host, "1");
+      await expect.poll(zoom).toEqual({ zoom: "100%", actual: "true" });
+      await host.evaluateApp(
+        APP_ID,
+        `document.querySelector(".media-viewer__actual-size").click()`,
+      );
+      await expect.poll(zoom).not.toEqual({ zoom: "100%", actual: "true" });
+    });
+
+    test("moves the shown file to Trash and shows the next one", async () => {
+      const host = getHost();
+      const bin = path.join(host.homeDirectory, "Bin");
+      await openFile(host, "/Bin/2.png");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "2.png", position: "2 of 3" });
+
+      await press(host, "Delete");
+      await expect
+        .poll(() =>
+          host.evaluateApp(
+            APP_ID,
+            `document.querySelector('[aria-modal="true"]')?.textContent ?? ""`,
+          ),
+        )
+        .toContain("2.png");
+      await host.evaluateApp(
+        APP_ID,
+        `document.querySelector('[aria-modal="true"] .eden-btn-danger').click()`,
+      );
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "3.png", position: "2 of 2" });
+      expect((await fs.readdir(bin)).sort()).toEqual(["1.png", "3.png"]);
+    });
+
+    test("follows folder changes and opens files by content", async () => {
+      const host = getHost();
+      const watched = path.join(host.homeDirectory, "Watch");
+      await openFile(host, "/Watch/1.png");
+      // Hidden files and sidecars are not listed.
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({
+          title: "1.png",
+          position: null,
+          image: { width: 40 },
+        });
+
+      await fs.writeFile(path.join(watched, "2.png"), PHOTO);
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "1.png", position: "1 of 2" });
+
+      // When the shown file goes away, the viewer says so and can still move on.
+      await fs.rm(path.join(watched, "1.png"));
+      await expect
+        .poll(
+          () =>
+            host.evaluateApp(
+              APP_ID,
+              `document.querySelector(".media-viewer__removed")?.textContent ?? null`,
+            ),
+          { timeout: 15_000 },
+        )
+        .toContain("1.png");
+      await press(host, "Right");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({ title: "2.png", image: { width: 40 } });
+
+      // A picture without an extension opens from its detected type.
+      await openFile(host, "/Raw/snapshot");
+      await expect
+        .poll(() => shown(host), { timeout: 15_000 })
+        .toMatchObject({
+          title: "snapshot",
+          failed: false,
+          image: { src: expect.stringMatching(/^eden-file:/), width: 40 },
+        });
     });
   });

@@ -3,6 +3,7 @@ import type { FilesystemLocation } from "@edenapp/types";
 export type MediaKind = "image" | "video";
 
 export const IMAGE_EXTENSIONS = [
+  "apng",
   "jpg",
   "jpeg",
   "png",
@@ -60,16 +61,63 @@ const collator = new Intl.Collator(undefined, {
   sensitivity: "base",
 });
 
+/** Media kind of a detected content type, for files without a known extension. */
+export function getMediaKindFromType(
+  contentType: string | null | undefined,
+): MediaKind | undefined {
+  const type = contentType?.toLowerCase().split(";")[0].trim() ?? "";
+  if (type.startsWith("image/")) return "image";
+  if (type.startsWith("video/")) return "video";
+  return undefined;
+}
+
+/** Hidden files start with a dot, including `._` resource fork sidecars. */
+export function isHiddenName(name: string): boolean {
+  return name.startsWith(".");
+}
+
 /** Sorts file names the way people count: "2.png" comes before "10.png". */
 export function compareFileNames(a: string, b: string): number {
   return collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
-/** Supported media names from a directory listing, in natural order. */
-export function listMediaFiles(names: readonly string[]): string[] {
+/**
+ * Supported media names from a directory listing, in natural order. Hidden
+ * files are left out unless the opened file is hidden. The opened file is
+ * always kept, also when only its content identifies it as media.
+ */
+export function listMediaFiles(
+  names: readonly string[],
+  opened?: string,
+): string[] {
+  const showHidden = opened !== undefined && isHiddenName(opened);
   return names
-    .filter((name) => getMediaKind(name) !== undefined)
+    .filter(
+      (name) =>
+        name === opened ||
+        (getMediaKind(name) !== undefined &&
+          (showHidden ? !name.startsWith("._") : !isHiddenName(name))),
+    )
     .sort(compareFileNames);
+}
+
+/**
+ * The name `delta` places after `name` in a sorted listing. When `name` is
+ * not in the listing, for example after it was removed, the neighbours are
+ * found from its sort position.
+ */
+export function neighbour(
+  names: readonly string[],
+  name: string,
+  delta: number,
+): string | undefined {
+  const index = names.indexOf(name);
+  if (index >= 0) return names[index + delta];
+  const after = names.findIndex(
+    (candidate) => compareFileNames(candidate, name) > 0,
+  );
+  const insertion = after < 0 ? names.length : after;
+  return names[delta > 0 ? insertion + delta - 1 : insertion + delta];
 }
 
 export function sameLocation(
@@ -106,4 +154,8 @@ export function seekTarget(
 ): number | undefined {
   if (!Number.isFinite(duration) || duration <= 0) return undefined;
   return Math.min(duration, Math.max(0, current + delta));
+}
+
+export function clampVolume(volume: number): number {
+  return Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
 }

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampVolume,
   formatTime,
   getMediaKind,
+  getMediaKindFromType,
   getParentPath,
   joinPath,
   listMediaFiles,
+  neighbour,
   sameLocation,
   seekTarget,
 } from "./media";
@@ -65,5 +68,42 @@ describe("media files", () => {
     expect(seekTarget(0, 5, Number.NaN)).toBeUndefined();
     expect(seekTarget(0, 5, Number.POSITIVE_INFINITY)).toBeUndefined();
     expect(seekTarget(0, 5, 0)).toBeUndefined();
+  });
+
+  it("finds the kind of files without a known extension from their type", () => {
+    expect(getMediaKind("photo.apng")).toBe("image");
+    expect(getMediaKindFromType("image/png")).toBe("image");
+    expect(getMediaKindFromType("video/webm; codecs=vp8")).toBe("video");
+    expect(getMediaKindFromType("application/octet-stream")).toBeUndefined();
+    expect(getMediaKindFromType(null)).toBeUndefined();
+  });
+
+  it("leaves out hidden files and sidecars unless a hidden file is open", () => {
+    const names = ["b.png", ".hidden.png", "._b.png", "a.png", "notes"];
+    expect(listMediaFiles(names)).toEqual(["a.png", "b.png"]);
+    expect(listMediaFiles(names, "notes")).toEqual(["a.png", "b.png", "notes"]);
+    expect(listMediaFiles(names, ".hidden.png")).toEqual([
+      ".hidden.png",
+      "a.png",
+      "b.png",
+    ]);
+    expect(listMediaFiles(names, "._b.png")).toContain("._b.png");
+  });
+
+  it("finds neighbours, also of a file that is no longer listed", () => {
+    const names = ["1.png", "3.png", "5.png"];
+    expect(neighbour(names, "3.png", 1)).toBe("5.png");
+    expect(neighbour(names, "3.png", -1)).toBe("1.png");
+    expect(neighbour(names, "5.png", 1)).toBeUndefined();
+    expect(neighbour(names, "4.png", 1)).toBe("5.png");
+    expect(neighbour(names, "4.png", -1)).toBe("3.png");
+    expect(neighbour(names, "9.png", 1)).toBeUndefined();
+    expect(neighbour(names, "0.png", -1)).toBeUndefined();
+  });
+
+  it("keeps volumes between silent and full", () => {
+    expect(clampVolume(1.2)).toBe(1);
+    expect(clampVolume(-0.1)).toBe(0);
+    expect(clampVolume(0.30000000000000004)).toBe(0.3);
   });
 });
