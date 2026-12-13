@@ -101,7 +101,8 @@ body,
 
 .media-viewer__nav {
   top: 50%;
-  transform: translateY(-50%);
+  /* `translate`, not `transform`: edencss buttons reset `transform` on hover, press, and disable. */
+  translate: 0 -50%;
 }
 
 .media-viewer__nav--previous {
