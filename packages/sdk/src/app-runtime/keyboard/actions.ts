@@ -78,13 +78,29 @@ const getControlSelection = (
   }
 };
 
+/** The range an edit applies to: the whole value when the field is to be
+ * entered anew, otherwise its selection. */
+const getEditRange = (
+  autodetection: KeyboardAutodetectionController,
+  element: HTMLInputElement | HTMLTextAreaElement,
+): { start: number; end: number; supportsRangeText: boolean } => {
+  const selection = getControlSelection(element);
+  return autodetection.takeValueReplacement(element)
+    ? { ...selection, start: 0, end: element.value.length }
+    : selection;
+};
+
 const applyTextToControl = (
+  autodetection: KeyboardAutodetectionController,
   element: HTMLInputElement | HTMLTextAreaElement,
   text: string,
 ): void => {
   focusEditableElement(element);
 
-  const { start, end, supportsRangeText } = getControlSelection(element);
+  const { start, end, supportsRangeText } = getEditRange(
+    autodetection,
+    element,
+  );
 
   if (supportsRangeText) {
     element.setRangeText(text, start, end, "end");
@@ -100,11 +116,15 @@ const applyTextToControl = (
 };
 
 const applyBackspaceToControl = (
+  autodetection: KeyboardAutodetectionController,
   element: HTMLInputElement | HTMLTextAreaElement,
 ): void => {
   focusEditableElement(element);
 
-  const { start, end, supportsRangeText } = getControlSelection(element);
+  const { start, end, supportsRangeText } = getEditRange(
+    autodetection,
+    element,
+  );
 
   if (supportsRangeText && start !== end) {
     element.setRangeText("", start, end, "end");
@@ -216,16 +236,16 @@ export const createKeyboardActionController = (
     ) {
       switch (action.type) {
         case "insertText":
-          applyTextToControl(element, action.text);
+          applyTextToControl(autodetection, element, action.text);
           autodetection.scheduleFocusStateRefresh();
           return true;
         case "backspace":
-          applyBackspaceToControl(element);
+          applyBackspaceToControl(autodetection, element);
           autodetection.scheduleFocusStateRefresh();
           return true;
         case "enter":
           if (element instanceof HTMLTextAreaElement) {
-            applyTextToControl(element, "\n");
+            applyTextToControl(autodetection, element, "\n");
           } else {
             focusEditableElement(element);
             dispatchKeyboardEvent(element, "Enter", "keydown");

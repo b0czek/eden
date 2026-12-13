@@ -225,6 +225,41 @@ test.describe
         })
         .toBe(false);
     });
+
+    test("replaces a number field's value with the first key after focus", async () => {
+      const host = getHost();
+      const pages = host.electronApp?.context().pages() ?? [];
+      const page = pages.find((candidate) => candidate.url().includes(APP_ID));
+      const keyboard = pages.find((candidate) =>
+        candidate.url().includes("keyboard-ui/index.html"),
+      );
+      if (!page || !keyboard)
+        throw new Error("Keyboard or target view unavailable");
+      const key = (name: string) =>
+        keyboard.locator(`[data-skbtn="${name}"]`).click();
+
+      const decimal = page.locator("#decimal-input");
+      await decimal.click();
+      await expect(keyboard.locator('[data-skbtn="7"]')).toBeVisible();
+      await key("7");
+      await key("5");
+      await expect(decimal).toHaveValue("75");
+
+      // A tap in the field places the caret: keys no longer replace.
+      await decimal.click();
+      await key("1");
+      await expect(decimal).toHaveValue(/^(175|715|751)$/);
+
+      const number = page.locator("#number-input");
+      await number.evaluate((element: HTMLInputElement) => {
+        element.value = "30";
+      });
+      await number.focus();
+      await key("4");
+      await expect(number).toHaveValue("4");
+      await key("2");
+      await expect(number).toHaveValue("42");
+    });
   });
 
 test.describe("keyboard with an interface scale set at startup", () => {

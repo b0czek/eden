@@ -2,6 +2,7 @@ import type {
   EdenKeyboardFocusState,
   EdenKeyboardTarget,
 } from "@edenapp/types";
+import { calculateKeyboardLayout } from "../../desktop/keyboard/geometry";
 import { getDeepActiveElement } from "./composed-tree";
 import {
   type EditableElement,
@@ -29,8 +30,19 @@ export interface KeyboardAutodetectionController {
   restoreActiveContentEditableSelection(): RestoredContentEditableSelection | null;
   scheduleFocusStateRefresh(): void;
   setup(): void;
+  /** Whether the next edit of `element` replaces its whole value, as the
+   * first key in a number field just focused does. Answers once. */
+  takeValueReplacement(element: EditableElement): boolean;
   syncContentEditableSelection(): void;
 }
+
+/** A text control the keyboard edits with its number layout. */
+const usesNumberKeypad = (
+  element: EditableElement,
+): element is HTMLInputElement | HTMLTextAreaElement =>
+  (element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement) &&
+  calculateKeyboardLayout(getKeyboardTarget(element)) === "number";
 
 export const createKeyboardAutodetection = ({
   reportFocusState,
@@ -40,6 +52,7 @@ export const createKeyboardAutodetection = ({
   let keyboardSessionId = 0;
   let savedContentEditableRange: Range | null = null;
   let pendingRefreshFrame: number | null = null;
+  let replaceValueOf: EditableElement | null = null;
 
   const emitFocusState = (visible: boolean): void => {
     const payload: EdenKeyboardFocusState = {
@@ -125,6 +138,14 @@ export const createKeyboardAutodetection = ({
 
     if (!isSameElement) {
       keyboardSessionId += 1;
+      replaceValueOf = null;
+      if (usesNumberKeypad(element)) {
+        // A number field is entered anew, as on a calculator: the first key
+        // replaces the value shown. Selecting it shows that, and does the
+        // same for a hardware keyboard.
+        replaceValueOf = element;
+        element.select();
+      }
     }
 
     if (element instanceof HTMLElement && element.isContentEditable) {
@@ -142,6 +163,7 @@ export const createKeyboardAutodetection = ({
     activeEditableElement = null;
     activeKeyboardTarget = undefined;
     savedContentEditableRange = null;
+    replaceValueOf = null;
     emitFocusState(false);
   };
 
@@ -192,6 +214,12 @@ export const createKeyboardAutodetection = ({
 
       return { element, selection };
     };
+
+  const takeValueReplacement = (element: EditableElement): boolean => {
+    const replace = replaceValueOf === element;
+    replaceValueOf = null;
+    return replace;
+  };
 
   const setup = (): void => {
     const observedShadowRoots = new WeakSet<ShadowRoot>();
@@ -274,6 +302,42 @@ export const createKeyboardAutodetection = ({
       }
     };
 
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        // A tap in the field it already edits places the caret there, so
+        // keys insert at the caret from then on.
+        if (replaceValueOf && event.composedPath().includes(replaceValueOf)) {
+          replaceValueOf = null;
+        }
+      },
+      { capture: true },
+    );
+
+    document.addEventListener(
+      "input",
+      (event) => {
+        // Typing on a hardware keyboard replaced the selected value already.
+        if (replaceValueOf && event.composedPath().includes(replaceValueOf)) {
+          replaceValueOf = null;
+        }
+      },
+      { capture: true },
+    );
+
+    document.addEventListener(
+      "dragstart",
+      (event) => {
+        // The keyboard opening can move a number field under a press still
+        // held on it. That press must not drag the selected value away.
+        const editableElement = getEditableElementFromEvent(event);
+        if (editableElement && usesNumberKeypad(editableElement)) {
+          event.preventDefault();
+        }
+      },
+      { capture: true },
+    );
+
     document.addEventListener("focusin", handleFocusIn, { capture: true });
     document.addEventListener("focusout", handleFocusOut, { capture: true });
 
@@ -337,5 +401,6 @@ export const createKeyboardAutodetection = ({
     scheduleFocusStateRefresh,
     setup,
     syncContentEditableSelection,
+    takeValueReplacement,
   };
 };
