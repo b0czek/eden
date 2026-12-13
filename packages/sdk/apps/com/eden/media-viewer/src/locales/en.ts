@@ -23,6 +23,7 @@ export const en = {
     volume: "Volume",
     unsupported: "{name} is not a supported picture or video.",
     failedToOpen: "Could not open {name}.",
+    pickerUnavailable: "Could not open the file picker.",
     failedToDisplay:
       "Could not display {name}. The file may be damaged or use an unsupported format.",
   },

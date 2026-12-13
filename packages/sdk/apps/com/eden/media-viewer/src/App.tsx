@@ -247,6 +247,7 @@ const App: Component = () => {
       if (location) await openMedia(location);
     } catch (error) {
       console.warn("Failed to pick a media file", error);
+      pushWarning(t("mediaViewer.pickerUnavailable"));
     }
   };
 

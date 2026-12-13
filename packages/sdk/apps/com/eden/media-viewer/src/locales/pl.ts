@@ -23,6 +23,7 @@ export const pl = {
     volume: "Głośność",
     unsupported: "{name} nie jest obsługiwanym obrazem ani filmem.",
     failedToOpen: "Nie udało się otworzyć pliku {name}.",
+    pickerUnavailable: "Nie udało się otworzyć okna wyboru pliku.",
     failedToDisplay:
       "Nie udało się wyświetlić pliku {name}. Plik może być uszkodzony lub mieć nieobsługiwany format.",
   },
