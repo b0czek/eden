@@ -1,0 +1,25 @@
+{
+  "name": "com.eden.media-viewer",
+  "version": "0.18.4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@edenapp/babel": "workspace:*",
+    "@edenapp/client": "workspace:*",
+    "@edenapp/tablets": "workspace:*",
+    "solid-icons": "catalog:",
+    "solid-js": "catalog:"
+  },
+  "devDependencies": {
+    "@edenapp/types": "workspace:*",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-solid": "catalog:",
+    "vitest": "catalog:"
+  }
+}

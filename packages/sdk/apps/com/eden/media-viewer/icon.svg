@@ -1,0 +1,33 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="32" y1="4" x2="32" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FDFDFE"/>
+      <stop offset="1" stop-color="#E9EDF3"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="32" y1="13" x2="32" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7CC4F8"/>
+      <stop offset="1" stop-color="#3D8BE0"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="32" y1="28" x2="32" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4CC38A"/>
+      <stop offset="1" stop-color="#23955F"/>
+    </linearGradient>
+    <filter id="shadow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.2"/>
+    </filter>
+    <clipPath id="photo">
+      <rect x="11" y="13" width="42" height="32" rx="4"/>
+    </clipPath>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)"/>
+  <g filter="url(#shadow)">
+    <rect x="11" y="13" width="42" height="32" rx="4" fill="url(#sky)"/>
+    <g clip-path="url(#photo)">
+      <circle cx="42" cy="22" r="4" fill="#FFE27A"/>
+      <path d="M11 39l10-11 8 8 6-6 18 15H11v-6Z" fill="url(#hill)"/>
+    </g>
+    <rect x="11" y="13" width="42" height="32" rx="4" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/>
+  </g>
+  <circle cx="42" cy="46" r="10" fill="#E2453C"/>
+  <path d="M39.5 41.5v9l7.5-4.5-7.5-4.5Z" fill="white"/>
+</svg>

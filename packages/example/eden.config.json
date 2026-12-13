@@ -55,6 +55,10 @@
     {
       "id": "com.eden.pdf-viewer",
       "source": "builtin"
+    },
+    {
+      "id": "com.eden.media-viewer",
+      "source": "builtin"
     }
   ],
   "settings": {
