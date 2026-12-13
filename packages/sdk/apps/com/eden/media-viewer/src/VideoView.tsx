@@ -1,7 +1,7 @@
 import { FiPause, FiPlay, FiVolume2, FiVolumeX } from "solid-icons/fi";
-import { createSignal, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "./i18n";
-import { formatTime } from "./media";
+import { formatTime, seekTarget } from "./media";
 
 export interface VideoControls {
   togglePlay(): void;
@@ -12,7 +12,7 @@ export interface VideoControls {
 interface VideoViewProps {
   url: string;
   ref: (controls: VideoControls) => void;
-  onError: () => void;
+  onError: (url: string) => void;
 }
 
 export function VideoView(props: VideoViewProps) {
@@ -22,6 +22,8 @@ export function VideoView(props: VideoViewProps) {
   const [duration, setDuration] = createSignal(0);
   const [volume, setVolume] = createSignal(1);
   const [muted, setMuted] = createSignal(false);
+  // The volume that unmuting restores.
+  let audibleVolume = 1;
 
   const updateDuration = () => {
     if (!video) return;
@@ -43,18 +45,30 @@ export function VideoView(props: VideoViewProps) {
     },
     seekBy: (seconds) => {
       if (!video) return;
-      const end = duration() || video.duration || 0;
-      video.currentTime = Math.min(
-        end,
-        Math.max(0, video.currentTime + seconds),
-      );
+      const time = seekTarget(video.currentTime, seconds, duration());
+      if (time !== undefined) video.currentTime = time;
     },
     toggleMute: () => {
-      if (video) video.muted = !video.muted;
+      if (!video) return;
+      if (video.muted || video.volume === 0) {
+        if (video.volume === 0) video.volume = audibleVolume;
+        video.muted = false;
+      } else {
+        video.muted = true;
+      }
     },
   };
 
-  onMount(() => props.ref(controls));
+  onMount(() => {
+    props.ref(controls);
+    onCleanup(() => {
+      // Stop loading before the app closes the file handle.
+      if (!video) return;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    });
+  });
 
   return (
     <div class="media-viewer__video eden-flex-col">
@@ -76,7 +90,7 @@ export function VideoView(props: VideoViewProps) {
           setVolume(event.currentTarget.volume);
           setMuted(event.currentTarget.muted);
         }}
-        onError={() => props.onError()}
+        onError={() => props.onError(props.url)}
       />
       <div class="media-viewer__controls eden-flex eden-items-center eden-gap-sm eden-p-xs eden-surface-secondary">
         <button
@@ -133,6 +147,7 @@ export function VideoView(props: VideoViewProps) {
           onInput={(event) => {
             if (!video) return;
             video.volume = Number(event.currentTarget.value);
+            if (video.volume > 0) audibleVolume = video.volume;
             video.muted = video.volume === 0;
           }}
         />

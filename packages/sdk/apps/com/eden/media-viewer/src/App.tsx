@@ -37,11 +37,16 @@ import {
   joinPath,
   listMediaFiles,
   type MediaKind,
+  sameLocation,
   VIDEO_EXTENSIONS,
 } from "./media";
 import { type VideoControls, VideoView } from "./VideoView";
 
 const SEEK_SECONDS = 5;
+/** Time without pointer movement before full screen hides the controls. */
+const IDLE_MS = 2500;
+/** Number of folder entries checked at the same time. */
+const STAT_BATCH = 16;
 
 interface OpenMedia {
   location: FilesystemLocation;
@@ -86,28 +91,42 @@ function closeHandle(handle: FilesystemHandle) {
 }
 
 const App: Component = () => {
-  let root: HTMLElement | undefined;
   const [media, setMedia] = createSignal<OpenMedia>();
-  const [failed, setFailed] = createSignal(false);
+  // The stream URL that could not be displayed.
+  const [failedUrl, setFailedUrl] = createSignal<string>();
+  const failed = () => {
+    const url = media()?.url;
+    return url !== undefined && failedUrl() === url;
+  };
   const [folder, setFolder] = createSignal<Folder>();
   const [fullscreen, setFullscreen] = createSignal(false);
+  const [idle, setIdle] = createSignal(false);
+  let idleTimer: number | undefined;
   const [imageControls, setImageControls] = createSignal<ImageControls>();
   const [videoControls, setVideoControls] = createSignal<VideoControls>();
   // The location that is shown, or that is opening.
   let target: FilesystemLocation | undefined;
   let loadVersion = 0;
   let disposed = false;
+  // Folder entries already known to be files or not, for one folder.
+  let entryKinds = { key: "", isFile: new Map<string, boolean>() };
+
+  const isListedFolder = (
+    listed: Folder | undefined,
+    location: FilesystemLocation | undefined,
+  ): listed is Folder =>
+    listed !== undefined &&
+    location !== undefined &&
+    sameLocation(listed, {
+      volume: location.volume,
+      path: getParentPath(location.path),
+    });
 
   // Position of the shown file in its folder; total is 0 until it is listed.
   const position = createMemo(() => {
     const current = media();
     const listed = folder();
-    if (
-      !current ||
-      !listed ||
-      listed.volume !== current.location.volume ||
-      listed.path !== getParentPath(current.location.path)
-    )
+    if (!current || !isListedFolder(listed, current.location))
       return { index: -1, total: 0 };
     return {
       index: listed.names.indexOf(current.name),
@@ -115,28 +134,57 @@ const App: Component = () => {
     };
   });
 
+  /** Lists the media files of a folder. Directories are left out. */
+  const listFolder = async (volume: string, path: string) => {
+    const key = JSON.stringify([volume, path]);
+    if (entryKinds.key !== key)
+      entryKinds = { key, isFile: new Map<string, boolean>() };
+    const known = entryKinds.isFile;
+    const names = listMediaFiles(await eden.fs.readdir({ volume, path }));
+    const unknown = names.filter((name) => !known.has(name));
+    for (let index = 0; index < unknown.length; index += STAT_BATCH) {
+      await Promise.all(
+        unknown.slice(index, index + STAT_BATCH).map(async (name) => {
+          try {
+            const stats = await eden.fs.stat({
+              volume,
+              path: joinPath(path, name),
+            });
+            known.set(name, stats.isFile);
+          } catch {
+            // The entry may have been removed; check it again next time.
+          }
+        }),
+      );
+    }
+    return names.filter((name) => known.get(name) === true);
+  };
+
   const loadFolder = async (location: FilesystemLocation, version: number) => {
     const path = getParentPath(location.path);
     const name = getFileName(location.path);
-    const listed = folder();
-    if (
-      listed?.volume === location.volume &&
-      listed.path === path &&
-      listed.names.includes(name)
-    )
-      return;
     let names: string[];
     try {
-      names = listMediaFiles(
-        await eden.fs.readdir({ volume: location.volume, path }),
-      );
+      names = await listFolder(location.volume, path);
     } catch (error) {
       console.warn("Failed to list media folder", error);
       names = [];
     }
     if (version !== loadVersion) return;
-    if (!names.includes(name)) names = [name];
+    if (!names.includes(name)) names = listMediaFiles([...names, name]);
     setFolder({ volume: location.volume, path, names });
+  };
+
+  /** Removes a file that could not be opened from the folder listing. */
+  const forgetFile = (location: FilesystemLocation) => {
+    const listed = folder();
+    if (!isListedFolder(listed, location)) return;
+    const name = getFileName(location.path);
+    entryKinds.isFile.delete(name);
+    setFolder({
+      ...listed,
+      names: listed.names.filter((candidate) => candidate !== name),
+    });
   };
 
   const openMedia = async (location: FilesystemLocation) => {
@@ -158,7 +206,6 @@ const App: Component = () => {
         return;
       }
       const previous = media();
-      setFailed(false);
       setMedia({ location, name, kind, url, handle });
       showTitle(name);
       if (previous) closeHandle(previous.handle);
@@ -166,6 +213,7 @@ const App: Component = () => {
       if (handle) closeHandle(handle);
       if (version !== loadVersion) return;
       target = media()?.location;
+      forgetFile(location);
       console.warn("Failed to open media file", error);
       pushWarning(t("mediaViewer.failedToOpen", { name }));
       return;
@@ -175,7 +223,7 @@ const App: Component = () => {
 
   const step = (delta: number) => {
     const listed = folder();
-    if (!target || !listed) return;
+    if (!isListedFolder(listed, target) || !target) return;
     const index = listed.names.indexOf(getFileName(target.path));
     const next = listed.names[index + delta];
     if (index < 0 || !next) return;
@@ -202,20 +250,26 @@ const App: Component = () => {
     }
   };
 
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
-    } else {
-      void root?.requestFullscreen().catch((error) => {
-        console.warn("Failed to enter full screen", error);
-      });
-    }
+  const wake = () => {
+    setIdle(false);
+    window.clearTimeout(idleTimer);
+    if (fullscreen())
+      idleTimer = window.setTimeout(() => setIdle(true), IDLE_MS);
   };
 
-  const handleDisplayError = () => {
+  // Full screen fills the app's own view and hides the app's controls.
+  const setFullscreenMode = (enabled: boolean) => {
+    setFullscreen(enabled && media() !== undefined);
+    wake();
+  };
+  const toggleFullscreen = () => setFullscreenMode(!fullscreen());
+
+  // A view reports the URL it failed on, so an error from a view that was
+  // replaced is not shown for the new file.
+  const handleDisplayError = (url: string) => {
     const current = media();
-    if (!current) return;
-    setFailed(true);
+    if (!current || current.url !== url) return;
+    setFailedUrl(url);
     pushWarning(t("mediaViewer.failedToDisplay", { name: current.name }));
   };
 
@@ -264,6 +318,9 @@ const App: Component = () => {
       case "f":
       case "F":
         return run(toggleFullscreen);
+      case "Escape":
+        if (fullscreen()) run(() => setFullscreenMode(false));
+        return;
       case " ":
         if (video) run(() => video.togglePlay());
         return;
@@ -292,10 +349,6 @@ const App: Component = () => {
     if (!data.isDirectory && data.location.path) void openMedia(data.location);
   };
 
-  const handleFullscreenChange = () => {
-    setFullscreen(document.fullscreenElement === root);
-  };
-
   onMount(() => {
     void initLocale();
 
@@ -304,13 +357,12 @@ const App: Component = () => {
 
     void eden.file.subscribe("opened", handleFileOpened);
     window.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
 
     onCleanup(() => {
       disposed = true;
       void eden.file.unsubscribe("opened", handleFileOpened);
       window.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.clearTimeout(idleTimer);
       const current = media();
       if (current) closeHandle(current.handle);
     });
@@ -322,9 +374,13 @@ const App: Component = () => {
 
   return (
     <main
-      ref={root}
       class="media-viewer eden-flex-col"
-      classList={{ "media-viewer--fullscreen": fullscreen() }}
+      classList={{
+        "media-viewer--fullscreen": fullscreen(),
+        "media-viewer--idle": fullscreen() && idle(),
+      }}
+      onPointerMove={wake}
+      onPointerDown={wake}
     >
       <Show when={!fullscreen()}>
         <header class="media-viewer__toolbar eden-flex eden-items-center eden-gap-xs eden-p-xs">
@@ -432,7 +488,7 @@ const App: Component = () => {
             </div>
           </Match>
           <Match when={failed()}>
-            <div class="media-viewer__message eden-flex-col eden-items-center eden-gap-md eden-p-lg">
+            <div class="media-viewer__message media-viewer__failure eden-flex-col eden-items-center eden-gap-md eden-p-lg">
               <FiImage size={48} class="eden-text-tertiary" />
               <p class="eden-text-secondary">
                 {t("mediaViewer.failedToDisplay", {

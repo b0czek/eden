@@ -5,6 +5,8 @@ import {
   getParentPath,
   joinPath,
   listMediaFiles,
+  sameLocation,
+  seekTarget,
 } from "./media";
 
 describe("media files", () => {
@@ -43,5 +45,25 @@ describe("media files", () => {
     expect(formatTime(65.9)).toBe("1:05");
     expect(formatTime(3725)).toBe("1:02:05");
     expect(formatTime(Number.NaN)).toBe("0:00");
+  });
+
+  it("compares locations by volume and path", () => {
+    const home = { volume: "home", path: "/Pictures" };
+    expect(sameLocation(home, { volume: "home", path: "/Pictures" })).toBe(
+      true,
+    );
+    expect(sameLocation(home, { volume: "usb", path: "/Pictures" })).toBe(
+      false,
+    );
+    expect(sameLocation(home, undefined)).toBe(false);
+  });
+
+  it("keeps seeks within a video of known length", () => {
+    expect(seekTarget(10, 5, 60)).toBe(15);
+    expect(seekTarget(58, 5, 60)).toBe(60);
+    expect(seekTarget(2, -5, 60)).toBe(0);
+    expect(seekTarget(0, 5, Number.NaN)).toBeUndefined();
+    expect(seekTarget(0, 5, Number.POSITIVE_INFINITY)).toBeUndefined();
+    expect(seekTarget(0, 5, 0)).toBeUndefined();
   });
 });

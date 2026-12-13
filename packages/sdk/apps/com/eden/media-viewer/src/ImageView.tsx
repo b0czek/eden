@@ -23,11 +23,12 @@ interface ImageViewProps {
   url: string;
   name: string;
   ref: (controls: ImageControls) => void;
-  onError: () => void;
+  onError: (url: string) => void;
 }
 
 export function ImageView(props: ImageViewProps) {
   let container: HTMLDivElement | undefined;
+  let image: HTMLImageElement | undefined;
   const [natural, setNatural] = createSignal<Size>({ width: 0, height: 0 });
   const [bounds, setBounds] = createSignal<Size>({ width: 0, height: 0 });
   const [view, setView] = createSignal<ImageViewState>(initialViewState());
@@ -150,6 +151,8 @@ export function ImageView(props: ImageViewProps) {
     });
     observer.observe(container);
     onCleanup(() => {
+      // Stop loading before the app closes the file handle.
+      image?.removeAttribute("src");
       observer.disconnect();
       container?.removeEventListener("wheel", handleWheel);
     });
@@ -166,6 +169,7 @@ export function ImageView(props: ImageViewProps) {
       onPointerCancel={handlePointerEnd}
     >
       <img
+        ref={image}
         src={props.url}
         alt={props.name}
         draggable={false}
@@ -176,14 +180,14 @@ export function ImageView(props: ImageViewProps) {
           transform: `translate(-50%, -50%) translate(${offset().x}px, ${offset().y}px) rotate(${view().rotation}deg) scale(${scale()})`,
         }}
         onLoad={(event) => {
-          const image = event.currentTarget;
+          const loaded = event.currentTarget;
           // SVG files without an intrinsic size report zero; use a default.
           setNatural({
-            width: image.naturalWidth || 512,
-            height: image.naturalHeight || 512,
+            width: loaded.naturalWidth || 512,
+            height: loaded.naturalHeight || 512,
           });
         }}
-        onError={() => props.onError()}
+        onError={() => props.onError(props.url)}
       />
     </div>
   );

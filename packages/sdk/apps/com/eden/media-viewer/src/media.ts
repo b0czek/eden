@@ -76,7 +76,12 @@ export function sameLocation(
   a: FilesystemLocation | undefined,
   b: FilesystemLocation | undefined,
 ): boolean {
-  return a?.volume === b?.volume && a?.path === b?.path;
+  return (
+    a !== undefined &&
+    b !== undefined &&
+    a.volume === b.volume &&
+    a.path === b.path
+  );
 }
 
 export function formatTime(seconds: number): string {
@@ -88,4 +93,17 @@ export function formatTime(seconds: number): string {
   return hours > 0
     ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}`
     : `${minutes}:${secs}`;
+}
+
+/**
+ * The playback time after a relative seek, kept within the video. Returns
+ * undefined while the length of the video is unknown.
+ */
+export function seekTarget(
+  current: number,
+  delta: number,
+  duration: number,
+): number | undefined {
+  if (!Number.isFinite(duration) || duration <= 0) return undefined;
+  return Math.min(duration, Math.max(0, current + delta));
 }
