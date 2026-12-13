@@ -1,5 +1,13 @@
 # com.eden.example.calculator
 
+## 0.19.0
+
+### Patch Changes
+
+- Updated dependencies [ede6b13]
+  - @edenapp/client@0.19.0
+  - @edenapp/babel@0.19.0
+
 ## 0.18.4
 
 ### Patch Changes
