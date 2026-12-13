@@ -42,7 +42,11 @@ import {
   FilesystemWatchRejected,
   watchRejection,
 } from "./errors";
-import { createFileHandles, type OpenedFilesystemFile } from "./file-handles";
+import {
+  createFileHandles,
+  type FileHandleInfo,
+  type OpenedFilesystemFile,
+} from "./file-handles";
 import { FilesystemIoFailed } from "./native-errors";
 import { io, type NativeFile } from "./native-io";
 import {
@@ -152,6 +156,18 @@ export interface Filesystem {
   close: (
     handle: FilesystemHandle,
   ) => Effect.Effect<void, FilesystemHandleRejected>;
+  /** Synchronously throws FilesystemHandleRejected for a handle the caller cannot use. */
+  inspectHandle: (handle: FilesystemHandle) => FileHandleInfo;
+  /**
+   * Use an open handle on behalf of its owner, outside a caller context. Only
+   * call this with authority that the handle owner granted.
+   */
+  useOwnedHandle: <A, E>(
+    handleId: string,
+    operation: (file: NativeFile) => Effect.Effect<A, E>,
+  ) => Effect.Effect<A, E | FilesystemFileError>;
+  /** Emits when an open handle begins to close. */
+  handleClosed: Pick<Event<{ handleId: string }>, "on">;
   closeOwner: (owner: {
     appId?: string;
     webContentsId?: number;
@@ -758,6 +774,9 @@ export const FilesystemLive = Layer.effect(
       unwatch: watcher.unwatch,
       open: handles.open,
       close: handles.close,
+      inspectHandle: handles.inspect,
+      useOwnedHandle: handles.useOwned,
+      handleClosed: handles.closed,
       closeOwner: handles.closeOwner,
       releaseHandles: (sessionId?: string) => handles.closeOwner({ sessionId }),
       closeHandles: handles.dispose,

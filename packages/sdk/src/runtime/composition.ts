@@ -92,10 +92,12 @@ import { registerDbApi } from "../platform/db/runtime";
 import { DbLive } from "../platform/db/service";
 import { SqliteDbStorageLive } from "../platform/db/sqlite-storage";
 import {
+  FileStreamPortsLive,
   FilesystemPortsLive,
   registerFilesystemApi,
 } from "../platform/filesystem/runtime";
 import { FilesystemLive } from "../platform/filesystem/service";
+import { FileStreamUrlsLive } from "../platform/filesystem/stream-urls";
 import { registerVolumesApi } from "../platform/filesystem/volumes/runtime";
 import { VolumesLive } from "../platform/filesystem/volumes/service";
 import { log } from "../platform/logging/logger";
@@ -158,6 +160,9 @@ const ApplicationServicesLive = Layer.mergeAll(
     OperationsLive.pipe(Layer.provide(OperationTransitionPreparationLive)),
     StreamsLive,
     BackendsLive,
+    FileStreamUrlsLive.pipe(
+      Layer.provide([FilesystemPortsLive, FileStreamPortsLive]),
+    ),
   ]),
   Layer.provideMerge([
     FilesystemLive.pipe(Layer.provide(FilesystemPortsLive)),

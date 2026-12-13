@@ -12,7 +12,7 @@ import { createEdenRuntime, type EdenRuntime } from "./runtime/runtime";
 export function createEden(config: EdenConfig = {}) {
   const platform = createElectronPlatform();
   // Electron requires privileged schemes before application readiness.
-  platform.resources.registerSchemes(["eden-dlc"]);
+  platform.resources.registerSchemes(["eden-dlc", "eden-file"]);
   const application = platform.application;
   application.appendCommandLineSwitch("enable-features", "V8CodeCache");
 

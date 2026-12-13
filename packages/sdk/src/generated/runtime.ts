@@ -72,6 +72,7 @@ export const COMMAND_NAMES: readonly string[] = [
   "fs/resolve",
   "fs/search",
   "fs/stat",
+  "fs/stream-url",
   "fs/trash",
   "fs/trash-delete",
   "fs/trash-empty",

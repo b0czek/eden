@@ -48,6 +48,53 @@ test.describe
       ).rejects.toThrow();
     });
 
+    test("serves byte ranges of DLC resources", async () => {
+      const host = getHost();
+
+      const result = await host.evaluateApp(
+        APP_ID,
+        `(async () => {
+          const { dlcs } = await window.edenAPI.shellCommand("package/self", {});
+          const url = new URL("dist/asset.txt", dlcs[0].rootUrl).href;
+          const describe = async (response) => ({
+            status: response.status,
+            acceptRanges: response.headers.get("accept-ranges"),
+            contentLength: response.headers.get("content-length"),
+            contentRange: response.headers.get("content-range"),
+            body: await response.text(),
+          });
+          return {
+            full: await describe(await fetch(url)),
+            partial: await describe(await fetch(url, { headers: { Range: "bytes=9-" } })),
+            unsatisfiable: await describe(await fetch(url, { headers: { Range: "bytes=100-" } })),
+          };
+        })()`,
+      );
+      expect(result).toEqual({
+        full: {
+          status: 200,
+          acceptRanges: "bytes",
+          contentLength: "14",
+          contentRange: null,
+          body: "adjacent asset",
+        },
+        partial: {
+          status: 206,
+          acceptRanges: "bytes",
+          contentLength: "5",
+          contentRange: "bytes 9-13/14",
+          body: "asset",
+        },
+        unsatisfiable: {
+          status: 416,
+          acceptRanges: "bytes",
+          contentLength: null,
+          contentRange: "bytes */14",
+          body: "",
+        },
+      });
+    });
+
     test("revokes DLC module URLs when the host stops", async () => {
       const host = getHost();
 

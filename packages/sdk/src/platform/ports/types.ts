@@ -18,11 +18,19 @@ export interface PlatformProtocolRequest {
   url: string;
   method: string;
   webContentsId?: number;
+  /** Request headers with lower-case names. */
+  headers?: Record<string, string>;
 }
 
 export interface PlatformProtocolResponse {
   status: number;
+  /**
+   * Serve this file. The platform applies the request's `Range` header and
+   * replaces a 200 status with the file loader's partial status.
+   */
   filePath?: string;
+  /** Stream this body. Ignored when `filePath` is set. */
+  body?: ReadableStream<Uint8Array>;
   headers?: Record<string, string>;
 }
 

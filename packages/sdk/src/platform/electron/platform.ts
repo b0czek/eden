@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import {
   app,
@@ -25,6 +26,7 @@ import type {
   DisplayPort,
   EdenPlatform,
   PlatformMessagePort,
+  PlatformProtocolResponse,
   PlatformUtilityProcess,
   PlatformView,
   PlatformViewOptions,
@@ -40,6 +42,7 @@ import type {
   UtilityProcessPort,
   WindowingPort,
 } from "../ports/types";
+import { byteRangeResponse, selectByteRange } from "../resources/byte-ranges";
 
 let privilegedSchemesRegistered = false;
 
@@ -236,7 +239,68 @@ function createElectronThemeState(): ThemeStatePort {
   };
 }
 
+/**
+ * Serve a file with single-range support. Chromium's file loader returns the
+ * requested bytes with status 200 and no range headers, so Eden adds them.
+ */
+async function serveFile(
+  request: Request,
+  filePath: string,
+  response: PlatformProtocolResponse,
+): Promise<Response> {
+  const { size } = await stat(filePath);
+  const ranged = response.status === 200;
+  const range = byteRangeResponse(
+    ranged
+      ? selectByteRange(request.headers.get("range") ?? undefined, size)
+      : { kind: "full" },
+    size,
+  );
+  const status = ranged ? range.status : response.status;
+  const body =
+    status === 416 || request.method === "HEAD"
+      ? null
+      : await net.fetch(
+          pathToFileURL(filePath).href,
+          range.status === 206
+            ? {
+                headers: {
+                  Range: `bytes=${range.start}-${range.start + range.length - 1}`,
+                },
+              }
+            : undefined,
+        );
+  const headers = new Headers(body?.headers);
+  for (const source of [range.headers, response.headers ?? {}]) {
+    for (const [name, value] of Object.entries(source))
+      headers.set(name, value);
+  }
+  return new Response(body?.body ?? null, { status, headers });
+}
+
 function createElectronResourceProtocols(): ResourceProtocolPort {
+  type Authorize = Parameters<ResourceProtocolPort["handle"]>[1];
+  const authorizers = new Map<string, Authorize>();
+  // A session keeps one onBeforeRequest listener, so one listener serves every scheme.
+  function syncAuthorization(): void {
+    const { webRequest } = session.defaultSession;
+    if (authorizers.size === 0) {
+      webRequest.onBeforeRequest(null);
+      return;
+    }
+    const urls = [...authorizers.keys()].map((scheme) => `${scheme}://*/*`);
+    webRequest.onBeforeRequest({ urls }, (details, callback) => {
+      const scheme = details.url.slice(0, details.url.indexOf(":"));
+      const authorize = authorizers.get(scheme);
+      callback({
+        cancel: !authorize?.({
+          url: details.url,
+          method: details.method,
+          webContentsId: details.webContentsId,
+        }),
+      });
+    });
+  }
   return {
     registerSchemes(schemes: string[]): void {
       if (privilegedSchemesRegistered) return;
@@ -249,6 +313,7 @@ function createElectronResourceProtocols(): ResourceProtocolPort {
             supportFetchAPI: true,
             corsEnabled: true,
             codeCache: true,
+            stream: true,
           },
         })),
       );
@@ -256,50 +321,30 @@ function createElectronResourceProtocols(): ResourceProtocolPort {
     },
     handle(
       scheme: string,
-      authorize: Parameters<ResourceProtocolPort["handle"]>[1],
+      authorize: Authorize,
       handler: Parameters<ResourceProtocolPort["handle"]>[2],
     ): void {
       const ses = session.defaultSession;
-      const filter = { urls: [`${scheme}://*/*`] };
-      ses.webRequest.onBeforeRequest(filter, (details, callback) => {
-        callback({
-          cancel: !authorize({
-            url: details.url,
-            method: details.method,
-            webContentsId: details.webContentsId,
-          }),
-        });
-      });
+      authorizers.set(scheme, authorize);
+      syncAuthorization();
       void ses.protocol.handle(scheme, async (request) => {
         const response = await handler({
           url: request.url,
           method: request.method,
+          headers: Object.fromEntries(request.headers),
         });
-        if (!response.filePath) {
-          return new Response(null, {
-            status: response.status,
-            headers: response.headers,
-          });
-        }
-        const fileResponse = await net.fetch(
-          pathToFileURL(response.filePath).href,
-        );
-        const headers = new Headers(fileResponse.headers);
-        for (const [name, value] of Object.entries(response.headers ?? {})) {
-          headers.set(name, value);
-        }
+        if (response.filePath)
+          return serveFile(request, response.filePath, response);
+        if (request.method === "HEAD") void response.body?.cancel();
         return new Response(
-          request.method === "HEAD" ? null : fileResponse.body,
-          {
-            status: response.status,
-            headers,
-          },
+          request.method === "HEAD" ? null : (response.body ?? null),
+          { status: response.status, headers: response.headers },
         );
       });
     },
     unhandle(scheme: string): void {
       const ses = session.defaultSession;
-      ses.webRequest.onBeforeRequest({ urls: [`${scheme}://*/*`] }, null);
+      if (authorizers.delete(scheme)) syncAuthorization();
       if (ses.protocol.isProtocolHandled(scheme)) {
         void ses.protocol.unhandle(scheme);
       }

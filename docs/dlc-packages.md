@@ -80,6 +80,7 @@ Validate its exports before registration.
 Both frontend and backend roots use `eden-dlc:` URLs.
 Relative imports, `import.meta.url`, and asset fetches use the same URL model.
 Use `fetch()` for opaque resources so the DLC works in both runtimes.
+Frontend resource URLs support single byte-range requests, so media elements can seek in DLC audio and video.
 Do not persist resource roots across launches.
 
 For an HTTP development frontend with CSP headers, allow `eden-dlc:` in script and connection policies.

@@ -472,6 +472,14 @@ export interface FsCommands {
     response: import("./index").FileStats;
   };
   /**
+   * Return a URL that streams an open read handle with HTTP range support.
+   */
+  "fs/stream-url": {
+    mode: "result";
+    args: { handle: { handleId: string; }; };
+    response: string;
+  };
+  /**
    * Move a Home item to Trash.
    */
   "fs/trash": {

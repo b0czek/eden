@@ -4,14 +4,11 @@ import type { DlcResource } from "@edenapp/types";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type * as Scope from "effect/Scope";
 import { listen } from "../../core/events/scoped";
 import { Views } from "../../desktop/views/service";
 import { io } from "../../platform/filesystem/native-io";
-import type {
-  PlatformProtocolRequest,
-  PlatformProtocolResponse,
-} from "../../platform/ports/types";
+import type { PlatformProtocolRequest } from "../../platform/ports/types";
+import type { ResourceProtocols } from "../../platform/resources/protocols";
 import { PackageCatalog } from "./catalog";
 
 export interface DlcResources {
@@ -37,16 +34,8 @@ export interface BackendDlcBinding {
   roots: Record<string, string>;
 }
 
-export interface DlcResourceProtocols {
-  // @eden-effect-next-line unresolved-requirements -- Protocol registration belongs to the caller-owned acquisition scope.
-  serve(
-    scheme: string,
-    authorize: (request: PlatformProtocolRequest) => boolean,
-    handler: (
-      request: PlatformProtocolRequest,
-    ) => Effect.Effect<PlatformProtocolResponse, Error>,
-  ): Effect.Effect<void, Error, Scope.Scope>;
-}
+export type DlcResourceProtocols = ResourceProtocols;
+// @eden-effect-next-line unresolved-requirements -- Protocol registration belongs to the caller-owned acquisition scope.
 export const DlcResourceProtocols = Context.Service<
   "eden/DlcResourceProtocols",
   DlcResourceProtocols
@@ -156,6 +145,8 @@ export const DlcResourcesLive = Layer.effect(
             "X-Content-Type-Options": "nosniff",
             "Cross-Origin-Resource-Policy": "cross-origin",
             "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers":
+              "Accept-Ranges, Content-Length, Content-Range",
             "Cache-Control": "private, max-age=31536000, immutable",
           },
         };
