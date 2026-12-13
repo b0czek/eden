@@ -70,6 +70,8 @@ See [IPC operations](../../docs/ipc-architecture.md#operations).
 File reads accept locations for one-shot access or plain handles returned by
 `fs.open`. See [file handles](../../docs/filesystem.md#file-handles)
 for repeated reads, close, and safe-removal lifetimes.
+`fs.streamUrl(handle)` gives a URL that streams an opened file with byte-range
+support, for example for `<video>`. See [stream URLs](../../docs/filesystem.md#stream-urls).
 
 ## Event subscriptions
 

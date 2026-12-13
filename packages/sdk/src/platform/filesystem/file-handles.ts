@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Latch from "effect/Latch";
 import * as Scope from "effect/Scope";
+import { scopedEvent } from "../../core/events/scoped";
 import type {
   EffectivePrincipal,
   ExecutionContext,
@@ -36,8 +37,19 @@ interface HandleOwner {
   webContentsId?: number;
 }
 
+/** An open handle as its owner sees it. */
+export interface FileHandleInfo {
+  handleId: string;
+  appId: string;
+  mode: FilesystemOpenMode;
+  /** The location the handle was opened from. */
+  location: FilesystemLocation;
+}
+
 interface HandleEntry {
   owner?: HandleOwner;
+  mode: FilesystemOpenMode;
+  location: FilesystemLocation;
   retained: boolean;
   scope: Scope.Closeable;
   file?: OpenedFilesystemFile;
@@ -57,11 +69,17 @@ export const createFileHandles = Effect.fn(function* (
   ) => Effect.Effect<OpenedFilesystemFile, FilesystemFileError, Scope.Scope>,
 ) {
   const handles = new Map<string, HandleEntry>();
+  /** Emits when a retained handle begins to close and stops admitting reads. */
+  const closed = yield* scopedEvent<{ handleId: string }>();
   let retained = 0;
   let disposed = false;
 
   // Include opening and closing handles until their scopes have actually closed.
-  function admit(owner?: HandleOwner): [string, HandleEntry] {
+  function admit(
+    location: FilesystemLocation,
+    mode: FilesystemOpenMode,
+    owner?: HandleOwner,
+  ): [string, HandleEntry] {
     if (disposed)
       throw new FilesystemHandleRejected({
         message: "Filesystem handles are closed",
@@ -73,6 +91,8 @@ export const createFileHandles = Effect.fn(function* (
     const id = randomUUID();
     const entry: HandleEntry = {
       owner,
+      mode,
+      location: { volume: location.volume, path: location.path },
       retained: owner !== undefined,
       scope: Scope.makeUnsafe(),
       closed: Deferred.makeUnsafe(),
@@ -98,7 +118,7 @@ export const createFileHandles = Effect.fn(function* (
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const [id, entry] = yield* Effect.try({
-          try: () => admit(requireCaller()),
+          try: () => admit(location, mode, requireCaller()),
           catch: handleRejection,
         });
         return yield* restore(
@@ -132,7 +152,7 @@ export const createFileHandles = Effect.fn(function* (
       Effect.gen(function* () {
         if (!("handleId" in source)) {
           const [id, entry] = yield* Effect.try({
-            try: () => admit(),
+            try: () => admit(source, "read"),
             catch: handleRejection,
           });
           return yield* restore(
@@ -148,13 +168,27 @@ export const createFileHandles = Effect.fn(function* (
             ),
           );
         }
+        return yield* restore(
+          useRetained(() => requireHandle(source), operation),
+        );
+      }),
+    );
+  }
+
+  /** Run one operation on a retained handle that `resolve` admits. */
+  function useRetained<A, E>(
+    resolve: () => { entry: HandleEntry; file: OpenedFilesystemFile },
+    operation: (file: NativeFile) => Effect.Effect<A, E>,
+  ): Effect.Effect<A, E | FilesystemFileError> {
+    return Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
         const { entry, file } = yield* Effect.try({
           try: () => {
             if (disposed)
               throw new FilesystemHandleRejected({
                 message: "Filesystem handles are closed",
               });
-            const handle = requireHandle(source);
+            const handle = resolve();
             handle.entry.active++;
             handle.entry.idle.closeUnsafe();
             return handle;
@@ -166,6 +200,28 @@ export const createFileHandles = Effect.fn(function* (
         );
       }),
     );
+  }
+
+  /**
+   * Use a retained handle on behalf of its owner, outside a caller context.
+   * The caller must already hold a capability that the owner granted.
+   */
+  function useOwned<A, E>(
+    handleId: string,
+    operation: (file: NativeFile) => Effect.Effect<A, E>,
+  ): Effect.Effect<A, E | FilesystemFileError> {
+    return useRetained(() => requireOpen(handleId), operation);
+  }
+
+  /** Describe a handle that the current caller can use. */
+  function inspect(handle: FilesystemHandle): FileHandleInfo {
+    const { entry, owner } = requireHandle(handle);
+    return {
+      handleId: handle.handleId,
+      appId: owner.appId,
+      mode: entry.mode,
+      location: { ...entry.location },
+    };
   }
 
   const close = (handle: FilesystemHandle) =>
@@ -218,6 +274,7 @@ export const createFileHandles = Effect.fn(function* (
   function beginClose(id: string, entry: HandleEntry): Effect.Effect<void> {
     if (entry.closing) return Deferred.await(entry.closed);
     entry.closing = true;
+    if (entry.retained) closed.emit({ handleId: id });
     return Deferred.into(
       Effect.andThen(
         entry.idle.await,
@@ -255,26 +312,41 @@ export const createFileHandles = Effect.fn(function* (
     };
   }
 
-  function requireHandle(handle: FilesystemHandle) {
-    const caller = requireCaller();
-    const entry = handles.get(handle.handleId);
+  function requireOpen(
+    handleId: string,
+    admits: (owner: HandleOwner) => boolean = () => true,
+  ) {
+    const entry = handles.get(handleId);
     const file = entry?.file;
     const owner = entry?.retained && !entry.closing ? entry.owner : undefined;
-    if (
-      !entry ||
-      !file ||
-      !owner ||
-      caller.appId !== owner.appId ||
-      caller.sessionId !== owner.sessionId ||
-      caller.principalKind !== owner.principalKind ||
-      caller.username !== owner.username
-    )
+    if (!entry || !file || !owner || !admits(owner))
       throw new FilesystemHandleRejected({
-        handleId: handle.handleId,
+        handleId,
         message: "Filesystem handle is unavailable to this caller",
       });
-    return { entry, file };
+    return { entry, file, owner };
+  }
+
+  function requireHandle(handle: FilesystemHandle) {
+    const caller = requireCaller();
+    return requireOpen(
+      handle.handleId,
+      (owner) =>
+        caller.appId === owner.appId &&
+        caller.sessionId === owner.sessionId &&
+        caller.principalKind === owner.principalKind &&
+        caller.username === owner.username,
+    );
   }
   yield* Effect.addFinalizer(dispose);
-  return { open, use, close, closeOwner, dispose };
+  return {
+    open,
+    use,
+    useOwned,
+    inspect,
+    close,
+    closeOwner,
+    dispose,
+    closed,
+  };
 });

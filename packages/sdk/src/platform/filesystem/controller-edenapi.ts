@@ -11,6 +11,7 @@ import {
   filesystemSourceSchema,
 } from "./location-schema";
 import type { Filesystem } from "./service";
+import type { FileStreamUrls } from "./stream-urls";
 
 const encoding = v.optional(
   v.picklist([
@@ -78,7 +79,10 @@ const trashRestoreArgs = v.object({
   location: v.optional(filesystemLocationSchema),
 });
 
-export function createFilesystemController(files: Filesystem) {
+export function createFilesystemController(
+  files: Filesystem,
+  streams: FileStreamUrls,
+) {
   return defineController("fs", {
     commands: {
       "access-scope": command({
@@ -95,6 +99,13 @@ export function createFilesystemController(files: Filesystem) {
         permission: "read",
         input: closeArgs,
         handle: ({ handle }) => files.close(handle),
+      }),
+      /** Return a URL that streams an open read handle with HTTP range support. */
+      "stream-url": command({
+        permission: "read",
+        input: closeArgs,
+        handle: ({ handle }, caller) =>
+          streams.url(handle, caller.webContentsId),
       }),
       read: command({
         permission: "read",

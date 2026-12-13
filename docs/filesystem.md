@@ -129,6 +129,34 @@ Physical removal makes reads fail. Reconnecting the volume does not reconnect ol
 For raw shell commands, reads and stat use `{ location }`, where the value may also be a handle.
 Open uses `fs/open({ location, mode })`. Close uses `fs/close({ handle })`.
 
+### Stream URLs
+
+Use a stream URL to play or read a large file without loading all of it.
+For example, give a video to a `<video>` element:
+
+```ts
+const handle = await fs.open(location, { mode: "read" });
+video.src = await fs.streamUrl(handle);
+// When the view no longer shows the video:
+await fs.close(handle);
+```
+
+`fs.streamUrl` needs `fs/read` and a handle opened in `read` mode.
+It returns an `eden-file://stream/<token>` URL.
+The same handle always gives the same URL in a view.
+
+The URL supports `GET` and `HEAD` requests and single byte ranges
+(`bytes=X-Y`, `bytes=X-`, and `bytes=-N`), so media elements can seek.
+A range response has status 206. A range outside the file has status 416.
+The response type comes from the file extension, for common image, audio, and video types.
+
+Only the view that requested the URL can use it. Do not send it to another view or a backend.
+The URL stops working when the handle closes, including when its view closes.
+For an HTTP development frontend with CSP headers, allow `eden-file:` in the applicable policies,
+such as `media-src`, `img-src`, or `connect-src`.
+
+For raw shell commands, use `fs/stream-url({ handle })`.
+
 ## Opening files and picking locations
 
 Ask Eden to open a file with its configured handler:

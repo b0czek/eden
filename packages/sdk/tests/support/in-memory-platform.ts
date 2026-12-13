@@ -592,7 +592,14 @@ class InMemoryResourceProtocols implements ResourceProtocolPort {
     const registered = this.handlers.get(scheme);
     if (!registered) return { status: 404 };
     if (!registered.authorize(request)) return { status: 403 };
-    return registered.handler(request);
+    // Electron supplies request header names in lower case.
+    const headers = Object.fromEntries(
+      Object.entries(request.headers ?? {}).map(([name, value]) => [
+        name.toLowerCase(),
+        value,
+      ]),
+    );
+    return registered.handler({ ...request, headers });
   }
 }
 

@@ -277,6 +277,11 @@ const fsCommands = {
   ["stat"]: (location: CommandArgs<"fs/stat">["location"]): Promise<CommandResult<"fs/stat">> =>
     invoke("fs/stat", { ["location"]: location }),
   /**
+   * Return a URL that streams an open read handle with HTTP range support.
+   */
+  ["streamUrl"]: (handle: CommandArgs<"fs/stream-url">["handle"]): Promise<CommandResult<"fs/stream-url">> =>
+    invoke("fs/stream-url", { ["handle"]: handle }),
+  /**
    * Move a Home item to Trash.
    */
   ["trash"]: (location: CommandArgs<"fs/trash">["location"], options?: { submission?: OperationSubmission }): Promise<CommandResult<"fs/trash">> =>

@@ -13,7 +13,7 @@ const {
 } = require("../../dist/core/controllers/controller.js");
 
 const platform = createElectronPlatform();
-platform.resources.registerSchemes(["eden-dlc"]);
+platform.resources.registerSchemes(["eden-dlc", "eden-file"]);
 platform.application.appendCommandLineSwitch("enable-features", "V8CodeCache");
 const config = {
   dataDirectory: process.env.EDEN_TEST_DATA_DIRECTORY,
