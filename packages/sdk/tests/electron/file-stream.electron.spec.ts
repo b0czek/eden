@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { expect, test } from "@playwright/test";
-import { APP_ID } from "./support/fixtures";
+import { APP_ID, REMOTE_APP_ID, REMOTE_DLC_ID } from "./support/fixtures";
 import { useElectronHost } from "./support/host";
 
 const sampleRate = 44_100;
@@ -34,7 +34,7 @@ function createWav(): Buffer {
 test.describe
   .serial("file stream URLs through Electron", () => {
     const getHost = useElectronHost({
-      fixtures: ["integration"],
+      fixtures: ["integration", "remote-dlc"],
       launchFixture: true,
     });
 
@@ -179,5 +179,68 @@ test.describe
         })()`,
       );
       expect(afterClose).toBe("rejected");
+    });
+
+    test("serves suffix ranges to an HTTP development frontend", async () => {
+      const host = getHost();
+      const data = Buffer.alloc(1000);
+      for (let index = 0; index < data.length; index++)
+        data[index] = index % 256;
+      await fs.writeFile(path.join(host.homeDirectory, "remote.bin"), data);
+      await host.executeHostCommand("process/launch", { appId: REMOTE_APP_ID });
+      await expect
+        .poll(() =>
+          host.electronApp?.evaluate(
+            ({ webContents }, url) =>
+              webContents
+                .getAllWebContents()
+                .some((candidate) => candidate.getURL() === url),
+            host.remoteUrl,
+          ),
+        )
+        .toBe(true);
+
+      const result = await host.electronApp?.evaluate(
+        async ({ webContents }, { url, dlcId }) => {
+          const contents = webContents
+            .getAllWebContents()
+            .find((candidate) => candidate.getURL() === url);
+          if (!contents) throw new Error("Remote app view not found");
+          return contents.executeJavaScript(`(async () => {
+            const { dlcs } = await window.edenAPI.shellCommand("package/self", {});
+            const resource = dlcs.find((candidate) => candidate.manifest.id === ${JSON.stringify(dlcId)});
+            const dlcUrl = new URL(resource.manifest.contributions[0].metadata.entry, resource.rootUrl).href;
+            const handle = await window.edenAPI.shellCommand("fs/open", {
+              location: { volume: "home", path: "/remote.bin" },
+            });
+            const fileUrl = await window.edenAPI.shellCommand("fs/stream-url", { handle });
+            const describe = async (target) => {
+              const response = await fetch(target, { headers: { Range: "bytes=-5" } });
+              return {
+                status: response.status,
+                acceptRanges: response.headers.get("accept-ranges"),
+                contentRange: response.headers.get("content-range"),
+                bytes: [...new Uint8Array(await response.arrayBuffer())],
+              };
+            };
+            return { origin: location.origin, dlc: await describe(dlcUrl), file: await describe(fileUrl) };
+          })()`);
+        },
+        { url: host.remoteUrl, dlcId: REMOTE_DLC_ID },
+      );
+      const entry = Buffer.from('export default "loaded-from-remote-host";');
+      expect(result?.origin).toMatch(/^http:\/\/127\.0\.0\.1:/);
+      expect(result?.dlc).toEqual({
+        status: 206,
+        acceptRanges: "bytes",
+        contentRange: `bytes ${entry.length - 5}-${entry.length - 1}/${entry.length}`,
+        bytes: [...entry.subarray(entry.length - 5)],
+      });
+      expect(result?.file).toEqual({
+        status: 206,
+        acceptRanges: "bytes",
+        contentRange: "bytes 995-999/1000",
+        bytes: [...data.subarray(995)],
+      });
     });
   });

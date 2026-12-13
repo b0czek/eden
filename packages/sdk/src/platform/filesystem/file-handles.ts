@@ -40,7 +40,6 @@ interface HandleOwner {
 /** An open handle as its owner sees it. */
 export interface FileHandleInfo {
   handleId: string;
-  appId: string;
   mode: FilesystemOpenMode;
   /** The location the handle was opened from. */
   location: FilesystemLocation;
@@ -215,10 +214,9 @@ export const createFileHandles = Effect.fn(function* (
 
   /** Describe a handle that the current caller can use. */
   function inspect(handle: FilesystemHandle): FileHandleInfo {
-    const { entry, owner } = requireHandle(handle);
+    const { entry } = requireHandle(handle);
     return {
       handleId: handle.handleId,
-      appId: owner.appId,
       mode: entry.mode,
       location: { ...entry.location },
     };
@@ -324,7 +322,7 @@ export const createFileHandles = Effect.fn(function* (
         handleId,
         message: "Filesystem handle is unavailable to this caller",
       });
-    return { entry, file, owner };
+    return { entry, file };
   }
 
   function requireHandle(handle: FilesystemHandle) {

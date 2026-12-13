@@ -145,6 +145,8 @@ export const DlcResourcesLive = Layer.effect(
             "X-Content-Type-Options": "nosniff",
             "Cross-Origin-Resource-Policy": "cross-origin",
             "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers":
+              "Accept-Ranges, Content-Length, Content-Range",
             "Cache-Control": "private, max-age=31536000, immutable",
           },
         };

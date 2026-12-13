@@ -78,7 +78,7 @@ export async function prepareRemoteDlcFixture(profile: ElectronProfile) {
     response.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy":
-        "default-src 'self'; script-src 'self' eden-dlc:; connect-src 'self' eden-dlc:",
+        "default-src 'self'; script-src 'self' eden-dlc:; connect-src 'self' eden-dlc: eden-file:",
     });
     response.end("<!doctype html><title>Remote DLC Fixture</title>");
   });
@@ -100,6 +100,7 @@ export async function prepareRemoteDlcFixture(profile: ElectronProfile) {
         name: "Remote Electron Integration Fixture",
         version: "1.0.0",
         frontend: { entry: remoteUrl },
+        permissions: ["fs/read"],
         dlc: {
           extensionPoints: [{ id: "integration-module", version: "1.0.0" }],
         },

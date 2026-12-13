@@ -48,7 +48,6 @@ export class FileStreamTruncated extends Data.TaggedError(
 )<{ message: string; handleId: string; position: number }> {}
 
 interface Binding {
-  appId: string;
   webContentsId: number;
   handleId: string;
   contentType: string;
@@ -161,7 +160,6 @@ export const FileStreamUrlsLive = Layer.effect(
       if (!token) {
         token = randomBytes(32).toString("base64url");
         bindings.set(token, {
-          appId: info.appId,
           webContentsId,
           handleId: info.handleId,
           contentType: streamContentType(info.location.path),
