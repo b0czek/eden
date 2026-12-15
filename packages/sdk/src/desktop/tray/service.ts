@@ -1,4 +1,4 @@
-import type { TrayItem } from "@edenapp/types";
+import type { NotificationType, TrayItem } from "@edenapp/types";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -25,6 +25,7 @@ export interface TrayItemInput {
   icon: string;
   label: string;
   badge?: number;
+  badgeTone?: NotificationType;
 }
 
 export interface TrayItemPatch {
@@ -32,6 +33,7 @@ export interface TrayItemPatch {
   icon?: string;
   label?: string;
   badge?: number;
+  badgeTone?: NotificationType;
 }
 
 export interface Tray {
@@ -172,6 +174,7 @@ export const TrayLive = Layer.effect(
           icon,
           label: item.label,
           badge: item.badge ?? 0,
+          badgeTone: item.badgeTone ?? "info",
         });
         publish();
         return { success: true as const };
@@ -193,6 +196,7 @@ export const TrayLive = Layer.effect(
           icon,
           label: patch.label ?? item.label,
           badge: patch.badge ?? item.badge,
+          badgeTone: patch.badgeTone ?? item.badgeTone,
         });
         publish();
         return { success: true as const };

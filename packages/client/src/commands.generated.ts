@@ -545,18 +545,18 @@ const trayCommands = {
   /**
    * Show a tray button, or replace the app's button with the same ID.
    */
-  ["register"]: (id: CommandArgs<"tray/register">["id"], icon: CommandArgs<"tray/register">["icon"], label: CommandArgs<"tray/register">["label"], options?: Pick<CommandArgs<"tray/register">, "badge">): Promise<CommandResult<"tray/register">> =>
-    invoke("tray/register", { ["id"]: id, ["icon"]: icon, ["label"]: label, ["badge"]: options?.["badge"] }),
+  ["register"]: (id: CommandArgs<"tray/register">["id"], icon: CommandArgs<"tray/register">["icon"], label: CommandArgs<"tray/register">["label"], options?: Pick<CommandArgs<"tray/register">, "badge" | "badgeTone">): Promise<CommandResult<"tray/register">> =>
+    invoke("tray/register", { ["id"]: id, ["icon"]: icon, ["label"]: label, ["badge"]: options?.["badge"], ["badgeTone"]: options?.["badgeTone"] }),
   /**
    * Remove the app's tray button.
    */
   ["remove"]: (id: CommandArgs<"tray/remove">["id"]): Promise<CommandResult<"tray/remove">> =>
     invoke("tray/remove", { ["id"]: id }),
   /**
-   * Change the icon, label, or badge of the app's tray button.
+   * Change the icon, label, badge, or badge tone of the app's tray button.
    */
-  ["update"]: (id: CommandArgs<"tray/update">["id"], options?: Pick<CommandArgs<"tray/update">, "icon" | "label" | "badge">): Promise<CommandResult<"tray/update">> =>
-    invoke("tray/update", { ["id"]: id, ["icon"]: options?.["icon"], ["label"]: options?.["label"], ["badge"]: options?.["badge"] }),
+  ["update"]: (id: CommandArgs<"tray/update">["id"], options?: Pick<CommandArgs<"tray/update">, "icon" | "label" | "badge" | "badgeTone">): Promise<CommandResult<"tray/update">> =>
+    invoke("tray/update", { ["id"]: id, ["icon"]: options?.["icon"], ["label"]: options?.["label"], ["badge"]: options?.["badge"], ["badgeTone"]: options?.["badgeTone"] }),
   ["subscribe"]: <E extends "changed" | "clicked">(event: E, callback: (data: EventData<`tray/${E}`>) => void): Promise<void> =>
     subscribe(`tray/${event}`, callback),
   ["unsubscribe"]: <E extends "changed" | "clicked">(event: E, callback: (data: EventData<`tray/${E}`>) => void): void =>

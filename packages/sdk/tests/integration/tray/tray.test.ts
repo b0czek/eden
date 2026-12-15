@@ -104,6 +104,7 @@ describe("shell tray", () => {
         icon: shown(svg("rooms-2")),
         label: "Chat rooms",
         badge: 0,
+        badgeTone: "info",
       },
       {
         appId: "app.chat",
@@ -111,6 +112,7 @@ describe("shell tray", () => {
         icon: shown(svg("calls")),
         label: "Calls",
         badge: 0,
+        badgeTone: "info",
       },
       {
         appId: "app.mail",
@@ -118,6 +120,7 @@ describe("shell tray", () => {
         icon: shown(svg("inbox")),
         label: "Inbox",
         badge: 5,
+        badgeTone: "info",
       },
     ];
     expect(s.lastItems()).toEqual(expected);
@@ -371,5 +374,51 @@ describe("shell tray", () => {
         }),
       ).rejects.toThrow(message);
     expect(s.lastItems()?.[0]?.icon).toBe(shown(markup));
+  });
+
+  it("colours a badge by its tone, keeps the tone on update, and refuses unknown tones", async () => {
+    const view = await s.launch("app.alerts", ["tray/register"]);
+    const tones = () => s.lastItems()?.map((item) => item.badgeTone);
+
+    await eden.executeFromView(view.id, "tray/register", {
+      id: "alerts",
+      icon: icon("alerts"),
+      label: "Alerts",
+      badge: 1,
+      badgeTone: "warning",
+    });
+    await eden.executeFromView(view.id, "tray/register", {
+      id: "news",
+      icon: icon("news"),
+      label: "News",
+    });
+    expect(tones()).toEqual(["warning", "info"]);
+
+    await eden.executeFromView(view.id, "tray/update", {
+      id: "alerts",
+      badge: 2,
+    });
+    expect(tones()).toEqual(["warning", "info"]);
+    await eden.executeFromView(view.id, "tray/update", {
+      id: "alerts",
+      badgeTone: "danger",
+    });
+    expect(tones()).toEqual(["danger", "info"]);
+
+    await expect(
+      eden.executeFromView(view.id, "tray/update", {
+        id: "alerts",
+        badgeTone: "error",
+      }),
+    ).rejects.toThrow('but received "error"');
+    await expect(
+      eden.executeFromView(view.id, "tray/register", {
+        id: "other",
+        icon: icon("other"),
+        label: "Other",
+        badgeTone: "critical",
+      }),
+    ).rejects.toThrow('but received "critical"');
+    expect(tones()).toEqual(["danger", "info"]);
   });
 });

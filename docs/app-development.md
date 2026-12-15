@@ -169,7 +169,10 @@ import { tray } from "@edenapp/client";
 await tray.subscribe("clicked", ({ id }) => {
   if (id === "inbox") openInbox();
 });
-await tray.register("inbox", inboxSvg, "Inbox", { badge: 3 });
+await tray.register("inbox", inboxSvg, "Inbox", {
+  badge: 3,
+  badgeTone: "warning",
+});
 await tray.update("inbox", { badge: 0 });
 ```
 
@@ -177,6 +180,8 @@ The icon is SVG markup text, 64 KiB maximum. To use an SVG file, read it in the 
 The shell uses only the shape of the icon and draws it in its text color.
 The label is the button's accessible name and tooltip.
 A badge greater than 0 shows a count on the button.
+`badgeTone` sets the badge colour: `"info"` (the default), `"success"`, `"warning"`, or `"danger"`.
+`update` without `badgeTone` keeps the current tone.
 `register` with an ID that the app already uses replaces that button.
 
 Only the app that registered a button receives its `clicked` event.

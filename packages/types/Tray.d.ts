@@ -1,3 +1,5 @@
+import type { NotificationType } from "./index";
+
 /** A button that an app shows in the shell tray. */
 export interface TrayItem {
   /** The app that registered the item. */
@@ -10,4 +12,6 @@ export interface TrayItem {
   label: string;
   /** A count that the shell shows on the button. 0 shows no badge. */
   badge: number;
+  /** The colour of the badge. */
+  badgeTone: NotificationType;
 }
