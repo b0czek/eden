@@ -12,6 +12,7 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { createAppMenu, createUserContextMenu } from "../context-menu";
 import { useAppOperations } from "../features/useAppOperations";
 import { useSessionTransition } from "../features/useSessionTransition";
+import { useTrayItems } from "../features/useTrayItems";
 import { getLocalizedValue, initLocale, locale } from "../i18n";
 import type { AppInfo } from "../types";
 import AllApps from "./AllApps";
@@ -40,6 +41,7 @@ export default function ShellOverlay() {
     refresh: () => loadSystemInfo(),
   });
   const sessionTransition = useSessionTransition({ dialogs });
+  const tray = useTrayItems();
   const isFullscreen = () =>
     showAllApps() ||
     showChangePassword() ||
@@ -321,6 +323,8 @@ export default function ShellOverlay() {
           runningApps={dockRunningApps()}
           pinnedApps={dockPinnedApps()}
           currentUser={currentUser()}
+          trayItems={tray.items()}
+          onTrayItemClick={(item) => void tray.click(item)}
           onAppClick={handleAppClick}
           onShowAllApps={handleShowAllApps}
           userMenu={userContextMenu}

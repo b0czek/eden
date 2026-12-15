@@ -159,6 +159,33 @@ Add `@edenapp/types/global` to the frontend's TypeScript `types` array when conf
 The generated project already includes it.
 For Solid helpers, see [Solid Kit](../packages/solid-kit/README.md).
 
+## Show a button in the shell tray
+
+An app with the `tray/register` permission can show buttons in the shell dock:
+
+```ts
+import { tray } from "@edenapp/client";
+
+await tray.subscribe("clicked", ({ id }) => {
+  if (id === "inbox") openInbox();
+});
+await tray.register("inbox", inboxSvg, "Inbox", { badge: 3 });
+await tray.update("inbox", { badge: 0 });
+```
+
+The icon is SVG markup text, 64 KiB maximum. To use an SVG file, read it in the app and send its text.
+The shell uses only the shape of the icon and draws it in its text color.
+The label is the button's accessible name and tooltip.
+A badge greater than 0 shows a count on the button.
+`register` with an ID that the app already uses replaces that button.
+
+Only the app that registered a button receives its `clicked` event.
+The buttons stay until `tray.remove(id)` or until the app process stops.
+All apps together can show 6 buttons. A registration above this limit fails.
+
+The app with `tray/display` draws the tray. It reads `tray.list()`,
+follows the `changed` event, and reports taps with `tray.click(appId, id)`.
+
 ## Add a backend when needed
 
 Declare a compiled Node.js entry alongside the frontend:

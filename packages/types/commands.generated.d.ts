@@ -892,6 +892,52 @@ export interface SystemCommands {
 }
 
 /**
+ * TrayCommands - Commands for the "tray" namespace
+ */
+export interface TrayCommands {
+  /**
+   * Report a tap on a tray button from the tray display.
+   */
+  "tray/click": {
+    mode: "result";
+    args: { appId: string; id: string; };
+    response: { success: boolean; };
+  };
+  /**
+   * List all tray buttons for the tray display.
+   */
+  "tray/list": {
+    mode: "result";
+    args: Record<string, never>;
+    response: import("./index").TrayItem[];
+  };
+  /**
+   * Show a tray button, or replace the app's button with the same ID.
+   */
+  "tray/register": {
+    mode: "result";
+    args: { id: string; icon: string; label: string; badge?: number | undefined; };
+    response: { success: true; };
+  };
+  /**
+   * Remove the app's tray button.
+   */
+  "tray/remove": {
+    mode: "result";
+    args: { id: string; };
+    response: { success: boolean; };
+  };
+  /**
+   * Change the icon, label, or badge of the app's tray button.
+   */
+  "tray/update": {
+    mode: "result";
+    args: { id: string; icon?: string | undefined; label?: string | undefined; badge?: number | undefined; };
+    response: { success: true; };
+  };
+}
+
+/**
  * UserCommands - Commands for the "user" namespace
  */
 export interface UserCommands {
@@ -1073,4 +1119,4 @@ export interface VolumeCommands {
 /**
  * Global command map - merge all command namespaces
  */
-export interface CommandMap extends AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, StreamCommands, SystemCommands, UserCommands, ViewCommands, VolumeCommands {}
+export interface CommandMap extends AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}

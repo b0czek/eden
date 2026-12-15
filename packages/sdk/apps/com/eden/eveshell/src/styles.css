@@ -164,6 +164,35 @@ body {
   color: var(--eden-color-text-primary);
 }
 
+.tray-button {
+  position: relative;
+}
+
+.tray-button-icon {
+  width: var(--eden-layout-icon-size-sm);
+  height: var(--eden-layout-icon-size-sm);
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.dock-right .tray-button-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 1.5em;
+  padding: 0 var(--eden-space-xs);
+  border-radius: var(--eden-radius-sm);
+  background: var(--eden-color-danger);
+  color: var(--eden-color-text-on-dark);
+  font-size: var(--eden-font-size-base);
+  font-weight: var(--eden-font-weight-semibold);
+  line-height: 1.5em;
+  text-align: center;
+  pointer-events: none;
+}
+
 .shell-overlay-keyboard-fab {
   position: absolute;
   bottom: var(--eden-space-lg);

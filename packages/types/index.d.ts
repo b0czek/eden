@@ -175,6 +175,7 @@ export interface Notification {
 
 export * from "./ContextMenu";
 export * from "./FilePicker";
+export * from "./Tray";
 
 export interface WallpaperPreset {
   id: string;
