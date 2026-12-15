@@ -396,7 +396,7 @@ function createToastElement(notification: Notification): HTMLElement {
   // Build progress bar HTML only for non-persistent notifications
   const progressHtml = isPersistent
     ? ""
-    : `<div class="toast-progress" style="animation-duration: ${notification.timeout}ms;"></div>`;
+    : `<div class="toast-timer"><div class="toast-progress" style="animation-duration: ${notification.timeout}ms;"></div></div>`;
 
   toast.innerHTML = `
     <div class="toast-inner">

@@ -31,7 +31,7 @@ Each notification type has its own icon and colour:
 - Each notification has a configurable timeout (default: 5 seconds)
 - **Persistent notifications** - Set `timeout: 0` (or omit) to keep until manually dismissed
 - **Hover pause** - Hovering over a toast pauses its timer and progress bar
-- A thin bar along the bottom edge shows the remaining time (not shown for persistent notifications)
+- A thin bar under the text shows the remaining time (not shown for persistent notifications)
 
 ### Interactive Elements
 

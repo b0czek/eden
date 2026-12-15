@@ -148,14 +148,21 @@ body {
   color: var(--eden-color-text-primary);
 }
 
-/* The remaining time, as a thin bar along the bottom edge */
+/* The remaining time, as a short track under the text column */
+.toast-timer {
+  height: 3px;
+  margin-top: var(--eden-space-md);
+  /* The icon width and the gap after it */
+  margin-left: calc(20px + var(--eden-space-sm));
+  border-radius: var(--eden-radius-xs);
+  background: var(--eden-color-surface-elevated);
+  overflow: hidden;
+}
+
 .toast-progress {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 2px;
-  background: var(--eden-color-text-muted);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--eden-color-border-separator);
   animation: toast-decay linear forwards;
 }
 
