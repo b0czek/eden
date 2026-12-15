@@ -1,5 +1,15 @@
 # com.eden.file-picker
 
+## 0.20.0
+
+### Patch Changes
+
+- @edenapp/babel@0.20.0
+- @edenapp/tablets@0.20.0
+- @edenapp/solid-kit@0.20.0
+- @edenapp/client@0.20.0
+- @edenapp/files-core@0.20.0
+
 ## 0.19.0
 
 ### Patch Changes

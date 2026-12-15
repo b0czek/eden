@@ -1,5 +1,12 @@
 # @edenapp/dev-host
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies [76c9d88]
+  - @edenapp/sdk@0.20.0
+
 ## 0.19.0
 
 ### Patch Changes

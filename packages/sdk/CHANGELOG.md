@@ -1,5 +1,16 @@
 # @edenapp/sdk
 
+## 0.20.0
+
+### Minor Changes
+
+- 76c9d88: Hosts can show notifications with `eden.notifications.push` and `remove`, and open the Settings app on a panel with `eden.settings.openPanel`. Notifications pushed before the toaster starts now appear once it does.
+
+### Patch Changes
+
+- @edenapp/types@0.20.0
+- @edenapp/genesis@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # com.eden.eveshell
 
+## 0.20.0
+
+### Patch Changes
+
+- @edenapp/client@0.20.0
+
 ## 0.19.0
 
 ### Patch Changes
