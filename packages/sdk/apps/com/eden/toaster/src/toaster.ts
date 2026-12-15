@@ -552,12 +552,16 @@ async function init(): Promise<void> {
   await Promise.all([fetchWindowSize(), fetchInterfaceScale()]);
 
   // Subscribe first: registration delivers notifications pushed earlier.
-  await Promise.all([
+  const [, , drawerSubscribed] = await Promise.all([
     eden.notification.subscribe("added", handleToastAdded),
     eden.notification.subscribe("removed", handleToastRemoved),
-    drawer.subscribe().catch((error) => {
-      console.error("Failed to subscribe the notification drawer:", error);
-    }),
+    drawer.subscribe().then(
+      () => true,
+      (error) => {
+        console.error("Failed to subscribe the notification drawer:", error);
+        return false;
+      },
+    ),
   ]);
 
   // Register as the display provider for notifications
@@ -583,9 +587,11 @@ async function init(): Promise<void> {
   await updateOverlayBounds();
 
   // Toasts work without the drawer, so its failure does not stop the toaster.
-  await drawer.start().catch((error) => {
-    console.error("Failed to start the notification drawer:", error);
-  });
+  // Without its events the drawer button would do nothing, so it is not shown.
+  if (drawerSubscribed)
+    await drawer.start().catch((error) => {
+      console.error("Failed to start the notification drawer:", error);
+    });
 
   console.log("Eden Toaster ready!");
 }

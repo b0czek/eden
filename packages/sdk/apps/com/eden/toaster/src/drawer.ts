@@ -51,6 +51,8 @@ export function createDrawer(onOpenChange: () => void): Drawer {
     open = next;
     if (open) markAllSeen();
     else showError(null);
+    // The history is unknown after a failed load; try again when the user looks.
+    if (open && !entries && loadFailed) void loadHistory();
     panel.hidden = !open;
     document.body.classList.toggle("drawer-open", open);
     syncBadge();
@@ -83,6 +85,8 @@ export function createDrawer(onOpenChange: () => void): Drawer {
     sentBadge = next;
     void eden.tray.update(TRAY_ID, next).catch((error) => {
       console.error("Failed to update the notifications tray badge:", error);
+      // Send it again on the next change.
+      if (sentBadge === next) sentBadge = null;
     });
   }
 
@@ -172,7 +176,7 @@ export function createDrawer(onOpenChange: () => void): Drawer {
     });
   }
 
-  async function start(): Promise<void> {
+  async function loadHistory(): Promise<void> {
     try {
       const current = await eden.notification.history();
       if (!changed) applyHistory(current);
@@ -183,6 +187,10 @@ export function createDrawer(onOpenChange: () => void): Drawer {
         render();
       }
     }
+  }
+
+  async function start(): Promise<void> {
+    await loadHistory();
 
     const badge = unseenBadge(entries ?? [], seen);
     await eden.tray.register(TRAY_ID, bellIcon, LABEL, badge);
