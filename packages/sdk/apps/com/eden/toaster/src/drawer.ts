@@ -26,8 +26,8 @@ export interface Drawer {
   start(): Promise<void>;
 }
 
-/** `onOpenChange` runs after the panel opens or closes, to resize the overlay. */
-export function createDrawer(onOpenChange: () => void): Drawer {
+/** `onOpenChange` runs after the panel opens or closes. */
+export function createDrawer(onOpenChange: (open: boolean) => void): Drawer {
   const panel = element("drawer");
   const list = element("drawer-list");
   const empty = element("drawer-empty");
@@ -59,7 +59,7 @@ export function createDrawer(onOpenChange: () => void): Drawer {
     panel.hidden = !open;
     document.body.classList.toggle("drawer-open", open);
     syncBadge();
-    onOpenChange();
+    onOpenChange(open);
   }
 
   function markAllSeen(): void {
@@ -123,6 +123,8 @@ export function createDrawer(onOpenChange: () => void): Drawer {
 
     const content = document.createElement("div");
     content.className = "drawer-entry-content";
+    const heading = document.createElement("div");
+    heading.className = "drawer-entry-heading";
     const title = document.createElement("div");
     title.className = "drawer-entry-title";
     title.textContent = notification.title;
@@ -133,7 +135,8 @@ export function createDrawer(onOpenChange: () => void): Drawer {
     time.className = "drawer-entry-time";
     time.dateTime = new Date(endedAt).toISOString();
     time.textContent = timeFormat.format(endedAt);
-    content.append(title, message, time);
+    heading.append(title, time);
+    content.append(heading, message);
 
     const remove = document.createElement("button");
     remove.type = "button";

@@ -284,7 +284,16 @@ body.drawer-open #toast-container {
   min-width: 0;
 }
 
+/* The time sits at the end of the title line. */
+.drawer-entry-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--eden-space-sm);
+}
+
 .drawer-entry-title {
+  flex: 1;
+  min-width: 0;
   font-size: var(--eden-font-size-md);
   font-weight: var(--eden-font-weight-semibold);
   line-height: var(--eden-font-line-height-normal);
@@ -310,8 +319,7 @@ body.drawer-open #toast-container {
 }
 
 .drawer-entry-time {
-  display: block;
-  margin-top: var(--eden-space-xs);
+  flex-shrink: 0;
   color: var(--eden-color-text-muted);
 }
 

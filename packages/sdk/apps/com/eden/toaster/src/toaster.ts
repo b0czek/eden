@@ -52,9 +52,14 @@ const pendingQueue: Notification[] = [];
 let windowSize: WindowSize | null = null;
 let interfaceScale = 1;
 
-const drawer = createDrawer(() => {
+const drawer = createDrawer((open) => {
+  if (open) moveTimedToastsToDrawer();
   updateOverlayBounds();
 });
+
+function isPersistent(notification: Notification): boolean {
+  return !notification.timeout || notification.timeout <= 0;
+}
 
 /**
  * Get current window size from Eden API
@@ -269,6 +274,27 @@ function handleToastRemoved({ id }: { id: string }): void {
 }
 
 /**
+ * End the timed toasts as timed out, so that they show in the opening drawer.
+ * Persistent toasts stay on screen.
+ */
+function moveTimedToastsToDrawer(): void {
+  // The queue goes first: a dismissal shows the next queued toast.
+  const timed = pendingQueue.filter((n) => !isPersistent(n));
+  pendingQueue.splice(
+    0,
+    pendingQueue.length,
+    ...pendingQueue.filter(isPersistent),
+  );
+  for (const notification of timed) {
+    reportNotificationDismissed(notification.id, "timeout");
+  }
+  for (const toast of [...visibleToasts.values()]) {
+    if (!isPersistent(toast)) dismissToast(toast.id, "timeout");
+  }
+  updateDismissAllButton();
+}
+
+/**
  * Dismiss all visible toasts and clear pending queue
  */
 function dismissAllToasts(): void {
@@ -409,15 +435,15 @@ function doResumeToast(toast: ActiveToast): void {
 function createToastElement(notification: Notification): HTMLElement {
   const toast = document.createElement("div");
   const type = notification.type || "info";
-  const isPersistent = !notification.timeout || notification.timeout <= 0;
+  const persistent = isPersistent(notification);
   const actions = notification.actions ?? [];
   toast.className = `toast toast-${type}${
-    isPersistent ? " toast-persistent" : ""
+    persistent ? " toast-persistent" : ""
   }`;
   toast.dataset.id = notification.id;
 
   // Build progress bar HTML only for non-persistent notifications
-  const progressHtml = isPersistent
+  const progressHtml = persistent
     ? ""
     : `<div class="toast-timer"><div class="toast-progress" style="animation-duration: ${notification.timeout}ms;"></div></div>`;
 
@@ -470,7 +496,7 @@ function createToastElement(notification: Notification): HTMLElement {
   }
 
   // Pause on hover (only for non-persistent)
-  if (!isPersistent) {
+  if (!persistent) {
     toast.addEventListener("mouseenter", () => {
       pauseToast(notification.id);
     });
@@ -496,11 +522,9 @@ function displayToast(notification: Notification): void {
   // Always append at the end - oldest at bottom, newest at top
   container.appendChild(element);
 
-  const isPersistent = !notification.timeout || notification.timeout <= 0;
-
   // Set up timeout only for non-persistent notifications
   let timeoutId: number | null = null;
-  if (!isPersistent) {
+  if (!isPersistent(notification)) {
     timeoutId = window.setTimeout(() => {
       dismissToast(notification.id, "timeout");
     }, notification.timeout);
@@ -528,6 +552,12 @@ function displayToast(notification: Notification): void {
  */
 function handleToastAdded(data: { notification: Notification }): void {
   const { notification } = data;
+
+  // The open drawer shows a timed notification instead of a toast.
+  if (drawer.isOpen() && !isPersistent(notification)) {
+    reportNotificationDismissed(notification.id, "timeout");
+    return;
+  }
 
   if (hasRoomForToast()) {
     // Show immediately
