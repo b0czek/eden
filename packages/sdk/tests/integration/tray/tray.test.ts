@@ -223,6 +223,53 @@ describe("shell tray", () => {
     ).resolves.toEqual([]);
   });
 
+  it("keeps items a backend registers while it starts and drops them if the start fails", async () => {
+    async function startBackend(appId: string) {
+      eden.runtime.services.installedPackages.register(
+        testApp(appId, {
+          frontend: undefined,
+          backend: { entry: "backend.js" },
+        }),
+      );
+      eden.runtime.services.permissions.registerApp(appId, ["tray/register"]);
+      const launching = eden.complete("process/launch", { appId });
+      launching.catch(() => undefined);
+      await tick();
+      const backend = eden.getBackendProcess(appId);
+      // The backend registers from its top level, before it reports ready.
+      backend.emit("message", {
+        type: "shell-command",
+        command: "tray/register",
+        commandId: "register",
+        args: { id: "status", icon: icon(appId), label: appId },
+      });
+      await tick();
+      const response = backend.messages.find(
+        (message) =>
+          (message as { commandId?: string } | null)?.commandId === "register",
+      );
+      return { backend, launching, response };
+    }
+
+    const ready = await startBackend("app.ready");
+    expect(ready.response).toMatchObject({
+      type: "shell-command-response",
+      result: { result: { success: true } },
+    });
+    ready.backend.emit("message", { type: "backend-ready" });
+    await ready.launching;
+    expect(s.lastItems()?.map((item) => item.appId)).toEqual(["app.ready"]);
+
+    const failing = await startBackend("app.failing");
+    expect(s.lastItems()?.map((item) => item.appId)).toEqual([
+      "app.failing",
+      "app.ready",
+    ]);
+    failing.backend.emit("exit", 1);
+    await expect(failing.launching).rejects.toThrow();
+    expect(s.lastItems()?.map((item) => item.appId)).toEqual(["app.ready"]);
+  });
+
   it("requires the tray permissions for registration, taps, and the item list", async () => {
     const plain = await s.launch("app.plain", []);
     const owner = await s.launch("app.mail", ["tray/register"]);

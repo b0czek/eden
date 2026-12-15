@@ -166,10 +166,10 @@ An app with the `tray/register` permission can show buttons in the shell dock:
 ```ts
 import { tray } from "@edenapp/client";
 
-await tray.register("inbox", inboxSvg, "Inbox", { badge: 3 });
 await tray.subscribe("clicked", ({ id }) => {
   if (id === "inbox") openInbox();
 });
+await tray.register("inbox", inboxSvg, "Inbox", { badge: 3 });
 await tray.update("inbox", { badge: 0 });
 ```
 

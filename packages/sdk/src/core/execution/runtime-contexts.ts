@@ -7,6 +7,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { SessionContext } from "../../desktop/session/context";
+import type { Event } from "../events/event";
+import { scopedEvent } from "../events/scoped";
 import type { EffectivePrincipal } from "./context";
 
 export interface RuntimeContexts {
@@ -15,6 +17,8 @@ export interface RuntimeContexts {
   get: (appId: string) => RuntimeContext | undefined;
   /** Session identities follow the current session; detached identities retain their profile. */
   resolvePrincipal: (appId: string) => EffectivePrincipal | undefined;
+  /** An app's context ended, for example because its process stopped or failed to start. */
+  unregistered: Event<{ appId: string; context: RuntimeContext }>;
   dispose: () => void;
 }
 
@@ -35,12 +39,19 @@ export const RuntimeContextsLive = Layer.effect(
     Effect.gen(function* () {
       const sessionContext = yield* SessionContext;
       const contexts = new Map<string, RuntimeContext>();
+      const unregistered = yield* scopedEvent<{
+        appId: string;
+        context: RuntimeContext;
+      }>();
 
       function register(appId: string, context: RuntimeContext): void {
         contexts.set(appId, context);
       }
       function unregister(appId: string): void {
+        const context = contexts.get(appId);
+        if (!context) return;
         contexts.delete(appId);
+        unregistered.emit({ appId, context });
       }
       function get(appId: string): RuntimeContext | undefined {
         return contexts.get(appId);
@@ -64,7 +75,14 @@ export const RuntimeContextsLive = Layer.effect(
       function dispose(): void {
         contexts.clear();
       }
-      return { register, unregister, get, resolvePrincipal, dispose };
+      return {
+        register,
+        unregister,
+        get,
+        resolvePrincipal,
+        unregistered,
+        dispose,
+      };
     }),
     (value) => Effect.sync(value.dispose),
   ),

@@ -1,11 +1,14 @@
-import type { AppInstance, TrayItem } from "@edenapp/types";
+import type { TrayItem } from "@edenapp/types";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { Processes } from "../../applications/processes/service";
 import type { RoutedNotification } from "../../core/controllers/events";
 import type { Event } from "../../core/events/event";
 import { listen, scopedEvent } from "../../core/events/scoped";
+import {
+  type RuntimeContext,
+  RuntimeContexts,
+} from "../../core/execution/runtime-contexts";
 import { type TrayItemFailure, TrayItemRejected } from "./errors";
 import { trayIconDataUrl } from "./icons";
 
@@ -58,7 +61,7 @@ export interface Tray {
 export const Tray = Context.Service<"eden/Tray", Tray>("eden/Tray");
 
 interface Owner {
-  instance: AppInstance;
+  context: RuntimeContext;
   sessionId: string;
   items: Map<string, TrayItem>;
 }
@@ -66,7 +69,7 @@ interface Owner {
 export const TrayLive = Layer.effect(
   Tray,
   Effect.gen(function* () {
-    const processes = yield* Processes;
+    const contexts = yield* RuntimeContexts;
     // Map order is registration order; replacing an ID keeps its position.
     const owners = new Map<string, Owner>();
     const changed =
@@ -109,8 +112,9 @@ export const TrayLive = Layer.effect(
             message: "Only apps can use tray items",
           }),
         );
-      const instance = processes.getAppInstance(appId);
-      if (!instance)
+      // The context exists from the start of a launch, so a starting app can register.
+      const context = contexts.get(appId);
+      if (!context)
         return Effect.fail(
           new TrayItemRejected({
             reason: "not-running",
@@ -119,13 +123,13 @@ export const TrayLive = Layer.effect(
             message: `App ${appId} is not running`,
           }),
         );
-      return Effect.succeed({ appId, sessionId, instance });
+      return Effect.succeed({ appId, sessionId, context });
     }
 
-    function owner(appId: string, instance: AppInstance, sessionId: string) {
+    function owner(appId: string, context: RuntimeContext, sessionId: string) {
       const current = owners.get(appId);
-      if (current?.instance === instance) return current;
-      const created: Owner = { instance, sessionId, items: new Map() };
+      if (current?.context === context) return current;
+      const created: Owner = { context, sessionId, items: new Map() };
       owners.set(appId, created);
       return created;
     }
@@ -148,11 +152,11 @@ export const TrayLive = Layer.effect(
 
     const register = (item: TrayItemInput, caller: TrayCaller) =>
       Effect.gen(function* () {
-        const { appId, sessionId, instance } = yield* running(caller, item.id);
+        const { appId, sessionId, context } = yield* running(caller, item.id);
         const icon = yield* iconOf(appId, item.id, item.icon);
         const current = owners.get(appId);
         const replaces =
-          current?.instance === instance && current.items.has(item.id);
+          current?.context === context && current.items.has(item.id);
         if (!replaces && count() >= TRAY_ITEM_LIMIT)
           return yield* Effect.fail(
             new TrayItemRejected({
@@ -162,7 +166,7 @@ export const TrayLive = Layer.effect(
               message: `The tray already shows ${TRAY_ITEM_LIMIT} items`,
             }),
           );
-        owner(appId, instance, sessionId).items.set(item.id, {
+        owner(appId, context, sessionId).items.set(item.id, {
           appId,
           id: item.id,
           icon,
@@ -214,9 +218,11 @@ export const TrayLive = Layer.effect(
       return { success: true };
     }
 
-    // Items live as long as the process that registered them.
-    yield* listen(processes.stopped, ({ appId }) => removeApp(appId));
-    yield* listen(processes.exited, ({ appId }) => removeApp(appId));
+    // Items live as long as the app's runtime context: from the start of its
+    // launch until it stops, exits, or fails to start.
+    yield* listen(contexts.unregistered, ({ appId, context }) => {
+      if (owners.get(appId)?.context === context) removeApp(appId);
+    });
 
     return {
       register,
