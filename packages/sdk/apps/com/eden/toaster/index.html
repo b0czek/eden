@@ -10,13 +10,16 @@
 
 <body>
   <div id="toast-container"></div>
-  <section id="drawer" class="drawer eden-card-glass" role="dialog" aria-label="Notifications" hidden>
+  <section id="drawer" class="drawer" role="dialog" aria-label="Notifications" hidden>
     <header class="drawer-header">
       <h2 class="drawer-title">Notifications</h2>
       <button id="drawer-clear" type="button" class="eden-btn eden-btn-ghost">Clear all</button>
       <button id="drawer-close" type="button" class="eden-btn eden-btn-ghost eden-btn-square" aria-label="Close"></button>
     </header>
-    <div id="drawer-error" class="eden-notice eden-notice-danger drawer-error" role="alert" hidden></div>
+    <div id="drawer-error" class="drawer-error" role="alert" hidden>
+      <span id="drawer-error-icon" class="severity-icon severity-danger"></span>
+      <span id="drawer-error-text"></span>
+    </div>
     <ul id="drawer-list" class="drawer-list"></ul>
     <p id="drawer-empty" class="drawer-empty" hidden></p>
   </section>

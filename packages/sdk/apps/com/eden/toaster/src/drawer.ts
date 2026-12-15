@@ -10,6 +10,7 @@ import * as eden from "@edenapp/client";
 import type { NotificationHistoryEntry } from "@edenapp/types";
 import bellIcon from "./icons/bell.svg?raw";
 import closeIcon from "./icons/x.svg?raw";
+import { severityIcon } from "./severity-icon";
 import { type UnseenBadge, unseenBadge } from "./unseen-badge";
 
 const TRAY_ID = "notifications";
@@ -31,6 +32,8 @@ export function createDrawer(onOpenChange: () => void): Drawer {
   const list = element("drawer-list");
   const empty = element("drawer-empty");
   const errorNotice = element("drawer-error");
+  const errorText = element("drawer-error-text");
+  element("drawer-error-icon").innerHTML = severityIcon("danger");
   const clearButton = element("drawer-clear") as HTMLButtonElement;
   const closeButton = element("drawer-close");
   closeButton.innerHTML = closeIcon;
@@ -91,7 +94,7 @@ export function createDrawer(onOpenChange: () => void): Drawer {
   }
 
   function showError(message: string | null): void {
-    errorNotice.textContent = message ?? "";
+    errorText.textContent = message ?? "";
     errorNotice.hidden = message === null;
   }
 
@@ -112,15 +115,19 @@ export function createDrawer(onOpenChange: () => void): Drawer {
   }: NotificationHistoryEntry): HTMLElement {
     const item = document.createElement("li");
     const type = notification.type ?? "info";
-    item.className = `eden-notice eden-notice-${type} drawer-entry`;
+    item.className = "drawer-entry";
+
+    const icon = document.createElement("span");
+    icon.className = `drawer-entry-icon severity-icon severity-${type}`;
+    icon.innerHTML = severityIcon(type);
 
     const content = document.createElement("div");
-    content.className = "eden-notice-content";
+    content.className = "drawer-entry-content";
     const title = document.createElement("div");
-    title.className = "eden-notice-title drawer-entry-title";
+    title.className = "drawer-entry-title";
     title.textContent = notification.title;
     const message = document.createElement("div");
-    message.className = "eden-notice-detail drawer-entry-message";
+    message.className = "drawer-entry-message";
     message.textContent = notification.message;
     const time = document.createElement("time");
     time.className = "drawer-entry-time";
@@ -131,7 +138,7 @@ export function createDrawer(onOpenChange: () => void): Drawer {
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className =
-      "eden-btn eden-btn-ghost eden-btn-square eden-notice-dismiss";
+      "eden-btn eden-btn-ghost eden-btn-square drawer-entry-remove";
     remove.ariaLabel = `Remove ${notification.title}`;
     remove.innerHTML = closeIcon;
     remove.addEventListener("click", () => {
@@ -142,7 +149,7 @@ export function createDrawer(onOpenChange: () => void): Drawer {
       });
     });
 
-    item.append(content, remove);
+    item.append(icon, content, remove);
     return item;
   }
 
