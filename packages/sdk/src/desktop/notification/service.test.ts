@@ -58,6 +58,40 @@ it("creates notification data and display delivery only when the Effect executes
   }
 });
 
+it("shows notifications pushed without a display provider once one registers, except those of closed views", async () => {
+  const { runtime, notifications, liveViews } = await scenario();
+  try {
+    liveViews.delete(10);
+    const delivered: unknown[] = [];
+    notifications.added.on((event) => {
+      delivered.push(event);
+    });
+    const host = await runtime.run(
+      notifications.pushNotification("Update", "Ready to install", 0),
+    );
+    await runtime.run(
+      notifications.pushNotification(
+        "Saved",
+        "Document saved",
+        0,
+        "info",
+        undefined,
+        undefined,
+        editor,
+      ),
+    );
+    liveViews.delete(20);
+    expect(delivered).toEqual([]);
+    liveViews.add(10);
+    notifications.registerDisplayProvider(provider);
+    expect(delivered).toEqual([
+      { payload: { notification: host }, viewIds: [10] },
+    ]);
+  } finally {
+    await runtime.dispose();
+  }
+});
+
 it("composes native action callbacks and consumes them only after success", async () => {
   const { runtime, notifications } = await scenario();
   try {

@@ -84,6 +84,54 @@ describe("Settings app transport", () => {
     expect(view.queryByRole("alert")).toBeNull();
   });
 
+  it("shows the panel the host requests at launch and while running", async () => {
+    let requested: ((event: { panelId: string }) => void) | undefined;
+    const panel = (id: string) => ({
+      panel: {
+        id,
+        title: id,
+        source: "host",
+        renderer: "generic",
+        view: {
+          sections: [
+            {
+              id: "main",
+              nodes: [
+                { kind: "status", id: "s", label: `${id} panel`, value: "" },
+              ],
+            },
+          ],
+        },
+        actions: [],
+      },
+    });
+    window.edenAPI = {
+      shellCommand: vi.fn(async (command: string, args: unknown) => {
+        if (command === "system/branding") return { name: "Eden" };
+        if (command === "settings/panels")
+          return {
+            panels: [
+              { id: "vendor.updates", title: "Updates", source: "host" },
+              { id: "vendor.network", title: "Network", source: "host" },
+            ],
+          };
+        return panel((args as { panelId: string }).panelId);
+      }),
+      subscribe: vi.fn(async (event, callback) => {
+        if (event === "settings/panel-requested")
+          requested = callback as typeof requested;
+      }),
+      unsubscribe: vi.fn(),
+      getLaunchArgs: () => ["--panel", "vendor.updates"],
+    } as unknown as EdenAPI;
+
+    const view = render(() => <App />);
+    await view.findByText("vendor.updates panel");
+    await waitFor(() => expect(requested).toBeDefined());
+    requested?.({ panelId: "vendor.network" });
+    await view.findByText("vendor.network panel");
+  });
+
   it("refreshes selected state and clears a panel removed from the catalog", async () => {
     let catalog = [
       {
@@ -144,7 +192,8 @@ describe("Settings app transport", () => {
     });
     window.edenAPI = {
       shellCommand,
-      subscribe: vi.fn(async (_event, callback) => {
+      subscribe: vi.fn(async (event, callback) => {
+        if (event !== "settings/panels-changed") return;
         changed = callback as (
           event?: EventData<"settings/panels-changed">,
         ) => void;
@@ -257,8 +306,9 @@ describe("Settings app reads", () => {
         host.inFlight -= 1;
         return response;
       }),
-      subscribe: vi.fn(async (_event, callback) => {
-        changed = callback as typeof changed;
+      subscribe: vi.fn(async (event, callback) => {
+        if (event === "settings/panels-changed")
+          changed = callback as typeof changed;
       }),
       unsubscribe: vi.fn(),
       isEventSupported: vi.fn(async () => true),

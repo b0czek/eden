@@ -105,6 +105,10 @@ export interface SessionEvents {
  */
 export interface SettingsEvents {
   "settings/changed": { appId: string; key: string; value: string; };
+  /**
+   * The host asked the running settings app to show a panel.
+   */
+  "settings/panel-requested": { panelId: string; };
   "settings/panels-changed": { reason: "catalog" | "grants" | "session" | "state" | "visibility"; panelId?: string; };
 }
 

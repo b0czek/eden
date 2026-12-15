@@ -520,12 +520,14 @@ async function init(): Promise<void> {
   // Fetch initial layout settings
   await Promise.all([fetchWindowSize(), fetchInterfaceScale()]);
 
+  // Subscribe first: registration delivers notifications pushed earlier.
+  await Promise.all([
+    eden.notification.subscribe("added", handleToastAdded),
+    eden.notification.subscribe("removed", handleToastRemoved),
+  ]);
+
   // Register as the display provider for notifications
   await eden.notification.registerDisplay();
-
-  // Subscribe to notification events
-  eden.notification.subscribe("added", handleToastAdded);
-  eden.notification.subscribe("removed", handleToastRemoved);
 
   // Subscribe to window size changes
   eden.view.subscribe(

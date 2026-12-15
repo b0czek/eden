@@ -7,6 +7,7 @@ import { Autostart } from "../applications/autostart/service";
 import { Daemons } from "../applications/daemon/service";
 import { Packages } from "../applications/packages/service";
 import { ExecutionContext } from "../core/execution/context";
+import { I18n } from "../core/i18n/service";
 import { IpcTransport } from "../core/ipc/transport";
 import { createOperationsSdkController } from "../core/operations/controller-sdk";
 import { Operations } from "../core/operations/service";
@@ -14,7 +15,9 @@ import { Users } from "../core/user/service";
 import { Appearance } from "../desktop/appearance/service";
 import { Branding } from "../desktop/branding/service";
 import { Keyboard } from "../desktop/keyboard/service";
+import { Notifications } from "../desktop/notification/service";
 import { Sessions } from "../desktop/session/service";
+import { SettingsDisplay } from "../desktop/settings-display/service";
 import { Views } from "../desktop/views/service";
 import { Volumes } from "../platform/filesystem/volumes/service";
 import { RuntimeEnvironment } from "./environment";
@@ -52,6 +55,9 @@ export const assembleDesktop = Effect.fn(function* () {
     appearance: yield* Appearance,
     associations: yield* AppAssociations,
     volumes: yield* Volumes,
+    notifications: yield* Notifications,
+    i18n: yield* I18n,
+    settingsDisplay: yield* SettingsDisplay,
     sdk,
   });
   const operationsApi = createOperationsSdkController({

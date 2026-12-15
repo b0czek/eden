@@ -187,6 +187,7 @@ export const APP_EVENT_NAMES: readonly string[] = [
   "process/stopped",
   "session/changed",
   "settings/changed",
+  "settings/panel-requested",
   "settings/panels-changed",
   "user/grant-options-changed",
   "view/bounds-updated",

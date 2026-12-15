@@ -124,6 +124,9 @@ export function createEdenHost({
     get associations() {
       return runtime.associations;
     },
+    get notifications() {
+      return runtime.notifications;
+    },
   };
 }
 
