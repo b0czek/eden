@@ -731,7 +731,9 @@ describe("file picker composition and request lifecycle", () => {
       viewIds: [10, 21],
       payload: { picker: { requestId: waiting.requestId } },
     });
-    expect(s.notifications.handleDismissed(notice.id, provider)).toEqual({
+    expect(
+      s.notifications.handleDismissed(notice.id, "dismissed", provider),
+    ).toEqual({
       success: false,
     });
     expect(s.closed.map((entry) => entry.payload)).toEqual([
@@ -745,7 +747,7 @@ describe("file picker composition and request lifecycle", () => {
     await s.open();
     const waiting = await s.open({ mode: "open" }, other);
     const [notice] = s.notificationsAdded;
-    s.notifications.handleDismissed(notice.id, provider);
+    s.notifications.handleDismissed(notice.id, "dismissed", provider);
     expect(s.closed).toEqual([
       {
         viewIds: [21],

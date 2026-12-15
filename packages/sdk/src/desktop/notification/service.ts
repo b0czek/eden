@@ -1,6 +1,8 @@
 import type {
   Notification,
   NotificationAction,
+  NotificationDismissReason,
+  NotificationHistoryEntry,
   NotificationType,
 } from "@edenapp/types";
 import * as Clock from "effect/Clock";
@@ -39,18 +41,40 @@ export interface Notifications {
   ) => Effect.Effect<{ success: boolean }, Error>;
   /** Takes a notification off the display, such as one whose subject ended. */
   removeNotification: (notificationId: string) => { success: boolean };
-  /** Synchronously throws NotificationsClosed or NotificationCallerRejected. */
+  /**
+   * Synchronously throws NotificationsClosed or NotificationCallerRejected.
+   * A dismissal or a timeout adds the notification to the history.
+   */
   handleDismissed: (
+    notificationId: string,
+    reason: NotificationDismissReason,
+    caller?: NotificationCaller,
+  ) => { success: boolean };
+  /** Newest first. Synchronously throws like handleDismissed. */
+  getHistory: (caller?: NotificationCaller) => NotificationHistoryEntry[];
+  /** Synchronously throws like handleDismissed. */
+  removeHistoryEntry: (
     notificationId: string,
     caller?: NotificationCaller,
   ) => { success: boolean };
+  /** Synchronously throws like handleDismissed. */
+  clearHistory: (caller?: NotificationCaller) => void;
+  /** Forgets the history of a session that ended. */
+  endSession: () => void;
   added: Event<TargetedNotification<{ notification: Notification }>>;
   /** Every dismissal or removal; the display provider also hears removals. */
   removed: Event<TargetedNotification<{ id: string }>>;
   actionClicked: Event<
     RoutedNotification<{ notificationId: string; actionId: string }>
   >;
+  /** The complete history after any change, for the display provider. */
+  historyChanged: Event<
+    TargetedNotification<{ entries: NotificationHistoryEntry[] }>
+  >;
 }
+
+/** The history keeps this many entries and drops the oldest. */
+const NOTIFICATION_HISTORY_LIMIT = 50;
 
 export const Notifications = Context.Service<
   "eden/Notifications",
@@ -72,6 +96,8 @@ export const NotificationsLive = Layer.effect(
     let provider: { appId: string; viewId: number } | undefined;
     let disposed = false;
     const activeNotifications = new Map<string, ActiveNotification>();
+    /** Newest first. */
+    let history: NotificationHistoryEntry[] = [];
     const added =
       yield* scopedEvent<
         TargetedNotification<{ notification: Notification }>
@@ -81,11 +107,16 @@ export const NotificationsLive = Layer.effect(
       yield* scopedEvent<
         RoutedNotification<{ notificationId: string; actionId: string }>
       >();
+    const historyChanged =
+      yield* scopedEvent<
+        TargetedNotification<{ entries: NotificationHistoryEntry[] }>
+      >();
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         disposed = true;
         provider = undefined;
         activeNotifications.clear();
+        history = [];
       }),
     );
     const scope = yield* Effect.scope;
@@ -110,7 +141,7 @@ export const NotificationsLive = Layer.effect(
 
     function providerRejection(
       caller: NotificationCaller,
-      action: "actions" | "dismissals",
+      action: "actions" | "dismissals" | "history",
     ) {
       if (disposed)
         return new NotificationsClosed({ message: "Notifications disposed" });
@@ -123,7 +154,7 @@ export const NotificationsLive = Layer.effect(
         return new NotificationCallerRejected({
           operation: action,
           ...caller,
-          message: `Only the notification display provider can report ${action}`,
+          message: `Only the notification display provider can ${action === "history" ? "use the history" : `report ${action}`}`,
         });
     }
 
@@ -145,6 +176,11 @@ export const NotificationsLive = Layer.effect(
       for (const { notification, sourceViewId } of activeNotifications.values())
         if (sourceViewId === undefined || views.isAlive(sourceViewId))
           added.emit({ payload: { notification }, viewIds: [viewId] });
+      if (history.length > 0)
+        historyChanged.emit({
+          payload: { entries: [...history] },
+          viewIds: [viewId],
+        });
       return { success: true };
     }
 
@@ -243,6 +279,7 @@ export const NotificationsLive = Layer.effect(
 
     function handleDismissed(
       notificationId: string,
+      reason: NotificationDismissReason,
       caller: NotificationCaller = {},
     ): { success: boolean } {
       const rejection = providerRejection(caller, "dismissals");
@@ -254,7 +291,60 @@ export const NotificationsLive = Layer.effect(
         payload: { id: notificationId },
         viewIds: active.sourceViewId === undefined ? [] : [active.sourceViewId],
       });
+      // The user already acted on the notification, so it needs no history entry.
+      if (reason !== "action") {
+        const { actions: _actions, ...notification } = active.notification;
+        history = [
+          { notification, reason, endedAt: clock.currentTimeMillisUnsafe() },
+          ...history,
+        ].slice(0, NOTIFICATION_HISTORY_LIMIT);
+        emitHistoryChanged();
+      }
       return { success: true };
+    }
+
+    function emitHistoryChanged() {
+      const current = getProvider();
+      if (current)
+        historyChanged.emit({
+          payload: { entries: [...history] },
+          viewIds: [current.viewId],
+        });
+    }
+
+    function assertHistoryCaller(caller: NotificationCaller) {
+      const rejection = providerRejection(caller, "history");
+      if (rejection) throw rejection;
+    }
+
+    function getHistory(caller: NotificationCaller = {}) {
+      assertHistoryCaller(caller);
+      return [...history];
+    }
+
+    function removeHistoryEntry(
+      notificationId: string,
+      caller: NotificationCaller = {},
+    ) {
+      assertHistoryCaller(caller);
+      const remaining = history.filter(
+        (entry) => entry.notification.id !== notificationId,
+      );
+      if (remaining.length === history.length) return { success: false };
+      history = remaining;
+      emitHistoryChanged();
+      return { success: true };
+    }
+
+    function clearHistory(caller: NotificationCaller = {}) {
+      assertHistoryCaller(caller);
+      forgetHistory();
+    }
+
+    function forgetHistory() {
+      if (history.length === 0) return;
+      history = [];
+      emitHistoryChanged();
     }
 
     return {
@@ -263,9 +353,14 @@ export const NotificationsLive = Layer.effect(
       handleActionClicked,
       removeNotification,
       handleDismissed,
+      getHistory,
+      removeHistoryEntry,
+      clearHistory,
+      endSession: forgetHistory,
       added,
       removed,
       actionClicked,
+      historyChanged,
     } satisfies Notifications;
   }),
 );

@@ -574,9 +574,33 @@ export interface NotificationCommands {
     response: { success: boolean; };
   };
   /**
-   * Report a notification dismissal from the toaster.
+   * Report why the toaster took a notification away.
    */
   "notification/dismissed": {
+    mode: "result";
+    args: { notificationId: string; reason: import("./index").NotificationDismissReason; };
+    response: { success: boolean; };
+  };
+  /**
+   * List dismissed and timed-out notifications, newest first.
+   */
+  "notification/history": {
+    mode: "result";
+    args: Record<string, never>;
+    response: import("./index").NotificationHistoryEntry[];
+  };
+  /**
+   * Remove all notifications from the history.
+   */
+  "notification/history-clear": {
+    mode: "result";
+    args: Record<string, never>;
+    response: void;
+  };
+  /**
+   * Remove one notification from the history.
+   */
+  "notification/history-remove": {
     mode: "result";
     args: { notificationId: string; };
     response: { success: boolean; };

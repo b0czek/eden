@@ -340,10 +340,25 @@ const notificationCommands = {
   ["actionClicked"]: (notificationId: CommandArgs<"notification/action-clicked">["notificationId"], actionId: CommandArgs<"notification/action-clicked">["actionId"]): Promise<CommandResult<"notification/action-clicked">> =>
     invoke("notification/action-clicked", { ["notificationId"]: notificationId, ["actionId"]: actionId }),
   /**
-   * Report a notification dismissal from the toaster.
+   * Report why the toaster took a notification away.
    */
-  ["dismissed"]: (notificationId: CommandArgs<"notification/dismissed">["notificationId"]): Promise<CommandResult<"notification/dismissed">> =>
-    invoke("notification/dismissed", { ["notificationId"]: notificationId }),
+  ["dismissed"]: (notificationId: CommandArgs<"notification/dismissed">["notificationId"], reason: CommandArgs<"notification/dismissed">["reason"]): Promise<CommandResult<"notification/dismissed">> =>
+    invoke("notification/dismissed", { ["notificationId"]: notificationId, ["reason"]: reason }),
+  /**
+   * List dismissed and timed-out notifications, newest first.
+   */
+  ["history"]: (): Promise<CommandResult<"notification/history">> =>
+    invoke("notification/history", {  }),
+  /**
+   * Remove all notifications from the history.
+   */
+  ["historyClear"]: (): Promise<CommandResult<"notification/history-clear">> =>
+    invoke("notification/history-clear", {  }),
+  /**
+   * Remove one notification from the history.
+   */
+  ["historyRemove"]: (notificationId: CommandArgs<"notification/history-remove">["notificationId"]): Promise<CommandResult<"notification/history-remove">> =>
+    invoke("notification/history-remove", { ["notificationId"]: notificationId }),
   /**
    * Push a new notification to subscribers.
    */
@@ -354,9 +369,9 @@ const notificationCommands = {
    */
   ["registerDisplay"]: (): Promise<CommandResult<"notification/register-display">> =>
     invoke("notification/register-display", {  }),
-  ["subscribe"]: <E extends "action-clicked" | "added" | "removed">(event: E, callback: (data: EventData<`notification/${E}`>) => void): Promise<void> =>
+  ["subscribe"]: <E extends "action-clicked" | "added" | "history-changed" | "removed">(event: E, callback: (data: EventData<`notification/${E}`>) => void): Promise<void> =>
     subscribe(`notification/${event}`, callback),
-  ["unsubscribe"]: <E extends "action-clicked" | "added" | "removed">(event: E, callback: (data: EventData<`notification/${E}`>) => void): void =>
+  ["unsubscribe"]: <E extends "action-clicked" | "added" | "history-changed" | "removed">(event: E, callback: (data: EventData<`notification/${E}`>) => void): void =>
     unsubscribe(`notification/${event}`, callback),
 };
 export { notificationCommands as notification };

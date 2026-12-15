@@ -64,6 +64,7 @@ export interface I18nEvents {
 export interface NotificationEvents {
   "notification/action-clicked": { notificationId: string; actionId: string; };
   "notification/added": { notification: import("./index").Notification; };
+  "notification/history-changed": { entries: import("./index").NotificationHistoryEntry[]; };
   "notification/removed": { id: string; };
 }
 

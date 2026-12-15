@@ -7,7 +7,12 @@
  */
 
 import * as eden from "@edenapp/client";
-import type { Notification, ViewBounds, WindowSize } from "@edenapp/types";
+import type {
+  Notification,
+  NotificationDismissReason,
+  ViewBounds,
+  WindowSize,
+} from "@edenapp/types";
 
 // Configuration
 interface ToasterConfig {
@@ -188,16 +193,22 @@ function showNextPendingToast(): void {
   displayToast(notification);
 }
 
-function reportNotificationDismissed(notificationId: string): void {
-  void eden.notification.dismissed(notificationId).catch((error) => {
+function reportNotificationDismissed(
+  notificationId: string,
+  reason: NotificationDismissReason,
+): void {
+  void eden.notification.dismissed(notificationId, reason).catch((error) => {
     console.error(`Toast dismissal failed: ${notificationId}`, error);
   });
 }
 
 /**
- * Dismiss a toast locally
+ * Dismiss a toast locally and report the reason, unless it is null
  */
-function dismissToast(id: string, report = true): void {
+function dismissToast(
+  id: string,
+  reason: NotificationDismissReason | null,
+): void {
   const toast = visibleToasts.get(id);
   if (!toast) return;
 
@@ -209,7 +220,7 @@ function dismissToast(id: string, report = true): void {
   // Remove immediately
   toast.element.remove();
   visibleToasts.delete(id);
-  if (report) reportNotificationDismissed(id);
+  if (reason) reportNotificationDismissed(id, reason);
   updateDismissAllButton();
   updateOverlayBounds();
 
@@ -229,7 +240,7 @@ function handleToastRemoved({ id }: { id: string }): void {
     updateDismissAllButton();
     return;
   }
-  dismissToast(id, false);
+  dismissToast(id, null);
 }
 
 /**
@@ -237,7 +248,7 @@ function handleToastRemoved({ id }: { id: string }): void {
  */
 function dismissAllToasts(): void {
   for (const notification of pendingQueue) {
-    reportNotificationDismissed(notification.id);
+    reportNotificationDismissed(notification.id, "dismissed");
   }
   // Clear pending queue
   pendingQueue.length = 0;
@@ -248,7 +259,7 @@ function dismissAllToasts(): void {
       clearTimeout(toast.timeoutId);
     }
     toast.element.remove();
-    reportNotificationDismissed(toast.id);
+    reportNotificationDismissed(toast.id, "dismissed");
   }
   visibleToasts.clear();
   updateDismissAllButton();
@@ -360,10 +371,10 @@ function doResumeToast(toast: ActiveToast): void {
   // Set new timeout with remaining time
   if (toast.remainingTime > 0) {
     toast.timeoutId = window.setTimeout(() => {
-      dismissToast(toast.id);
+      dismissToast(toast.id, "timeout");
     }, toast.remainingTime);
   } else {
-    dismissToast(toast.id);
+    dismissToast(toast.id, "timeout");
   }
 }
 
@@ -418,7 +429,7 @@ function createToastElement(notification: Notification): HTMLElement {
   const dismissBtn = toast.querySelector(".toast-dismiss");
   dismissBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
-    dismissToast(notification.id);
+    dismissToast(notification.id, "dismissed");
   });
 
   for (const action of actions) {
@@ -433,7 +444,7 @@ function createToastElement(notification: Notification): HTMLElement {
           console.error(`Toast action failed: ${action.id}`, error);
         });
       if (action.dismissOnClick !== false) {
-        dismissToast(notification.id);
+        dismissToast(notification.id, "action");
       }
     });
   }
@@ -471,7 +482,7 @@ function displayToast(notification: Notification): void {
   let timeoutId: number | null = null;
   if (!isPersistent) {
     timeoutId = window.setTimeout(() => {
-      dismissToast(notification.id);
+      dismissToast(notification.id, "timeout");
     }, notification.timeout);
   }
 

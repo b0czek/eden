@@ -16,6 +16,7 @@ import { Streams } from "../core/streams/service";
 import { GrantCatalog } from "../core/user/grant-catalog";
 import { Users } from "../core/user/service";
 import { Appearance } from "../desktop/appearance/service";
+import { Notifications } from "../desktop/notification/service";
 import { Sessions } from "../desktop/session/service";
 import { Views } from "../desktop/views/service";
 import { Filesystem } from "../platform/filesystem/service";
@@ -37,6 +38,7 @@ export const connectRuntimeLifecycle = Effect.fn(function* () {
   const users = yield* Users;
   const views = yield* Views;
   const streams = yield* Streams;
+  const notifications = yield* Notifications;
   yield* connectDaemonLifecycle(daemons, processes, packages);
   yield* connectSettingsLifecycle(
     settingsPanels,
@@ -45,6 +47,11 @@ export const connectRuntimeLifecycle = Effect.fn(function* () {
     daemons,
     grants,
   );
+  // Another user must not see the notification history of the previous one.
+  yield* listen(sessions.changed, ({ currentUser, previousUsername }) => {
+    if ((currentUser?.username ?? null) !== previousUsername)
+      notifications.endSession();
+  });
   yield* Effect.gen(function* () {
     yield* listen(views.viewRemoved, ({ viewId, webContentsId }) => {
       ipc.eventSubscribers.removeViewSubscriptions(viewId);
