@@ -120,6 +120,12 @@ The display shows notifications pushed before it started.
 `remove` ignores IDs that are unknown or already removed.
 Eden disposal removes host notifications.
 
+Eden keeps a history of the last 50 notifications that the operator dismissed or that timed out.
+A notification that you remove, or that closes when the operator uses its action, does not go into the history.
+History entries do not have actions. Eden keeps the history in memory and clears it when a different user starts a session.
+Only the display provider, the app with `notification/display` that called `notification/register-display`, can read or change the history.
+It uses `notification/history`, `notification/history-remove`, and `notification/history-clear`, and it receives the full list in the `notification/history-changed` event.
+
 `eden.settings.openPanel(panelId)` shows the Settings app on the panel and launches it when needed.
 It uses the authority of the current session's user.
 It fails with `SettingsPanelUnavailable` when the panel does not exist or that user cannot open it.

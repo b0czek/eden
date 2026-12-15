@@ -83,6 +83,7 @@ it("delivers through real notification controllers only to the display and origi
     });
     await eden.executeFromView(provider, "notification/dismissed", {
       notificationId: notification.id,
+      reason: "action",
     });
     expect(messages.get(source)).toEqual([
       {

@@ -123,7 +123,7 @@ it("executes a native notification action to replace the busy file picker across
         ),
         eden.execute(
           "notification/dismissed",
-          { notificationId: notification.id },
+          { notificationId: notification.id, reason: "action" },
           provider.caller,
         ),
       ]),

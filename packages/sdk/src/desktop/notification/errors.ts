@@ -9,7 +9,7 @@ export class NotificationsClosed extends Data.TaggedError(
 export class NotificationCallerRejected extends Data.TaggedError(
   "NotificationCallerRejected",
 )<{
-  operation: "register-display" | "actions" | "dismissals";
+  operation: "register-display" | "actions" | "dismissals" | "history";
   appId?: string;
   webContentsId?: number;
   message: string;

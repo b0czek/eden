@@ -173,6 +173,18 @@ export interface Notification {
   actions?: NotificationAction[];
 }
 
+/** Why the display took a notification away. */
+export type NotificationDismissReason = "dismissed" | "timeout" | "action";
+
+/** A notification that the user dismissed or that timed out. */
+export interface NotificationHistoryEntry {
+  /** The notification as shown, without its actions. */
+  notification: Omit<Notification, "actions">;
+  reason: Exclude<NotificationDismissReason, "action">;
+  /** When the notification left the display, in ms since the epoch. */
+  endedAt: number;
+}
+
 export * from "./ContextMenu";
 export * from "./FilePicker";
 export * from "./Tray";

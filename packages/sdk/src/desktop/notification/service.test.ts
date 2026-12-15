@@ -177,7 +177,9 @@ it("routes renderer actions and dismissals to the source and discards dismissed 
         viewIds: [20],
       },
     ]);
-    expect(notifications.handleDismissed(notification.id, provider)).toEqual({
+    expect(
+      notifications.handleDismissed(notification.id, "dismissed", provider),
+    ).toEqual({
       success: true,
     });
     expect(removals).toEqual([
@@ -187,7 +189,9 @@ it("routes renderer actions and dismissals to the source and discards dismissed 
       notifications.handleActionClicked(notification.id, "force", provider),
     );
     expect(callbackRuns).toBe(0);
-    expect(notifications.handleDismissed(notification.id, provider)).toEqual({
+    expect(
+      notifications.handleDismissed(notification.id, "dismissed", provider),
+    ).toEqual({
       success: false,
     });
     expect(removals).toHaveLength(1);
@@ -214,7 +218,7 @@ it("rejects actions and dismissals from another view or a dead display provider"
       message: "Only the notification display provider can report actions",
     });
     expect(() =>
-      notifications.handleDismissed(notification.id, editor),
+      notifications.handleDismissed(notification.id, "dismissed", editor),
     ).toThrow(NotificationCallerRejected);
     liveViews.delete(10);
     await expect(
@@ -223,7 +227,7 @@ it("rejects actions and dismissals from another view or a dead display provider"
       ),
     ).rejects.toThrow("Only the notification display provider");
     expect(() =>
-      notifications.handleDismissed(notification.id, provider),
+      notifications.handleDismissed(notification.id, "dismissed", provider),
     ).toThrow("Only the notification display provider");
   } finally {
     await runtime.dispose();
@@ -281,9 +285,9 @@ it("rejects invalid registration and use after disposal without accepting notifi
     expect(() => notifications.registerDisplayProvider(provider)).toThrow(
       NotificationsClosed,
     );
-    expect(() => notifications.handleDismissed("missing", provider)).toThrow(
-      NotificationsClosed,
-    );
+    expect(() =>
+      notifications.handleDismissed("missing", "dismissed", provider),
+    ).toThrow(NotificationsClosed);
     await expect(Effect.runPromise(pending)).rejects.toThrow(
       "Notifications disposed",
     );
