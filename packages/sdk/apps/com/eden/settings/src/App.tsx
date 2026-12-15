@@ -162,13 +162,23 @@ const App: Component = () => {
     if (selectedPanelId()) await loadSelectedPanel();
   };
 
+  // The host can ask for a panel at launch or while Settings runs.
+  const showRequestedPanel = ({ panelId }: { panelId: string }) =>
+    setSelectedPanelId(panelId);
+  const launchArgs = window.edenAPI.getLaunchArgs();
+  const panelArg = launchArgs.indexOf("--panel");
+  if (panelArg >= 0 && launchArgs[panelArg + 1])
+    setSelectedPanelId(launchArgs[panelArg + 1]);
+
   onMount(async () => {
     await initLocale();
     await Promise.all([loadBranding(), loadCatalog()]);
     await eden.settings.subscribe("panels-changed", refresh);
+    await eden.settings.subscribe("panel-requested", showRequestedPanel);
   });
   onCleanup(() => {
     void eden.settings.unsubscribe("panels-changed", refresh);
+    void eden.settings.unsubscribe("panel-requested", showRequestedPanel);
   });
 
   createEffect(() => {

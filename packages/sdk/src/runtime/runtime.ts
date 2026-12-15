@@ -42,7 +42,10 @@ export function createEdenRuntime(options: EdenRuntimeOptions) {
   syncIo.mkdir(layout.trashDirectory, { recursive: true });
   resolveBrandingName(config.branding);
   const registrations = createPanelRegistry();
-  const settings = createSettingsSdkController({ panels: registrations });
+  const settings = createSettingsSdkController({
+    panels: registrations,
+    openPanel: (panelId) => operational().settingsDisplay.openPanel(panelId),
+  });
   let state: EdenLifecycleState = "created";
   let bundle: Desktop | undefined;
   let startup: Fiber.Fiber<void, unknown> | undefined;
@@ -218,6 +221,9 @@ export function createEdenRuntime(options: EdenRuntimeOptions) {
     },
     get associations() {
       return operational().associations;
+    },
+    get notifications() {
+      return operational().notifications;
     },
   };
 }

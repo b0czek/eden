@@ -140,6 +140,11 @@ export const NotificationsLive = Layer.effect(
         });
       provider = { appId: caller.appId, viewId };
       log.info(`Notification display provider registered: ${caller.appId}`);
+      // A new provider shows nothing yet. Notifications from views that
+      // closed in the meantime stay with their ended session.
+      for (const { notification, sourceViewId } of activeNotifications.values())
+        if (sourceViewId === undefined || views.isAlive(sourceViewId))
+          added.emit({ payload: { notification }, viewIds: [viewId] });
       return { success: true };
     }
 

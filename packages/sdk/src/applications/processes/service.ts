@@ -26,6 +26,7 @@ import {
 } from "../../core/execution/context";
 import { RuntimeContexts } from "../../core/execution/runtime-contexts";
 import { SessionContext } from "../../desktop/session/context";
+import type { ViewMutationError } from "../../desktop/views/errors";
 import { Views } from "../../desktop/views/service";
 import { log } from "../../platform/logging/logger";
 import {
@@ -81,6 +82,22 @@ export interface Processes {
   ensureAppRunning: (
     appId: string,
   ) => Effect.Effect<AppInstance, ProcessLaunchError>;
+  /**
+   * Launches the app with this input, or shows and focuses its newest view
+   * when it already runs. A call during a launch of the same app waits for
+   * that launch. A running app gets its views back, so the caller can send
+   * them the request that the launch input would have carried.
+   */
+  launchOrFocus: (
+    appId: string,
+    input?: {
+      launchArgs?: string[] | undefined;
+      launchFile?: FilesystemLocation | undefined;
+    },
+  ) => Effect.Effect<
+    { kind: "launched" } | { kind: "focused"; viewIds: number[] },
+    ProcessLaunchError | ViewMutationError
+  >;
   /** Check caller ownership under the app lock; omit caller for trusted lifecycle cleanup. */
   stopApp: (
     appId: string,
@@ -391,6 +408,38 @@ export const ProcessesLive = Layer.effect(
       (work, appId) => withApp(appId, work),
     );
 
+    const launchOrFocus = Effect.fn(
+      function* (
+        appId: string,
+        input: {
+          launchArgs?: string[] | undefined;
+          launchFile?: FilesystemLocation | undefined;
+        } = {},
+      ) {
+        if (!getAppInstance(appId)) {
+          if (!canLaunch(appId)) return yield* rejectLaunch(appId, "forbidden");
+          const { launchArgs, launchFile } = input;
+          yield* launchInstance({
+            appId,
+            runtime: sessionRuntime(),
+            launchArgs,
+            launchFile: launchFile
+              ? { volume: launchFile.volume, path: launchFile.path }
+              : undefined,
+          });
+          return { kind: "launched" } as const;
+        }
+        const viewIds = views.getViewsByAppId(appId);
+        const focusViewId = viewIds.at(-1);
+        if (focusViewId !== undefined) {
+          yield* views.showView(focusViewId);
+          yield* views.focusView(focusViewId);
+        }
+        return { kind: "focused", viewIds } as const;
+      },
+      (work, appId) => withApp(appId, work),
+    );
+
     const stopInstance = Effect.fn(function* (
       appId: string,
       caller?: CommandCallerContext,
@@ -637,6 +686,7 @@ export const ProcessesLive = Layer.effect(
       launchApp,
       launchDaemon,
       ensureAppRunning,
+      launchOrFocus,
       stopApp,
       prepareExit,
       getRunningApps,

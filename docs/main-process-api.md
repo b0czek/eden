@@ -77,7 +77,8 @@ Use the host runners so the work uses the owning runtime's resources and lifetim
 | `eden.sessions` | Read the current user, log in, and log out |
 | `eden.appearance` | Read presets and change wallpaper |
 | `eden.associations` | Read and configure capability providers |
-| `eden.settings` | Register host-owned Settings panels |
+| `eden.settings` | Register host-owned Settings panels and open Settings on a panel |
+| `eden.notifications` | Show and remove host notifications |
 | `eden.volumes` | Register mounted directories and coordinate safe removal |
 | `eden.operations` | Observe accepted work across the runtime |
 
@@ -95,6 +96,33 @@ const manifest = await eden.runPromise(
 
 Stop an installed app before replacement or removal.
 Built-in apps and development apps cannot be replaced through package installation.
+
+## Show a notification
+
+```ts
+const { id } = await eden.runPromise(
+  eden.notifications.push({
+    title: { en: "Update ready", pl: "Aktualizacja gotowa" },
+    message: "Version 1.2.0 is ready to install.",
+    actions: [{ id: "open", label: { en: "Open", pl: "Otwórz" } }],
+    onAction: () => void eden.runPromise(eden.settings.openPanel("vendor.updates")),
+  }),
+);
+
+// When the subject of the notification ends:
+eden.notifications.remove(id);
+```
+
+Text can be a string or localized text. Eden uses the session locale when you push.
+Without `timeout`, or with `0`, the notification stays until the operator dismisses it or you remove it.
+`onAction` receives the ID of the clicked action. It is required with `actions`.
+The display shows notifications pushed before it started.
+`remove` ignores IDs that are unknown or already removed.
+Eden disposal removes host notifications.
+
+`eden.settings.openPanel(panelId)` shows the Settings app on the panel and launches it when needed.
+It uses the authority of the current session's user.
+It fails with `SettingsPanelUnavailable` when the panel does not exist or that user cannot open it.
 
 ## Observe changes
 

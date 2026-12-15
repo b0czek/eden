@@ -14,7 +14,6 @@ import type { Event } from "../../core/events/event";
 import { scopedEvent } from "../../core/events/scoped";
 import { I18n } from "../../core/i18n/service";
 import { Filesystem } from "../../platform/filesystem/service";
-import { Views } from "../views/service";
 import {
   type FileHandlerQueryError,
   FileHandlerUnavailable,
@@ -75,7 +74,6 @@ export const FileOpenLive = Layer.effect(
     const associations = yield* AppAssociations;
     const catalog = yield* PackageCatalog;
     const processes = yield* Processes;
-    const views = yield* Views;
     const inspection = yield* createFileInspection(yield* Filesystem);
     const i18n = yield* I18n;
     const opened = yield* scopedEvent<TargetedNotification<FileOpenedEvent>>();
@@ -223,19 +221,14 @@ export const FileOpenLive = Layer.effect(
       isDirectory: boolean,
     ) {
       return Effect.gen(function* () {
-        if (!processes.getAppInstance(appId)) {
-          yield* processes.launchApp(appId, undefined, undefined, location);
-          return;
-        }
-        const focusViewId = views.getViewsByAppId(appId).at(-1);
-        if (focusViewId !== undefined) {
-          yield* views.showView(focusViewId);
-          yield* views.focusView(focusViewId);
-        }
-        opened.emit({
-          viewIds: views.getViewsByAppId(appId),
-          payload: { location: { ...location }, isDirectory, appId },
+        const result = yield* processes.launchOrFocus(appId, {
+          launchFile: location,
         });
+        if (result.kind === "focused")
+          opened.emit({
+            viewIds: result.viewIds,
+            payload: { location: { ...location }, isDirectory, appId },
+          });
       });
     }
 

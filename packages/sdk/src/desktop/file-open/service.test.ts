@@ -16,7 +16,6 @@ import { Processes } from "../../applications/processes/service";
 import { I18n } from "../../core/i18n/service";
 import { FilesystemIoFailed } from "../../platform/filesystem/native-errors";
 import { Filesystem } from "../../platform/filesystem/service";
-import { Views } from "../views/service";
 
 import { FileOpen, FileOpenLive } from "./service";
 
@@ -53,13 +52,7 @@ describe("file opening failures", () => {
       withVolume: (_location, inspect) => inspect(documentPath),
     });
     processes = collaborator<Processes>({
-      getAppInstance: () => undefined,
-      launchApp: () =>
-        Effect.succeed({
-          success: true,
-          appId: editor.id,
-          instanceId: "editor",
-        }),
+      launchOrFocus: () => Effect.succeed({ kind: "launched" } as const),
     });
   });
   afterEach(async () => {
@@ -90,14 +83,6 @@ describe("file opening failures", () => {
           }),
         ),
         Effect.provideService(Processes, processes),
-        Effect.provideService(
-          Views,
-          collaborator<Views>({
-            getViewsByAppId: () => [],
-            showView: () => Effect.void,
-            focusView: () => Effect.void,
-          }),
-        ),
         Effect.provideService(Filesystem, filesystem),
         Effect.provideService(
           I18n,
@@ -139,7 +124,7 @@ describe("file opening failures", () => {
     });
     const withVolume = filesystem.withVolume;
     filesystem.withVolume = () => Effect.fail(metadata);
-    processes.launchApp = () => Effect.fail(launch);
+    processes.launchOrFocus = () => Effect.fail(launch);
     const service = await acquire();
     await expect(effects.run(service.openFile(location))).rejects.toBe(
       metadata,
@@ -154,7 +139,7 @@ describe("file opening failures", () => {
     "preserves defects in %s",
     async (method) => {
       const defect = new Error("Programmer defect");
-      processes.launchApp = () => Effect.die(defect);
+      processes.launchOrFocus = () => Effect.die(defect);
       const service = await acquire();
       const exit = await effects.run(
         Effect.exit(service[method](location, editor.id)),

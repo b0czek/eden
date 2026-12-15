@@ -494,9 +494,9 @@ const settingsCommands = {
    */
   ["setSu"]: (appId: CommandArgs<"settings/set/su">["appId"], key: CommandArgs<"settings/set/su">["key"], value: CommandArgs<"settings/set/su">["value"]): Promise<CommandResult<"settings/set/su">> =>
     invoke("settings/set/su", { ["appId"]: appId, ["key"]: key, ["value"]: value }),
-  ["subscribe"]: <E extends "changed" | "panels-changed">(event: E, callback: (data: EventData<`settings/${E}`>) => void): Promise<void> =>
+  ["subscribe"]: <E extends "changed" | "panel-requested" | "panels-changed">(event: E, callback: (data: EventData<`settings/${E}`>) => void): Promise<void> =>
     subscribe(`settings/${event}`, callback),
-  ["unsubscribe"]: <E extends "changed" | "panels-changed">(event: E, callback: (data: EventData<`settings/${E}`>) => void): void =>
+  ["unsubscribe"]: <E extends "changed" | "panel-requested" | "panels-changed">(event: E, callback: (data: EventData<`settings/${E}`>) => void): void =>
     unsubscribe(`settings/${event}`, callback),
 };
 export { settingsCommands as settings };

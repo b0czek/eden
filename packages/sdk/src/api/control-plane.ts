@@ -8,6 +8,8 @@ import type {
   FilesystemVolumeRegistration,
   InstalledPackageInfo,
   InstalledPackageManifest,
+  NotificationType,
+  SettingsPanelLocalizedText,
   UserProfile,
   UserRole,
   WallpaperConfig,
@@ -37,6 +39,7 @@ import type {
   UpdateUserFailure,
   UserRecordReadFailure,
 } from "../core/user/errors";
+import type { NotificationsClosed } from "../desktop/notification/errors";
 import type {
   LoginFailure,
   SessionTransitionFailure,
@@ -46,7 +49,10 @@ import type {
   VolumeEjectError,
   VolumeRegistrationError,
 } from "../platform/filesystem/volumes/errors";
-import type { StorageWriteFailure } from "../platform/storage/errors";
+import type {
+  StorageReadFailure,
+  StorageWriteFailure,
+} from "../platform/storage/errors";
 
 export type EdenInputError = ValiError<GenericSchema>;
 export type EdenDaemonOperationFailure =
@@ -260,4 +266,27 @@ export interface EdenOperationsObserver {
   onChanged(
     listener: (snapshot: import("@edenapp/types").OperationSnapshot) => void,
   ): EdenUnsubscribe;
+}
+
+/** A host notification. Localized text uses the session locale at push time. */
+export interface EdenNotificationInput {
+  title: SettingsPanelLocalizedText;
+  message: SettingsPanelLocalizedText;
+  type?: NotificationType;
+  /** Milliseconds. Omitted or 0 keeps the notification until it is dismissed or removed. */
+  timeout?: number;
+  actions?: { id: string; label: SettingsPanelLocalizedText }[];
+  /** Required with actions. Receives the ID of the clicked action. */
+  onAction?: (actionId: string) => void;
+}
+
+export interface EdenNotificationsApi {
+  push(
+    input: EdenNotificationInput,
+  ): Effect.Effect<
+    { id: string },
+    EdenInputError | NotificationsClosed | StorageReadFailure
+  >;
+  /** Takes the notification off the display. Unknown IDs are ignored. */
+  remove(id: string): void;
 }

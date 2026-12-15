@@ -10,11 +10,17 @@ import type {
 
 import type * as Effect from "effect/Effect";
 import type { SettingsPanelFileReleased } from "../core/settings/panels/errors";
+import type { SettingsPanelOpenError } from "../desktop/settings-display/errors";
+import type { EdenInputError } from "./control-plane";
 
 export {
   SettingsPanelActionFailure,
   SettingsPanelFileReleased,
 } from "../core/settings/panels/errors";
+export {
+  SettingsDisplayUnavailable,
+  SettingsPanelUnavailable,
+} from "../desktop/settings-display/errors";
 
 export type SettingsPanelLoader = (
   context: SettingsPanelProviderContext,
@@ -55,4 +61,12 @@ export interface EdenSettingsApi {
     provider: SettingsPanelProvider,
     options?: SettingsPanelRegistrationOptions,
   ): SettingsPanelRegistration;
+  /**
+   * Shows the settings app on a panel and launches it when needed. Fails with
+   * `SettingsPanelUnavailable` when the panel does not exist or the current
+   * session cannot open it. Available after `eden.whenReady()`.
+   */
+  openPanel(
+    panelId: string,
+  ): Effect.Effect<void, EdenInputError | SettingsPanelOpenError>;
 }

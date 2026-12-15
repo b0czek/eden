@@ -85,6 +85,8 @@ import { PowerLive } from "../desktop/power/service";
 import { SessionContextLive } from "../desktop/session/context";
 import { registerSessionsApi } from "../desktop/session/runtime";
 import { SessionsLive } from "../desktop/session/service";
+import { registerSettingsDisplayApi } from "../desktop/settings-display/runtime";
+import { SettingsDisplayLive } from "../desktop/settings-display/service";
 import { registerSystemApi } from "../desktop/system/runtime";
 import { registerViewsApi } from "../desktop/views/runtime";
 import { ViewsLive } from "../desktop/views/service";
@@ -178,6 +180,7 @@ const DesktopIntegrationLive = Layer.mergeAll(
   AutostartLive,
   PowerLive.pipe(Layer.provide(PowerHostLive)),
   FilePickerLive.pipe(Layer.provide(FilePickerViewsLive)),
+  SettingsDisplayLive,
 ).pipe(
   Layer.provideMerge([
     SessionsLive,
@@ -220,6 +223,7 @@ const ApiLive = Layer.effectDiscard(
       registerSessionsApi,
       registerSettingsApi,
       registerSettingsPanelsApi,
+      registerSettingsDisplayApi,
       registerStreamsApi,
       registerUsersApi,
       registerViewsApi,

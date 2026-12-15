@@ -121,6 +121,7 @@ async function createScenario(
         launchApp: unusedProcessMethod,
         launchDaemon: unusedProcessMethod,
         ensureAppRunning: unusedProcessMethod,
+        launchOrFocus: unusedProcessMethod,
         stopApp: unusedProcessMethod,
         prepareExit: unusedProcessMethod,
         getRunningApps: unusedProcessMethod,

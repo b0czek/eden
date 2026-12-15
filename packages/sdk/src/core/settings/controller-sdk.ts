@@ -17,10 +17,13 @@ const registrationOptionsSchema = v.optional(
 /** Registration is synchronous and remains available before runtime startup. */
 export function createSettingsSdkController({
   panels,
+  openPanel,
 }: {
   panels: Pick<PanelRegistry, "registerPanel">;
+  openPanel: EdenSettingsApi["openPanel"];
 }): EdenSettingsApi {
   return {
+    openPanel,
     registerPanel: (definition, provider, options) => {
       const copied = cloneAndValidatePanelDefinition(definition);
       validatePanelProvider(copied, provider);

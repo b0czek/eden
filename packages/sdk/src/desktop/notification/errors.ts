@@ -14,3 +14,12 @@ export class NotificationCallerRejected extends Data.TaggedError(
   webContentsId?: number;
   message: string;
 }> {}
+
+/** A host `onAction` callback threw. */
+export class NotificationActionFailed extends Data.TaggedError(
+  "NotificationActionFailed",
+)<{
+  actionId: string;
+  message: string;
+  cause: unknown;
+}> {}
