@@ -6,12 +6,12 @@ A toast notification overlay system for Eden that displays notifications in the 
 
 ### Notification Types
 
-Notifications support different visual types with color-coded progress bars:
+Each notification type has its own icon and colour:
 
-- **info** (default) - Blue accent
-- **success** - Green accent
-- **warning** - Yellow/amber accent
-- **danger** - Red accent
+- **info** (default) - Blue information icon
+- **success** - Green check icon
+- **warning** - Yellow warning triangle
+- **danger** - Red alert icon
 
 ### Visual Design
 
@@ -31,11 +31,11 @@ Notifications support different visual types with color-coded progress bars:
 - Each notification has a configurable timeout (default: 5 seconds)
 - **Persistent notifications** - Set `timeout: 0` (or omit) to keep until manually dismissed
 - **Hover pause** - Hovering over a toast pauses its timer and progress bar
-- Progress bar visually shows remaining time (not shown for persistent notifications)
+- A thin bar under the text shows the remaining time (not shown for persistent notifications)
 
 ### Interactive Elements
 
-- **Dismiss button** (×) - Click to immediately dismiss a toast
+- **Dismiss button** - Click to immediately dismiss a toast
 - **Dismiss All button** - Appears when 2+ notifications exist, shows total count, clears all visible and queued toasts
 - **Hover interaction** - Pauses timer on mouse enter, resumes on mouse leave
 

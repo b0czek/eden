@@ -22,23 +22,58 @@ body {
 }
 
 .toast {
+  position: relative;
   min-width: 320px;
   max-width: 320px;
   max-height: 400px;
   /* Clip very long messages */
-  padding: var(--eden-space-lg) var(--eden-space-lg);
-  padding-bottom: calc(var(--eden-space-lg) + var(--eden-space-sm) + 4px);
-  /* Extra space for progress bar */
   overflow: hidden;
-
-  /* Override eden-card-glass large shadow due to restricted view's size */
+  padding: var(--eden-space-md);
+  border: 1px solid var(--eden-color-border-medium);
+  border-radius: var(--eden-radius-md);
+  background: var(--eden-color-surface-primary);
+  /* A small shadow, because the overlay view is only as large as the toasts. */
   box-shadow: var(--eden-shadow-xs);
+  color: var(--eden-color-text-primary);
 }
 
 .toast-inner {
   display: flex;
+  align-items: flex-start;
+  gap: var(--eden-space-sm);
+}
+
+/* A notification's severity icon, in the colour of its type */
+.severity-icon {
+  flex-shrink: 0;
+  display: flex;
   align-items: center;
-  gap: var(--eden-space-md);
+}
+
+.severity-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.severity-info {
+  color: var(--eden-color-info);
+}
+
+.severity-success {
+  color: var(--eden-color-success);
+}
+
+.severity-warning {
+  color: var(--eden-color-warning);
+}
+
+.severity-danger {
+  color: var(--eden-color-danger);
+}
+
+/* The icon is centred on the first line of the title. */
+.toast-icon {
+  height: calc(var(--eden-font-size-md) * var(--eden-font-line-height-normal));
 }
 
 .toast-content {
@@ -49,16 +84,17 @@ body {
 .toast-title {
   font-size: var(--eden-font-size-md);
   font-weight: var(--eden-font-weight-semibold);
+  line-height: var(--eden-font-line-height-normal);
   color: var(--eden-color-text-primary);
-  margin-bottom: var(--eden-space-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .toast-message {
-  font-size: var(--eden-font-size-sm);
-  color: var(--eden-color-text-secondary);
+  margin-top: var(--eden-space-xs);
+  font-size: var(--eden-font-size-base);
+  color: var(--eden-color-text-tertiary);
   line-height: var(--eden-font-line-height-normal);
   word-wrap: break-word;
   overflow-wrap: break-word;
@@ -73,7 +109,7 @@ body {
 .toast-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--eden-space-xs);
+  gap: var(--eden-space-sm);
   margin-top: var(--eden-space-md);
 }
 
@@ -81,42 +117,52 @@ body {
   max-width: 100%;
 }
 
+/* The hit area reaches into the card padding, centred on the title line. */
 .toast-dismiss {
   flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--eden-color-text-muted);
-  font-size: var(--eden-font-size-xl);
-  cursor: pointer;
-  padding: var(--eden-space-xs);
+  margin-top: calc(
+    (
+      var(--eden-font-size-md) *
+      var(--eden-font-line-height-normal) -
+      var(--eden-layout-control-min-size)
+    ) /
+    2
+  );
+  margin-right: calc(-1 * var(--eden-space-sm));
   border-radius: var(--eden-radius-sm);
-  transition:
-    color var(--eden-transition-fast),
-    background var(--eden-transition-fast);
+  color: var(--eden-color-text-muted);
 }
 
-.toast-dismiss:hover {
+.toast-dismiss svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (hover: hover) {
+  .toast-dismiss:hover {
+    color: var(--eden-color-text-primary);
+  }
+}
+
+.toast-dismiss:active {
   color: var(--eden-color-text-primary);
-  background: var(--eden-color-bg-glass-light);
 }
 
-/* Progress container - positioned at bottom */
-.toast-progress-container {
-  position: absolute;
-  bottom: var(--eden-space-sm);
-  left: var(--eden-space-md);
-  right: var(--eden-space-md);
+/* The remaining time, as a short track under the text column */
+.toast-timer {
+  height: 3px;
+  margin-top: var(--eden-space-md);
+  /* The icon width and the gap after it */
+  margin-left: calc(20px + var(--eden-space-sm));
+  border-radius: var(--eden-radius-xs);
+  background: var(--eden-color-surface-elevated);
+  overflow: hidden;
 }
 
-/* Override eden-progress sizing for toast */
-.toast-progress-container .eden-progress {
-  height: 4px;
-  border: none;
-  background: var(--eden-color-bg-glass-light);
-}
-
-/* Decaying progress bar animation */
-.toast-progress-container .eden-progress-bar {
+.toast-progress {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--eden-color-border-separator);
   animation: toast-decay linear forwards;
 }
 
@@ -130,43 +176,10 @@ body {
   }
 }
 
-/* Ensure toast has relative positioning for progress bar */
-.toast {
-  position: relative;
-}
-
-/* ===== Notification Type Variants ===== */
-
-/* Success */
-.toast-success .eden-progress-bar {
-  background: linear-gradient(
-    90deg,
-    var(--eden-color-success),
-    var(--eden-color-success-hover)
-  );
-  box-shadow: 0 0 10px rgba(81, 207, 102, 0.5);
-}
-
-/* Warning */
-.toast-warning .eden-progress-bar {
-  background: var(--eden-color-warning);
-  box-shadow: 0 0 10px rgba(255, 217, 61, 0.5);
-}
-
-/* Danger */
-.toast-danger .eden-progress-bar {
-  background: linear-gradient(
-    90deg,
-    var(--eden-color-danger),
-    var(--eden-color-danger-hover)
-  );
-  box-shadow: 0 0 10px rgba(255, 59, 48, 0.5);
-}
-
 /* ===== Dismiss All Button ===== */
 .dismiss-all-btn {
   margin-bottom: var(--eden-space-sm);
   width: 100%;
-  font-size: var(--eden-font-size-sm);
+  font-size: var(--eden-font-size-base);
   padding: var(--eden-space-sm) var(--eden-space-md);
 }

@@ -13,6 +13,8 @@ import type {
   ViewBounds,
   WindowSize,
 } from "@edenapp/types";
+import closeIcon from "./icons/x.svg?raw";
+import { severityIcon } from "./severity-icon";
 
 // Configuration
 interface ToasterConfig {
@@ -344,7 +346,7 @@ function doPauseToast(toast: ActiveToast): void {
 
   // Pause the progress bar animation
   const progressBar = toast.element.querySelector(
-    ".eden-progress-bar",
+    ".toast-progress",
   ) as HTMLElement;
   if (progressBar) {
     progressBar.style.animationPlayState = "paused";
@@ -362,7 +364,7 @@ function doResumeToast(toast: ActiveToast): void {
 
   // Resume the progress bar animation
   const progressBar = toast.element.querySelector(
-    ".eden-progress-bar",
+    ".toast-progress",
   ) as HTMLElement;
   if (progressBar) {
     progressBar.style.animationPlayState = "running";
@@ -386,7 +388,7 @@ function createToastElement(notification: Notification): HTMLElement {
   const type = notification.type || "info";
   const isPersistent = !notification.timeout || notification.timeout <= 0;
   const actions = notification.actions ?? [];
-  toast.className = `toast eden-card-glass toast-${type}${
+  toast.className = `toast toast-${type}${
     isPersistent ? " toast-persistent" : ""
   }`;
   toast.dataset.id = notification.id;
@@ -394,16 +396,11 @@ function createToastElement(notification: Notification): HTMLElement {
   // Build progress bar HTML only for non-persistent notifications
   const progressHtml = isPersistent
     ? ""
-    : `
-    <div class="toast-progress-container">
-      <div class="eden-progress">
-        <div class="eden-progress-bar" style="animation-duration: ${notification.timeout}ms;"></div>
-      </div>
-    </div>
-  `;
+    : `<div class="toast-timer"><div class="toast-progress" style="animation-duration: ${notification.timeout}ms;"></div></div>`;
 
   toast.innerHTML = `
     <div class="toast-inner">
+      <span class="toast-icon severity-icon severity-${type}">${severityIcon(type)}</span>
       <div class="toast-content">
         <div class="toast-title">${escapeHtml(notification.title)}</div>
         <div class="toast-message">${escapeHtml(notification.message)}</div>
@@ -420,7 +417,7 @@ function createToastElement(notification: Notification): HTMLElement {
             : ""
         }
       </div>
-      <button class="toast-dismiss" aria-label="Dismiss">×</button>
+      <button type="button" class="eden-btn eden-btn-ghost eden-btn-square toast-dismiss" aria-label="Dismiss">${closeIcon}</button>
     </div>
     ${progressHtml}
   `;
