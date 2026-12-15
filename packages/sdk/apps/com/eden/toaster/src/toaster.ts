@@ -13,6 +13,7 @@ import type {
   ViewBounds,
   WindowSize,
 } from "@edenapp/types";
+import { createDrawer } from "./drawer";
 import closeIcon from "./icons/x.svg?raw";
 import { severityIcon } from "./severity-icon";
 
@@ -50,6 +51,10 @@ const pendingQueue: Notification[] = [];
 
 let windowSize: WindowSize | null = null;
 let interfaceScale = 1;
+
+const drawer = createDrawer(() => {
+  updateOverlayBounds();
+});
 
 /**
  * Get current window size from Eden API
@@ -122,12 +127,30 @@ function hasRoomForToast(estimatedHeight: number = 120): boolean {
  */
 function calculateBounds(): ViewBounds {
   const container = document.getElementById("toast-container");
+  const ws = windowSize || { width: 1280, height: 800 };
+
+  // The open drawer covers the workspace above the dock, so the overlay
+  // receives taps outside the panel; its CSS places the panel and the toasts.
+  if (drawer.isOpen()) {
+    const dockHeight = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--eden-layout-dock-height",
+      ),
+    );
+    return {
+      x: 0,
+      y: 0,
+      width: ws.width,
+      height: Math.max(
+        0,
+        ws.height - Math.round((dockHeight || 0) * interfaceScale),
+      ),
+    };
+  }
 
   if (visibleToasts.size === 0 || !container) {
     return { x: 0, y: 0, width: 0, height: 0 };
   }
-
-  const ws = windowSize || { width: 1280, height: 800 };
 
   // Use container's scrollHeight to get actual content height
   const totalHeight = Math.round(container.scrollHeight * interfaceScale);
@@ -532,6 +555,9 @@ async function init(): Promise<void> {
   await Promise.all([
     eden.notification.subscribe("added", handleToastAdded),
     eden.notification.subscribe("removed", handleToastRemoved),
+    drawer.subscribe().catch((error) => {
+      console.error("Failed to subscribe the notification drawer:", error);
+    }),
   ]);
 
   // Register as the display provider for notifications
@@ -555,6 +581,11 @@ async function init(): Promise<void> {
 
   // Initial bounds (0x0)
   await updateOverlayBounds();
+
+  // Toasts work without the drawer, so its failure does not stop the toaster.
+  await drawer.start().catch((error) => {
+    console.error("Failed to start the notification drawer:", error);
+  });
 
   console.log("Eden Toaster ready!");
 }

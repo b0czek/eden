@@ -39,6 +39,16 @@ Each notification type has its own icon and colour:
 - **Dismiss All button** - Appears when 2+ notifications exist, shows total count, clears all visible and queued toasts
 - **Hover interaction** - Pauses timer on mouse enter, resumes on mouse leave
 
+### Notification Drawer
+
+The toaster shows a **Notifications** button in the shell tray.
+
+- The badge counts the notifications that timed out before the user saw them. Its colour is the highest severity among them: danger, warning, info, then success. A dismissed notification does not count, because the user saw it.
+- A tap on the button opens or closes the drawer above the dock. A tap outside the drawer or on its close button also closes it.
+- The drawer lists the notification history that Eden keeps, newest first, with the type colour, title, message, and time of each entry. Opening the drawer marks all entries as seen, which clears the badge.
+- Each entry has a remove button, and **Clear all** removes all entries. Entries have no actions.
+- The seen state is kept in memory only. After the toaster restarts, the timed-out entries count as unseen again.
+
 ## Configuration
 
 The toaster is configured in `toaster.ts`:
