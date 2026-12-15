@@ -166,11 +166,13 @@ body {
 
 .tray-button {
   position: relative;
+  border-radius: var(--eden-radius-lg);
 }
 
+/* The same glyph size as the keyboard button next to it. */
 .tray-button-icon {
-  width: var(--eden-layout-icon-size-sm);
-  height: var(--eden-layout-icon-size-sm);
+  width: 20px;
+  height: 20px;
   background-color: currentColor;
   mask-position: center;
   mask-repeat: no-repeat;
