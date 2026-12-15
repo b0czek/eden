@@ -37,11 +37,6 @@ export interface PackageCatalog {
   getPath: (packageId: string) => string | undefined;
   getIcon: (packageId: string) => Effect.Effect<string | undefined>;
   getSize: (packageId: string) => Effect.Effect<number | undefined>;
-  /** Resolve a relative path to a real file path inside the package. */
-  resolveContainedPath: (
-    packageId: string,
-    relativePath: string,
-  ) => Effect.Effect<string, PackageResourceError | FilesystemIoFailed>;
   resolveContainedDlcPath: (
     dlcId: string,
     relativePath: string,
@@ -279,7 +274,6 @@ export const PackageCatalogLive = Layer.effect(
       getPath,
       getIcon,
       getSize,
-      resolveContainedPath,
       resolveContainedDlcPath,
     };
   }),

@@ -1,5 +1,3 @@
-import * as fs from "node:fs/promises";
-import * as path from "node:path";
 import type { TrayItem } from "@edenapp/types";
 import { testApp } from "../../support/apps";
 import { tick } from "../../support/async";
@@ -9,7 +7,7 @@ import { createTestEden, type TestEden } from "../../support/create-test-eden";
 const DISPLAY = "app.tray-display";
 const svg = (name: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg"><title>${name}</title></svg>`;
-const icon = (name: string) => `data:image/svg+xml,${svg(name)}`;
+const icon = svg;
 /** Eden sends every icon to the display as a base64 SVG data URL. */
 const shown = (text: string) =>
   `data:image/svg+xml;base64,${Buffer.from(text).toString("base64")}`;
@@ -301,27 +299,23 @@ describe("shell tray", () => {
     ]);
   });
 
-  it("reads an SVG file from the app package and refuses other icons", async () => {
-    const appId = "app.files";
-    const directory = path.join(eden.paths.appsDirectory, appId);
-    const file = svg("files");
-    await fs.mkdir(path.join(directory, "assets"), { recursive: true });
-    await fs.writeFile(path.join(directory, "assets/tray.svg"), file);
-    await fs.writeFile(path.join(eden.paths.root, "outside.svg"), file);
-    const view = await s.launch(appId, ["tray/register"]);
+  it("sends SVG markup to the display and refuses other icons", async () => {
+    const view = await s.launch("app.files", ["tray/register"]);
+    const markup = `<?xml version="1.0"?>\n${svg("files")}`;
 
     await eden.executeFromView(view.id, "tray/register", {
       id: "files",
-      icon: "assets/tray.svg",
+      icon: `  ${markup}\n`,
       label: "Files",
     });
-    expect(s.lastItems()?.[0]?.icon).toBe(shown(file));
+    expect(s.lastItems()?.[0]?.icon).toBe(shown(markup));
+    const tooLarge = `<svg>${"x".repeat(64 * 1024)}</svg>`;
     for (const [badIcon, message] of [
-      ["data:image/png;base64,AAAA", "must be image/svg+xml"],
-      ['data:image/svg+xml;base64,")', "data URL is malformed"],
-      ["assets/tray.png", "must be an SVG data URL or a path to an .svg file"],
-      ["../../outside.svg", "Tray icon not found"],
-      ["✉", "must be an SVG data URL or a path to an .svg file"],
+      ["assets/tray.svg", "must be SVG markup"],
+      [`data:image/svg+xml,${svg("files")}`, "must be SVG markup"],
+      ["<svgx/>", "must be SVG markup"],
+      ["\u2709", "must be SVG markup"],
+      [tooLarge, "exceeds 65536 bytes"],
     ])
       await expect(
         eden.executeFromView(view.id, "tray/update", {
@@ -329,5 +323,6 @@ describe("shell tray", () => {
           icon: badIcon,
         }),
       ).rejects.toThrow(message);
+    expect(s.lastItems()?.[0]?.icon).toBe(shown(markup));
   });
 });

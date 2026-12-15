@@ -2,13 +2,12 @@ import type { AppInstance, TrayItem } from "@edenapp/types";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { PackageCatalog } from "../../applications/packages/catalog";
 import { Processes } from "../../applications/processes/service";
 import type { RoutedNotification } from "../../core/controllers/events";
 import type { Event } from "../../core/events/event";
 import { listen, scopedEvent } from "../../core/events/scoped";
 import { type TrayItemFailure, TrayItemRejected } from "./errors";
-import { resolveTrayIcon } from "./icons";
+import { trayIconDataUrl } from "./icons";
 
 /** The most tray items that all apps together can show. */
 export const TRAY_ITEM_LIMIT = 6;
@@ -68,7 +67,6 @@ export const TrayLive = Layer.effect(
   Tray,
   Effect.gen(function* () {
     const processes = yield* Processes;
-    const catalog = yield* PackageCatalog;
     // Map order is registration order; replacing an ID keeps its position.
     const owners = new Map<string, Owner>();
     const changed =
@@ -100,7 +98,7 @@ export const TrayLive = Layer.effect(
       if (owners.delete(appId)) publish();
     }
 
-    /** The caller's app, which must run now and keep running until commit. */
+    /** The caller's app, which must be running. */
     function running(caller: TrayCaller, itemId?: string) {
       const { appId, sessionId } = caller;
       if (!appId || !sessionId)
@@ -132,16 +130,6 @@ export const TrayLive = Layer.effect(
       return created;
     }
 
-    function stopped(appId: string, instance: AppInstance, id: string) {
-      if (processes.getAppInstance(appId) !== instance)
-        return new TrayItemRejected({
-          reason: "not-running",
-          appId,
-          itemId: id,
-          message: `App ${appId} stopped before its tray item was saved`,
-        });
-    }
-
     function unknownItem(appId: string, id: string) {
       return new TrayItemRejected({
         reason: "unknown-item",
@@ -151,65 +139,59 @@ export const TrayLive = Layer.effect(
       });
     }
 
-    /** Apply a change synchronously, after the icon is ready. */
-    function commit(change: () => TrayItemRejected | undefined) {
-      return Effect.suspend(() => {
-        const rejection = change();
-        if (rejection) return Effect.fail(rejection);
-        publish();
-        return Effect.succeed({ success: true as const });
-      });
+    function iconOf(appId: string, id: string, icon: string) {
+      const result = trayIconDataUrl(appId, id, icon);
+      return typeof result === "string"
+        ? Effect.succeed(result)
+        : Effect.fail(result);
     }
 
     const register = (item: TrayItemInput, caller: TrayCaller) =>
       Effect.gen(function* () {
         const { appId, sessionId, instance } = yield* running(caller, item.id);
-        const icon = yield* resolveTrayIcon(catalog, appId, item.id, item.icon);
-        return yield* commit(() => {
-          const rejection = stopped(appId, instance, item.id);
-          if (rejection) return rejection;
-          const current = owners.get(appId);
-          const replaces =
-            current?.instance === instance && current.items.has(item.id);
-          if (!replaces && count() >= TRAY_ITEM_LIMIT)
-            return new TrayItemRejected({
+        const icon = yield* iconOf(appId, item.id, item.icon);
+        const current = owners.get(appId);
+        const replaces =
+          current?.instance === instance && current.items.has(item.id);
+        if (!replaces && count() >= TRAY_ITEM_LIMIT)
+          return yield* Effect.fail(
+            new TrayItemRejected({
               reason: "limit",
               appId,
               itemId: item.id,
               message: `The tray already shows ${TRAY_ITEM_LIMIT} items`,
-            });
-          owner(appId, instance, sessionId).items.set(item.id, {
-            appId,
-            id: item.id,
-            icon,
-            label: item.label,
-            badge: item.badge ?? 0,
-          });
+            }),
+          );
+        owner(appId, instance, sessionId).items.set(item.id, {
+          appId,
+          id: item.id,
+          icon,
+          label: item.label,
+          badge: item.badge ?? 0,
         });
+        publish();
+        return { success: true as const };
       });
 
     const update = (patch: TrayItemPatch, caller: TrayCaller) =>
       Effect.gen(function* () {
-        const { appId, instance } = yield* running(caller, patch.id);
-        if (!owners.get(appId)?.items.has(patch.id))
+        const { appId } = yield* running(caller, patch.id);
+        const items = owners.get(appId)?.items;
+        const item = items?.get(patch.id);
+        if (!items || !item)
           return yield* Effect.fail(unknownItem(appId, patch.id));
         const icon =
           patch.icon === undefined
-            ? undefined
-            : yield* resolveTrayIcon(catalog, appId, patch.id, patch.icon);
-        return yield* commit(() => {
-          const rejection = stopped(appId, instance, patch.id);
-          if (rejection) return rejection;
-          const items = owners.get(appId)?.items;
-          const item = items?.get(patch.id);
-          if (!items || !item) return unknownItem(appId, patch.id);
-          items.set(patch.id, {
-            ...item,
-            icon: icon ?? item.icon,
-            label: patch.label ?? item.label,
-            badge: patch.badge ?? item.badge,
-          });
+            ? item.icon
+            : yield* iconOf(appId, patch.id, patch.icon);
+        items.set(patch.id, {
+          ...item,
+          icon,
+          label: patch.label ?? item.label,
+          badge: patch.badge ?? item.badge,
         });
+        publish();
+        return { success: true as const };
       });
 
     const remove = (id: string, caller: TrayCaller) =>

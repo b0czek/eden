@@ -166,14 +166,14 @@ An app with the `tray/register` permission can show buttons in the shell dock:
 ```ts
 import { tray } from "@edenapp/client";
 
-await tray.register("inbox", "assets/inbox.svg", "Inbox", { badge: 3 });
+await tray.register("inbox", inboxSvg, "Inbox", { badge: 3 });
 await tray.subscribe("clicked", ({ id }) => {
   if (id === "inbox") openInbox();
 });
 await tray.update("inbox", { badge: 0 });
 ```
 
-The icon is a path to an SVG file in the app package or an SVG data URL, 64 KiB maximum.
+The icon is SVG markup text, 64 KiB maximum. To use an SVG file, read it in the app and send its text.
 The shell uses only the shape of the icon and draws it in its text color.
 The label is the button's accessible name and tooltip.
 A badge greater than 0 shows a count on the button.
