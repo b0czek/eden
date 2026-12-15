@@ -62,6 +62,14 @@ function isPersistent(notification: Notification): boolean {
 }
 
 /**
+ * The drawer keeps no actions, so a toast with actions stays on screen beside
+ * the open drawer and runs its own timeout, like a persistent toast.
+ */
+function staysBesideDrawer(notification: Notification): boolean {
+  return isPersistent(notification) || (notification.actions?.length ?? 0) > 0;
+}
+
+/**
  * Get current window size from Eden API
  */
 async function fetchWindowSize(): Promise<WindowSize> {
@@ -275,21 +283,21 @@ function handleToastRemoved({ id }: { id: string }): void {
 
 /**
  * End the timed toasts as timed out, so that they show in the opening drawer.
- * Persistent toasts stay on screen.
+ * Persistent toasts and toasts with actions stay on screen.
  */
 function moveTimedToastsToDrawer(): void {
   // The queue goes first: a dismissal shows the next queued toast.
-  const timed = pendingQueue.filter((n) => !isPersistent(n));
+  const moved = pendingQueue.filter((n) => !staysBesideDrawer(n));
   pendingQueue.splice(
     0,
     pendingQueue.length,
-    ...pendingQueue.filter(isPersistent),
+    ...pendingQueue.filter(staysBesideDrawer),
   );
-  for (const notification of timed) {
+  for (const notification of moved) {
     reportNotificationDismissed(notification.id, "timeout");
   }
   for (const toast of [...visibleToasts.values()]) {
-    if (!isPersistent(toast)) dismissToast(toast.id, "timeout");
+    if (!staysBesideDrawer(toast)) dismissToast(toast.id, "timeout");
   }
   updateDismissAllButton();
 }
@@ -554,7 +562,7 @@ function handleToastAdded(data: { notification: Notification }): void {
   const { notification } = data;
 
   // The open drawer shows a timed notification instead of a toast.
-  if (drawer.isOpen() && !isPersistent(notification)) {
+  if (drawer.isOpen() && !staysBesideDrawer(notification)) {
     reportNotificationDismissed(notification.id, "timeout");
     return;
   }

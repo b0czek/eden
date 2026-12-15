@@ -46,7 +46,7 @@ The toaster shows a **Notifications** button in the shell tray.
 - The badge counts the notifications that timed out before the user saw them. Its colour is the highest severity among them: danger, warning, info, then success. A dismissed notification does not count, because the user saw it.
 - A tap on the button opens or closes the drawer above the dock. A tap outside the drawer or on its close button also closes it.
 - The drawer lists the notification history that Eden keeps, newest first, with the type icon, title, message, and time of each entry. Opening the drawer marks all entries as seen, which clears the badge.
-- When the drawer opens, all toasts that have a timeout end as timed out and show in the drawer. While the drawer is open, a new notification that has a timeout goes directly into the drawer. Persistent toasts show beside the drawer.
+- When the drawer opens, the toasts that have a timeout and no actions end as timed out and show in the drawer. While the drawer is open, a new notification of that kind goes directly into the drawer. Persistent toasts and toasts with actions show beside the drawer.
 - Each entry has a remove button, and **Clear all** removes all entries. Entries have no actions.
 - The seen state is kept in memory only. After the toaster restarts, the timed-out entries count as unseen again.
 
