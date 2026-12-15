@@ -916,7 +916,7 @@ export interface TrayCommands {
    */
   "tray/register": {
     mode: "result";
-    args: { id: string; icon: string; label: string; badge?: number | undefined; };
+    args: { id: string; icon: string; label: string; badge?: number | undefined; badgeTone?: import("./index").NotificationType | undefined; };
     response: { success: true; };
   };
   /**
@@ -928,11 +928,11 @@ export interface TrayCommands {
     response: { success: boolean; };
   };
   /**
-   * Change the icon, label, or badge of the app's tray button.
+   * Change the icon, label, badge, or badge tone of the app's tray button.
    */
   "tray/update": {
     mode: "result";
-    args: { id: string; icon?: string | undefined; label?: string | undefined; badge?: number | undefined; };
+    args: { id: string; icon?: string | undefined; label?: string | undefined; badge?: number | undefined; badgeTone?: import("./index").NotificationType | undefined; };
     response: { success: true; };
   };
 }

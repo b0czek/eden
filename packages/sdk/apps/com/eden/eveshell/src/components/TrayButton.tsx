@@ -24,7 +24,10 @@ export default function TrayButton(props: TrayButtonProps) {
         style={{ "mask-image": `url("${props.item.icon}")` }}
       />
       <Show when={props.item.badge > 0}>
-        <span class="tray-button-badge" aria-hidden="true">
+        <span
+          class={`tray-button-badge tray-button-badge-${props.item.badgeTone}`}
+          aria-hidden="true"
+        >
           {props.item.badge > BADGE_MAX ? `${BADGE_MAX}+` : props.item.badge}
         </span>
       </Show>
