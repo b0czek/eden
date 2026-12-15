@@ -183,3 +183,177 @@ body {
   font-size: var(--eden-font-size-base);
   padding: var(--eden-space-sm) var(--eden-space-md);
 }
+
+/* ===== Notification Drawer ===== */
+
+/*
+ * While the drawer is open, the overlay covers the workspace above the dock.
+ * The panel sits in the bottom-right corner and the toasts show beside it.
+ */
+:root {
+  --toaster-drawer-width: 360px;
+}
+
+body.drawer-open {
+  height: 100vh;
+}
+
+body.drawer-open #toast-container {
+  position: fixed;
+  right: calc(var(--toaster-drawer-width) + 2 * var(--eden-space-md));
+  bottom: var(--eden-space-lg);
+  width: auto;
+}
+
+.drawer {
+  position: fixed;
+  right: var(--eden-space-md);
+  bottom: var(--eden-space-lg);
+  width: var(--toaster-drawer-width);
+  max-height: calc(100vh - 2 * var(--eden-space-lg));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--eden-color-border-medium);
+  border-radius: var(--eden-radius-md);
+  background: var(--eden-color-surface-primary);
+  box-shadow: var(--eden-shadow-xs);
+  color: var(--eden-color-text-primary);
+}
+
+.drawer[hidden] {
+  display: none;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  gap: var(--eden-space-xs);
+  padding: var(--eden-space-sm) var(--eden-space-sm) var(--eden-space-sm)
+    var(--eden-space-md);
+  border-bottom: 1px solid var(--eden-color-border-medium);
+}
+
+.drawer-title {
+  flex: 1;
+  font-size: var(--eden-font-size-lg);
+  font-weight: var(--eden-font-weight-semibold);
+  color: var(--eden-color-text-primary);
+}
+
+.drawer-list {
+  list-style: none;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.drawer-error[hidden],
+.drawer-empty[hidden] {
+  display: none;
+}
+
+.drawer-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--eden-space-sm);
+  padding: var(--eden-space-sm) var(--eden-space-md);
+  border-bottom: 1px solid var(--eden-color-border-medium);
+  color: var(--eden-color-danger);
+}
+
+/* One row per entry, with a hairline between rows */
+.drawer-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--eden-space-sm);
+  padding: var(--eden-space-sm) var(--eden-space-sm) var(--eden-space-sm)
+    var(--eden-space-md);
+}
+
+.drawer-entry + .drawer-entry {
+  border-top: 1px solid var(--eden-color-border-light);
+}
+
+/* The icon is centred on the first line of the title. */
+.drawer-entry-icon {
+  height: calc(var(--eden-font-size-md) * var(--eden-font-line-height-normal));
+}
+
+.drawer-entry-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The time sits at the end of the title line. */
+.drawer-entry-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--eden-space-sm);
+}
+
+.drawer-entry-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--eden-font-size-md);
+  font-weight: var(--eden-font-weight-semibold);
+  line-height: var(--eden-font-line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.drawer-entry-message,
+.drawer-entry-time,
+.drawer-empty,
+.drawer-error {
+  font-size: var(--eden-font-size-base);
+  line-height: var(--eden-font-line-height-normal);
+}
+
+.drawer-entry-message {
+  margin-top: var(--eden-space-xs);
+  color: var(--eden-color-text-tertiary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.drawer-entry-time {
+  flex-shrink: 0;
+  color: var(--eden-color-text-muted);
+}
+
+/* The hit area reaches into the row padding, centred on the title line. */
+.drawer-entry-remove {
+  flex-shrink: 0;
+  margin-top: calc(
+    (
+      var(--eden-font-size-md) *
+      var(--eden-font-line-height-normal) -
+      var(--eden-layout-control-min-size)
+    ) /
+    2
+  );
+  color: var(--eden-color-text-muted);
+}
+
+.drawer-entry-remove svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (hover: hover) {
+  .drawer-entry-remove:hover {
+    color: var(--eden-color-text-primary);
+  }
+}
+
+.drawer-entry-remove:active {
+  color: var(--eden-color-text-primary);
+}
+
+.drawer-empty {
+  padding: var(--eden-space-xl) var(--eden-space-md);
+  text-align: center;
+  color: var(--eden-color-text-secondary);
+}

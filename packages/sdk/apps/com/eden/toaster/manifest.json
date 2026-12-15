@@ -3,7 +3,7 @@
   "name": "Toast Notifications",
   "overlay": true,
   "autostart": true,
-  "permissions": ["notification/display"],
+  "permissions": ["notification/display", "tray/register"],
   "build": {
     "command": "npm run build"
   },

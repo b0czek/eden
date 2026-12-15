@@ -13,6 +13,7 @@ import type {
   ViewBounds,
   WindowSize,
 } from "@edenapp/types";
+import { createDrawer } from "./drawer";
 import closeIcon from "./icons/x.svg?raw";
 import { severityIcon } from "./severity-icon";
 
@@ -50,6 +51,23 @@ const pendingQueue: Notification[] = [];
 
 let windowSize: WindowSize | null = null;
 let interfaceScale = 1;
+
+const drawer = createDrawer((open) => {
+  if (open) moveTimedToastsToDrawer();
+  updateOverlayBounds();
+});
+
+function isPersistent(notification: Notification): boolean {
+  return !notification.timeout || notification.timeout <= 0;
+}
+
+/**
+ * The drawer keeps no actions, so a toast with actions stays on screen beside
+ * the open drawer and runs its own timeout, like a persistent toast.
+ */
+function staysBesideDrawer(notification: Notification): boolean {
+  return isPersistent(notification) || (notification.actions?.length ?? 0) > 0;
+}
 
 /**
  * Get current window size from Eden API
@@ -122,12 +140,30 @@ function hasRoomForToast(estimatedHeight: number = 120): boolean {
  */
 function calculateBounds(): ViewBounds {
   const container = document.getElementById("toast-container");
+  const ws = windowSize || { width: 1280, height: 800 };
+
+  // The open drawer covers the workspace above the dock, so the overlay
+  // receives taps outside the panel; its CSS places the panel and the toasts.
+  if (drawer.isOpen()) {
+    const dockHeight = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--eden-layout-dock-height",
+      ),
+    );
+    return {
+      x: 0,
+      y: 0,
+      width: ws.width,
+      height: Math.max(
+        0,
+        ws.height - Math.round((dockHeight || 0) * interfaceScale),
+      ),
+    };
+  }
 
   if (visibleToasts.size === 0 || !container) {
     return { x: 0, y: 0, width: 0, height: 0 };
   }
-
-  const ws = windowSize || { width: 1280, height: 800 };
 
   // Use container's scrollHeight to get actual content height
   const totalHeight = Math.round(container.scrollHeight * interfaceScale);
@@ -243,6 +279,27 @@ function handleToastRemoved({ id }: { id: string }): void {
     return;
   }
   dismissToast(id, null);
+}
+
+/**
+ * End the timed toasts as timed out, so that they show in the opening drawer.
+ * Persistent toasts and toasts with actions stay on screen.
+ */
+function moveTimedToastsToDrawer(): void {
+  // The queue goes first: a dismissal shows the next queued toast.
+  const moved = pendingQueue.filter((n) => !staysBesideDrawer(n));
+  pendingQueue.splice(
+    0,
+    pendingQueue.length,
+    ...pendingQueue.filter(staysBesideDrawer),
+  );
+  for (const notification of moved) {
+    reportNotificationDismissed(notification.id, "timeout");
+  }
+  for (const toast of [...visibleToasts.values()]) {
+    if (!staysBesideDrawer(toast)) dismissToast(toast.id, "timeout");
+  }
+  updateDismissAllButton();
 }
 
 /**
@@ -386,15 +443,15 @@ function doResumeToast(toast: ActiveToast): void {
 function createToastElement(notification: Notification): HTMLElement {
   const toast = document.createElement("div");
   const type = notification.type || "info";
-  const isPersistent = !notification.timeout || notification.timeout <= 0;
+  const persistent = isPersistent(notification);
   const actions = notification.actions ?? [];
   toast.className = `toast toast-${type}${
-    isPersistent ? " toast-persistent" : ""
+    persistent ? " toast-persistent" : ""
   }`;
   toast.dataset.id = notification.id;
 
   // Build progress bar HTML only for non-persistent notifications
-  const progressHtml = isPersistent
+  const progressHtml = persistent
     ? ""
     : `<div class="toast-timer"><div class="toast-progress" style="animation-duration: ${notification.timeout}ms;"></div></div>`;
 
@@ -447,7 +504,7 @@ function createToastElement(notification: Notification): HTMLElement {
   }
 
   // Pause on hover (only for non-persistent)
-  if (!isPersistent) {
+  if (!persistent) {
     toast.addEventListener("mouseenter", () => {
       pauseToast(notification.id);
     });
@@ -473,11 +530,9 @@ function displayToast(notification: Notification): void {
   // Always append at the end - oldest at bottom, newest at top
   container.appendChild(element);
 
-  const isPersistent = !notification.timeout || notification.timeout <= 0;
-
   // Set up timeout only for non-persistent notifications
   let timeoutId: number | null = null;
-  if (!isPersistent) {
+  if (!isPersistent(notification)) {
     timeoutId = window.setTimeout(() => {
       dismissToast(notification.id, "timeout");
     }, notification.timeout);
@@ -506,6 +561,12 @@ function displayToast(notification: Notification): void {
 function handleToastAdded(data: { notification: Notification }): void {
   const { notification } = data;
 
+  // The open drawer shows a timed notification instead of a toast.
+  if (drawer.isOpen() && !staysBesideDrawer(notification)) {
+    reportNotificationDismissed(notification.id, "timeout");
+    return;
+  }
+
   if (hasRoomForToast()) {
     // Show immediately
     displayToast(notification);
@@ -529,9 +590,16 @@ async function init(): Promise<void> {
   await Promise.all([fetchWindowSize(), fetchInterfaceScale()]);
 
   // Subscribe first: registration delivers notifications pushed earlier.
-  await Promise.all([
+  const [, , drawerSubscribed] = await Promise.all([
     eden.notification.subscribe("added", handleToastAdded),
     eden.notification.subscribe("removed", handleToastRemoved),
+    drawer.subscribe().then(
+      () => true,
+      (error) => {
+        console.error("Failed to subscribe the notification drawer:", error);
+        return false;
+      },
+    ),
   ]);
 
   // Register as the display provider for notifications
@@ -555,6 +623,13 @@ async function init(): Promise<void> {
 
   // Initial bounds (0x0)
   await updateOverlayBounds();
+
+  // Toasts work without the drawer, so its failure does not stop the toaster.
+  // Without its events the drawer button would do nothing, so it is not shown.
+  if (drawerSubscribed)
+    await drawer.start().catch((error) => {
+      console.error("Failed to start the notification drawer:", error);
+    });
 
   console.log("Eden Toaster ready!");
 }
