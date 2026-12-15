@@ -113,6 +113,14 @@ export interface SettingsEvents {
 }
 
 /**
+ * TrayEvents - Events for the "tray" namespace
+ */
+export interface TrayEvents {
+  "tray/changed": { items: import("./index").TrayItem[]; };
+  "tray/clicked": { id: string; };
+}
+
+/**
  * UserEvents - Events for the "user" namespace
  */
 export interface UserEvents {
@@ -142,4 +150,4 @@ export interface VolumeEvents {
 /**
  * Global event map - merge all event namespaces
  */
-export interface AppEvents extends AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, UserEvents, ViewEvents, VolumeEvents {}
+export interface AppEvents extends AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, TrayEvents, UserEvents, ViewEvents, VolumeEvents {}

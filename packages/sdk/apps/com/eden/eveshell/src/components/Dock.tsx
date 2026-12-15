@@ -1,18 +1,21 @@
 import { KeyboardButton } from "@edenapp/solid-kit";
 import type { Menu } from "@edenapp/tablets";
-import type { UserProfile } from "@edenapp/types";
+import type { TrayItem, UserProfile } from "@edenapp/types";
 import { createSignal, For, onMount, Show } from "solid-js";
 import appsViewIcon from "../../assets/apps-grid-icon.svg";
 import { t } from "../i18n";
 import type { AppInfo } from "../types";
 import AppIcon from "./AppIcon";
 import Clock from "./Clock";
+import TrayButton from "./TrayButton";
 import UserBadge from "./UserBadge";
 
 interface DockProps {
   runningApps: AppInfo[]; // Running apps that are NOT pinned
   pinnedApps: AppInfo[]; // Pinned apps (may or may not be running)
   currentUser: UserProfile | null;
+  trayItems: TrayItem[];
+  onTrayItemClick: (item: TrayItem) => void;
   onAppClick: (appId: string) => void;
   onShowAllApps: () => void;
   userMenu: Menu<UserProfile | null>;
@@ -142,6 +145,14 @@ export default function Dock(props: DockProps) {
         </div>
       </div>
       <div class="dock-right">
+        <For each={props.trayItems}>
+          {(item) => (
+            <TrayButton
+              item={item}
+              onClick={() => props.onTrayItemClick(item)}
+            />
+          )}
+        </For>
         <KeyboardButton />
         <Clock />
       </div>

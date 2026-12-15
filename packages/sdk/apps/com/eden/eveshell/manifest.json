@@ -12,7 +12,8 @@
     "process/read",
     "process/manage",
     "view/manage",
-    "system/power"
+    "system/power",
+    "tray/display"
   ],
   "build": {
     "command": "npm run build"
