@@ -10,7 +10,6 @@ import { ExecutionContext } from "../../core/execution/context";
 import { Permissions } from "../../core/ipc/permissions";
 import { SettingsPanels } from "../../core/settings/panels/service";
 import { SessionContext } from "../session/context";
-import { Views } from "../views/service";
 import {
   SettingsDisplayUnavailable,
   type SettingsPanelOpenError,
@@ -40,7 +39,6 @@ export const SettingsDisplayLive = Layer.effect(
     const associations = yield* AppAssociations;
     const permissions = yield* Permissions;
     const processes = yield* Processes;
-    const views = yield* Views;
     const sessionContext = yield* SessionContext;
     const executionContext = yield* ExecutionContext;
     const panelRequested =
@@ -67,20 +65,11 @@ export const SettingsDisplayLive = Layer.effect(
 
     const showPanel = Effect.fn(function* (panelId: string) {
       const appId = yield* resolveDisplayApp();
-      if (!processes.getAppInstance(appId)) {
-        yield* processes.launchApp(appId, undefined, [
-          SETTINGS_PANEL_LAUNCH_ARG,
-          panelId,
-        ]);
-        return;
-      }
-      const viewIds = views.getViewsByAppId(appId);
-      const focusViewId = viewIds.at(-1);
-      if (focusViewId !== undefined) {
-        yield* views.showView(focusViewId);
-        yield* views.focusView(focusViewId);
-      }
-      panelRequested.emit({ payload: { panelId }, viewIds });
+      const result = yield* processes.launchOrFocus(appId, {
+        launchArgs: [SETTINGS_PANEL_LAUNCH_ARG, panelId],
+      });
+      if (result.kind === "focused")
+        panelRequested.emit({ payload: { panelId }, viewIds: result.viewIds });
     });
 
     // The panel opens in the current session with that user's authority.
