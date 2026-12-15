@@ -93,6 +93,29 @@ it("keeps dismissed and timed-out notifications newest first without their actio
   }
 });
 
+it("sends the history to a display provider that restarts in the same session", async () => {
+  const eden = await createTestEden();
+  try {
+    const { push, dismiss, history } = await withDisplay(eden);
+    const missed = await push("Missed");
+    await dismiss(missed.id, "timeout");
+    const entries = await history();
+
+    await eden.complete("process/stop", { appId: providerApp });
+    const restarted = await launch(eden, providerApp, ["notification/display"]);
+    await eden.executeFromView(restarted.view, "notification/register-display");
+
+    expect(entries.map(({ notification }) => notification.id)).toEqual([
+      missed.id,
+    ]);
+    expect(restarted.received).toEqual([
+      { type: "notification/history-changed", payload: { entries } },
+    ]);
+  } finally {
+    await eden.dispose();
+  }
+});
+
 it("leaves out notifications that ended through an action or a removal", async () => {
   const eden = await createTestEden();
   try {
