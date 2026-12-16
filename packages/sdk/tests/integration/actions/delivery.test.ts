@@ -258,4 +258,50 @@ describe("action delivery", () => {
       payload: { id: "panel.reset" },
     });
   });
+
+  it("keeps delivering while another registration of the action remains", async () => {
+    s.install("app.mill", [{ id: "cycle-start", label: "Cycle start" }]);
+    await eden.complete("process/launch", { appId: "app.mill" });
+    const mill = await s.listen("app.mill");
+    // A remounted view registers again before its old registration ends.
+    await mill.run("action/register", { id: "cycle-start" });
+    await mill.run("action/register", { id: "cycle-start" });
+    await mill.run("action/unregister", { id: "cycle-start" });
+
+    s.dispatch(signal("pressed", "app.mill/cycle-start"));
+    expect(mill.events()).toEqual([
+      { type: "action/pressed", payload: { id: "cycle-start" } },
+    ]);
+
+    await mill.run("action/unregister", { id: "cycle-start" });
+    s.dispatch(signal("pressed", "app.mill/cycle-start"));
+    await until(() => s.toasts().length === 1);
+    expect(mill.events()).toHaveLength(1);
+  });
+
+  it("tells the user when a stopped owner cannot start", async () => {
+    s.install(
+      "app.bridge",
+      [{ id: "panel.reset", label: "Reset", whenStopped: "launch" }],
+      true,
+    );
+    s.dispatch(signal("pressed", "app.bridge/panel.reset"));
+    await until(() => {
+      try {
+        return eden.getBackendProcess("app.bridge") !== undefined;
+      } catch {
+        return false;
+      }
+    });
+    // The backend exits before it reports ready.
+    eden.getBackendProcess("app.bridge").emit("exit", 1);
+    await until(() => s.toasts().length === 1);
+    expect(s.toasts()).toEqual([
+      {
+        type: "warning",
+        title: "Reset did not run",
+        message: "app.bridge could not start.",
+      },
+    ]);
+  });
 });

@@ -70,7 +70,7 @@ does the same and stops when its owner is cleaned up.
 | Command or event | Effect |
 | --- | --- |
 | `action/register` | Sends presses of the action to the app. `action.handle` calls it after it subscribes. |
-| `action/unregister` | Stops the presses. |
+| `action/unregister` | Ends one registration. The presses stop when the last registration of the action ends, so a frontend and a backend can handle the same action. |
 | `action/set-availability` | Sets `available` and an optional `reason`. An action is available until its app says otherwise. |
 | `action/pressed`, `action/released` | Tell the owner `{ id }`. Only the app that registered receives them. |
 
@@ -91,6 +91,7 @@ Eden shows a warning toast when an action does not run because:
 - the owner set it unavailable, with the owner's reason;
 - the owner is not running and `whenStopped` is `"fail"`;
 - the user cannot open the owner;
+- the owner could not start;
 - the owner runs but has no handler for the action;
 - no installed app declares the action.
 

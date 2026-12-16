@@ -9,7 +9,12 @@ type Text = string | Record<string, string>;
 /** A failure that Eden sees when it runs an action for the user. */
 export type ShortcutNotice =
   | {
-      kind: "unavailable" | "not-running" | "launch-denied" | "no-handler";
+      kind:
+        | "unavailable"
+        | "not-running"
+        | "launch-denied"
+        | "launch-failed"
+        | "no-handler";
       app: RuntimeAppManifest;
       declaration: AppActionDeclaration;
       reason?: string;
@@ -41,6 +46,11 @@ function describe(notice: ShortcutNotice, locale: string) {
       return {
         title: `${label} did not run`,
         message: `You are not allowed to open ${app}.`,
+      };
+    case "launch-failed":
+      return {
+        title: `${label} did not run`,
+        message: `${app} could not start.`,
       };
     case "no-handler":
       return {

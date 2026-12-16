@@ -51,5 +51,8 @@ export function useAction(
   onCleanup(() => {
     disposed = true;
     void stop?.().catch(fail);
+    // Leave no stale reason behind for the next handler of the action.
+    if (options.available !== undefined)
+      void eden.action.setAvailability(id, true).catch(fail);
   });
 }

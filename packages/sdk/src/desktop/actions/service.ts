@@ -81,6 +81,8 @@ interface Owner {
   context: RuntimeContext;
   sessionId: string;
   handlers: Map<string, ActionHandler>;
+  /** Open registrations of each handler. It stays until the last one stops. */
+  registrations: Map<string, number>;
   availability: Map<string, ActionAvailability>;
 }
 
@@ -190,6 +192,7 @@ export const ActionsLive = Layer.effect(
           context,
           sessionId,
           handlers: new Map(),
+          registrations: new Map(),
           availability: new Map(),
         };
         owners.set(appId, owner);
@@ -199,6 +202,8 @@ export const ActionsLive = Layer.effect(
 
     const register = (id: string, caller: ActionCaller) =>
       Effect.map(owned(caller, id), ({ appId, owner }) => {
+        // A frontend and a backend, or a remounted view, can handle one action.
+        owner.registrations.set(id, (owner.registrations.get(id) ?? 0) + 1);
         if (!owner.handlers.has(id)) {
           const handler: ActionHandler = {
             scope: { appId, sessionId: owner.sessionId },
@@ -213,9 +218,16 @@ export const ActionsLive = Layer.effect(
       });
 
     const unregister = (id: string, caller: ActionCaller) =>
-      Effect.map(owned(caller, id), ({ owner }) => ({
-        success: owner.handlers.delete(id),
-      }));
+      Effect.map(owned(caller, id), ({ owner }) => {
+        const count = owner.registrations.get(id) ?? 0;
+        if (count === 0) return { success: false };
+        if (count > 1) owner.registrations.set(id, count - 1);
+        else {
+          owner.registrations.delete(id);
+          owner.handlers.delete(id);
+        }
+        return { success: true };
+      });
 
     const setAvailability = (
       { id, available, reason }: { id: string } & ActionAvailability,

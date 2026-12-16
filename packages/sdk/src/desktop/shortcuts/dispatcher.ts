@@ -95,7 +95,8 @@ export const ShortcutDispatcherLive = Layer.effect(
       user: UserProfile,
     ) {
       const found = actions.find(signal.actionId);
-      if (!found) return;
+      if (!found)
+        return notify({ kind: "action-gone", actionId: signal.actionId });
       const { app } = found;
       if (!contexts.get(app.id)) {
         // The launch runs for the session user, with that user's grants.
@@ -113,11 +114,13 @@ export const ShortcutDispatcherLive = Layer.effect(
                   error.reason === "forbidden"
                 )
                   notify({ kind: "launch-denied", ...found });
-                else
+                else {
+                  notify({ kind: "launch-failed", ...found });
                   log.error(
                     `Failed to start ${app.id} for ${signal.actionId}:`,
                     error,
                   );
+                }
                 return false;
               }),
             ),
