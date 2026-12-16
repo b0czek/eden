@@ -1,0 +1,142 @@
+.shortcuts-panel {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--eden-space-md);
+  font-size: var(--eden-font-size-base);
+}
+
+.shortcuts-load-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--eden-space-sm);
+}
+
+.shortcut-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--eden-space-sm);
+}
+
+.shortcut-group-header {
+  display: flex;
+  align-items: center;
+  gap: var(--eden-space-sm);
+}
+
+.shortcut-group-header img {
+  width: var(--eden-space-lg);
+  height: var(--eden-space-lg);
+}
+
+.shortcut-rows,
+.shortcut-bindings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--eden-space-sm) var(--eden-space-md);
+  padding: var(--eden-space-sm) 0;
+  border-top: 1px solid var(--eden-color-border-light);
+}
+
+.shortcut-row:first-child {
+  border-top: none;
+}
+
+.shortcut-row-heading {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--eden-space-sm);
+}
+
+.shortcut-row-label {
+  font-weight: var(--eden-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.shortcut-bindings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--eden-space-sm);
+}
+
+.shortcut-binding {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--eden-space-xs);
+  min-height: var(--eden-layout-control-min-size);
+  padding-left: var(--eden-space-sm);
+  border: 1px solid var(--eden-color-border-light);
+  border-radius: var(--eden-radius-md);
+  background: var(--eden-color-bg-glass-medium);
+}
+
+.shortcut-binding-lost {
+  border-style: dashed;
+  padding-right: var(--eden-space-sm);
+}
+
+.shortcut-binding-lost:has(button) {
+  padding-right: 0;
+}
+
+.shortcut-trigger {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--eden-space-xs);
+  min-width: 0;
+}
+
+.shortcut-trigger > * {
+  white-space: nowrap;
+}
+
+.shortcut-trigger-source,
+.shortcut-lost-reason {
+  color: var(--eden-color-text-muted);
+}
+
+.shortcut-trigger kbd {
+  font-family: var(--eden-font-family-mono);
+  font-size: var(--eden-font-size-base);
+  font-weight: var(--eden-font-weight-semibold);
+}
+
+.shortcut-capture {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--eden-space-sm);
+  color: var(--eden-color-accent-primary);
+}
+
+.shortcut-add {
+  gap: var(--eden-space-xs);
+}
+
+/* A narrow panel puts the bindings on their own line under the action. */
+@container (max-width: 640px) {
+  .shortcut-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .shortcut-bindings {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.shortcut-row .eden-badge {
+  font-size: var(--eden-font-size-base);
+}

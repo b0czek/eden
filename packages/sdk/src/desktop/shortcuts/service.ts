@@ -53,6 +53,8 @@ export interface ShortcutBindings {
   clear: (trigger: ShortcutTrigger) => Effect.Effect<boolean, EditFailure>;
   /** Remove the override of a trigger. Returns false when it had none. */
   reset: (trigger: ShortcutTrigger) => Effect.Effect<boolean, EditFailure>;
+  /** The canonical form of a trigger, or undefined when it is malformed or reserved. */
+  canonical: (trigger: ShortcutTrigger) => ShortcutTrigger | undefined;
   /** The canonical trigger and the action it runs now, if any. */
   resolve: (trigger: ShortcutTrigger) => {
     trigger: ShortcutTrigger;
@@ -244,6 +246,11 @@ export const ShortcutBindingsLive = Layer.effect(
       };
     }
 
+    function canonical(input: ShortcutTrigger) {
+      const trigger = canonicalTrigger(input, reserved);
+      return trigger instanceof Error ? undefined : trigger;
+    }
+
     yield* listen(packages.installed, () => changed.emit({}));
     yield* listen(packages.uninstalled, () => changed.emit({}));
 
@@ -253,6 +260,7 @@ export const ShortcutBindingsLive = Layer.effect(
       set,
       clear,
       reset,
+      canonical,
       resolve,
       changed,
     } satisfies ShortcutBindings;

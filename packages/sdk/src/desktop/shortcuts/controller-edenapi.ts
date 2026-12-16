@@ -1,8 +1,10 @@
 import * as Effect from "effect/Effect";
 import * as v from "valibot";
 import { command, defineController } from "../../core/controllers/controller";
+import { routedEvent } from "../../core/controllers/events";
 import type { Event } from "../../core/events/event";
 import type { InputSources } from "../input/service";
+import type { ShortcutCapture } from "./capture";
 import type { ShortcutBindings } from "./service";
 import { TRIGGER_PART_LIMIT } from "./triggers";
 
@@ -14,6 +16,7 @@ const trigger = v.object({
 export function createShortcutController(
   bindings: ShortcutBindings,
   sources: InputSources,
+  capture: ShortcutCapture,
   changed: Event<Record<string, never>>,
 ) {
   return defineController("shortcut", {
@@ -69,7 +72,23 @@ export function createShortcutController(
         handle: ({ trigger }) =>
           Effect.map(bindings.reset(trigger), (reset) => ({ reset })),
       }),
+      /**
+       * Send the next press of a valid trigger from any source to the caller's
+       * view as `shortcut/captured`, instead of running its action. Reserved
+       * keys still go to the focused app. The capture ends with a cancelled
+       * `shortcut/captured` when the view loses focus, is hidden or closes, or
+       * when another capture replaces it.
+       */
+      capture: command({
+        permission: "manage",
+        handle: (_, caller) => capture.start(caller),
+      }),
+      /** Stop the caller's capture. */
+      "cancel-capture": command({
+        permission: "manage",
+        handle: (_, caller) => Effect.succeed(capture.cancel(caller)),
+      }),
     },
-    events: { changed },
+    events: { changed, captured: routedEvent(capture.captured) },
   });
 }
