@@ -558,6 +558,29 @@ a `pattern` must match part of the text, so use `^` and `$` to match all of it,
 and `required` accepts any value that is present, including an empty text.
 Use both: view rules give the operator early feedback, and action schemas protect the handler.
 
+## Open a panel from an app
+
+An app can show Settings on a panel, for example from an "Edit settings" button.
+The command needs no manifest permission:
+
+```ts
+import { settings } from "@edenapp/client";
+
+const result = await settings.openPanel("eden.appearance");
+if (!result.success) showNotice(result.message);
+```
+
+Eden launches Settings, or focuses it when it already runs, and selects the panel.
+Use the panel ID: `eden.<category>` for a built-in panel, `app.<appId>` for manifest settings,
+or the ID of a host-registered panel.
+The session user's grants decide if the panel opens.
+A failed result has an `error` code:
+
+- `panel-unavailable`: the panel does not exist, or the session user cannot see it.
+- `display-unavailable`: no single installed app can show settings panels.
+
+The host uses [`eden.settings.openPanel`](main-process-api.md#show-a-notification) for the same purpose.
+
 ## Group panels
 
 Register a parent before its children. Set each child's `parentId` to the parent registration's `panelId`.

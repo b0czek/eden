@@ -386,3 +386,16 @@ export interface SettingsPanelActionResponse {
   success: boolean;
   error?: SettingsPanelError;
 }
+
+/**
+ * The result of `settings/open-panel`.
+ * `panel-unavailable`: the panel does not exist or the session user cannot see it.
+ * `display-unavailable`: no single installed app can show settings panels.
+ */
+export type SettingsOpenPanelResult =
+  | { success: true }
+  | {
+      success: false;
+      error: "panel-unavailable" | "display-unavailable";
+      message: string;
+    };

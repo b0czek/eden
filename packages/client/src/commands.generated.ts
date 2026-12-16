@@ -485,6 +485,12 @@ const settingsCommands = {
    */
   ["listSu"]: (appId: CommandArgs<"settings/list/su">["appId"], options?: Pick<CommandArgs<"settings/list/su">, "showRestricted">): Promise<CommandResult<"settings/list/su">> =>
     invoke("settings/list/su", { ["appId"]: appId, ["showRestricted"]: options?.["showRestricted"] }),
+  /**
+   * Show Settings on a panel that the session user can see.
+   * Launches Settings or focuses it when it already runs.
+   */
+  ["openPanel"]: (panelId: CommandArgs<"settings/open-panel">["panelId"]): Promise<CommandResult<"settings/open-panel">> =>
+    invoke("settings/open-panel", { ["panelId"]: panelId }),
   ["panel"]: (panelId: CommandArgs<"settings/panel">["panelId"]): Promise<CommandResult<"settings/panel">> =>
     invoke("settings/panel", { ["panelId"]: panelId }),
   ["panels"]: (): Promise<CommandResult<"settings/panels">> =>
