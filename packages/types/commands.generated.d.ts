@@ -818,6 +818,15 @@ export interface SettingsCommands {
     args: { appId: string; showRestricted?: boolean | undefined; };
     response: { keys: string[]; };
   };
+  /**
+   * Show Settings on a panel that the session user can see.
+   * Launches Settings or focuses it when it already runs.
+   */
+  "settings/open-panel": {
+    mode: "result";
+    args: { panelId: string; };
+    response: { success: true; } | { success: false; error: "panel-unavailable" | "display-unavailable"; message: string; };
+  };
   "settings/panel": {
     mode: "result";
     args: { panelId: string; };
