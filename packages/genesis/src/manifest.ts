@@ -46,6 +46,96 @@ function validateFileHandlers(
   }
 }
 
+const ACTION_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+const ACTION_ID_MAX_LENGTH = 64;
+const WHEN_STOPPED = new Set(["launch", "fail"]);
+
+/** A plain string or a locale map, like other manifest text. */
+function isLocalizedText(value: unknown): boolean {
+  if (typeof value === "string") return value.trim().length > 0;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const entries = Object.values(value);
+  return (
+    entries.length > 0 &&
+    entries.every((text) => typeof text === "string" && text.trim().length > 0)
+  );
+}
+
+/** A path inside the package, as Eden resolves manifest icons. */
+function isPackageRelativePath(value: unknown): boolean {
+  if (typeof value !== "string" || !value.trim()) return false;
+  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) {
+    return false;
+  }
+  const normalized = path.posix.normalize(value.replace(/\\/g, "/"));
+  return (
+    normalized !== "." && normalized !== ".." && !normalized.startsWith("../")
+  );
+}
+
+function validateActions(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push("actions must be an array");
+    return;
+  }
+  const seen = new Set<string>();
+  for (const [index, candidate] of value.entries()) {
+    const field = `actions[${index}]`;
+    if (
+      !candidate ||
+      typeof candidate !== "object" ||
+      Array.isArray(candidate)
+    ) {
+      errors.push(`${field} must be an object`);
+      continue;
+    }
+    const action = candidate as Record<string, unknown>;
+    if (
+      typeof action.id !== "string" ||
+      action.id.length > ACTION_ID_MAX_LENGTH ||
+      !ACTION_ID.test(action.id)
+    ) {
+      errors.push(
+        `${field}.id must be 1-${ACTION_ID_MAX_LENGTH} lowercase letters, numbers, dots, and hyphens`,
+      );
+    } else if (seen.has(action.id)) {
+      errors.push(`${field}.id duplicates "${action.id}"`);
+    } else {
+      seen.add(action.id);
+    }
+    if (!isLocalizedText(action.label)) {
+      errors.push(`${field}.label must be non-empty text or a locale map`);
+    }
+    if (
+      action.description !== undefined &&
+      !isLocalizedText(action.description)
+    ) {
+      errors.push(
+        `${field}.description must be non-empty text or a locale map`,
+      );
+    }
+    if (action.icon !== undefined && !isPackageRelativePath(action.icon)) {
+      errors.push(`${field}.icon must be a path inside the package`);
+    }
+    if (
+      action.defaultKeys !== undefined &&
+      (!Array.isArray(action.defaultKeys) ||
+        !action.defaultKeys.every(
+          (key) => typeof key === "string" && key.trim().length > 0,
+        ))
+    ) {
+      errors.push(`${field}.defaultKeys must be an array of non-empty strings`);
+    }
+    if (
+      action.whenStopped !== undefined &&
+      !WHEN_STOPPED.has(action.whenStopped as string)
+    ) {
+      errors.push(`${field}.whenStopped must be "launch" or "fail"`);
+    }
+  }
+}
+
 export function validateAppManifestObject(manifest: AppManifest): {
   valid: boolean;
   errors: string[];
@@ -62,6 +152,9 @@ export function validateAppManifestObject(manifest: AppManifest): {
     errors.push(
       "Invalid ID format. Use lowercase letters, numbers, dots, and hyphens only.",
     );
+  }
+  if (manifest.id === "eden") {
+    errors.push('The app ID "eden" is reserved for shell actions');
   }
   if (manifest.backend && !manifest.backend.entry) {
     errors.push("Missing required field: backend.entry");
@@ -82,6 +175,7 @@ export function validateAppManifestObject(manifest: AppManifest): {
     errors.push("build.concurrent must be a boolean");
   }
   validateFileHandlers(manifest.fileHandlers, "fileHandlers", errors);
+  validateActions(manifest.actions, errors);
   for (const [categoryIndex, category] of (manifest.settings ?? []).entries()) {
     for (const [settingIndex, setting] of category.settings.entries()) {
       if (setting.sharedWith === undefined) continue;
@@ -180,6 +274,7 @@ export function validateDlcManifestObject(manifest: DlcManifest): {
     "build",
     "include",
     "dlc",
+    "actions",
   ] as const) {
     if (field in manifest) {
       errors.push(`DLC manifests cannot declare ${field}`);

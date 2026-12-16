@@ -54,6 +54,8 @@ import { GrantCatalogLive } from "../core/user/grant-catalog";
 import { registerUsersApi, UsersPortsLive } from "../core/user/runtime";
 import { UsersLive } from "../core/user/service";
 import { UserStorageLive } from "../core/user/storage";
+import { registerActionsApi } from "../desktop/actions/runtime";
+import { ActionsLive } from "../desktop/actions/service";
 import { registerAppearanceApi } from "../desktop/appearance/runtime";
 import { AppearanceLive } from "../desktop/appearance/service";
 import {
@@ -184,6 +186,7 @@ const DesktopIntegrationLive = Layer.mergeAll(
   FilePickerLive.pipe(Layer.provide(FilePickerViewsLive)),
   SettingsDisplayLive,
   TrayLive,
+  ActionsLive,
 ).pipe(
   Layer.provideMerge([
     SessionsLive,
@@ -206,6 +209,7 @@ const ServicesLive = DesktopIntegrationLive.pipe(
 const ApiLive = Layer.effectDiscard(
   Effect.all(
     [
+      registerActionsApi,
       registerAppearanceApi,
       registerAppAssociationsApi,
       registerAppChannelsApi,

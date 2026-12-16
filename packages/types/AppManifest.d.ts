@@ -197,6 +197,28 @@ export interface SettingsCategory {
   settings: SettingDefinition[];
 }
 
+/** What Eden does when an action is triggered while its app is stopped. */
+export type AppActionWhenStopped = "launch" | "fail";
+
+/**
+ * A global action that an app declares in its manifest.
+ * Its full ID is `<appId>/<id>`.
+ */
+export interface AppActionDeclaration {
+  /** Action ID, unique in the app: lowercase letters, numbers, dots, and hyphens. */
+  id: string;
+  /** Display label */
+  label: string | Record<string, string>;
+  /** Optional description */
+  description?: string | Record<string, string>;
+  /** Icon path relative to the package root. */
+  icon?: string;
+  /** Keys bound to the action when the machine has no override. */
+  defaultKeys?: string[];
+  /** What Eden does when the app is stopped (default: "fail"). */
+  whenStopped?: AppActionWhenStopped;
+}
+
 /**
  * App-specific grant definition
  */
@@ -376,6 +398,12 @@ export interface AppManifest extends PackageManifestBase {
    * Defines settings categories and individual settings that can be configured.
    */
   settings?: SettingsCategory[];
+
+  /**
+   * Global actions that this app owns.
+   * Users bind keys or other triggers to them.
+   */
+  actions?: AppActionDeclaration[];
 
   /**
    * App-specific user grants for feature-level access control.

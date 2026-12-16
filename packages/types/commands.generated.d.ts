@@ -7,6 +7,20 @@
  */
 
 /**
+ * ActionCommands - Commands for the "action" namespace
+ */
+export interface ActionCommands {
+  /**
+   * List the global actions of all installed apps.
+   */
+  "action/list": {
+    mode: "result";
+    args: Record<string, never>;
+    response: import("./index").ActionInfo[];
+  };
+}
+
+/**
  * AppbusCommands - Commands for the "appbus" namespace
  */
 export interface AppbusCommands {
@@ -1143,4 +1157,4 @@ export interface VolumeCommands {
 /**
  * Global command map - merge all command namespaces
  */
-export interface CommandMap extends AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}
+export interface CommandMap extends ActionCommands, AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}

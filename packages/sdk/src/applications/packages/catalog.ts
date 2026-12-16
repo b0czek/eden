@@ -36,6 +36,11 @@ export interface PackageCatalog {
   dlcsForHost: (hostAppId: string) => RuntimeDlcManifest[];
   getPath: (packageId: string) => string | undefined;
   getIcon: (packageId: string) => Effect.Effect<string | undefined>;
+  /** Read an image inside the package as a data URL, or undefined if it cannot be read. */
+  getImage: (
+    packageId: string,
+    relativePath: string,
+  ) => Effect.Effect<string | undefined>;
   getSize: (packageId: string) => Effect.Effect<number | undefined>;
   resolveContainedDlcPath: (
     dlcId: string,
@@ -132,6 +137,30 @@ export const PackageCatalogLive = Layer.effect(
         ? path.join(distPath, "apps", "prebuilt", packageId)
         : path.join(appsDirectory, packageId);
     }
+    const readImage = Effect.fn(function* (
+      packageId: string,
+      relativePath: string,
+    ) {
+      const imagePath = yield* resolveContainedPath(packageId, relativePath);
+      const content = yield* io.readFile(imagePath);
+      return `data:${imageMimeType(imagePath)};base64,${content.toString("base64")}`;
+    });
+    const getImage = Effect.fn(function* (
+      packageId: string,
+      relativePath: string,
+    ) {
+      return yield* readImage(packageId, relativePath).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            log.warn(
+              `Failed to read image ${relativePath} for ${packageId}:`,
+              error,
+            );
+            return undefined;
+          }),
+        ),
+      );
+    });
     const getIcon = Effect.fn(function* (packageId: string) {
       const manifest = get(packageId);
       const packagePath = getPath(packageId);
@@ -139,11 +168,7 @@ export const PackageCatalogLive = Layer.effect(
         manifest?.kind === "app" ? DEFAULT_PACKAGE_ICON_DATA_URL : undefined;
       const icon = manifest?.icon;
       if (!icon || !packagePath) return fallback;
-      return yield* Effect.gen(function* () {
-        const iconPath = yield* resolveContainedPath(packageId, icon);
-        const content = yield* io.readFile(iconPath);
-        return `data:${imageMimeType(iconPath)};base64,${content.toString("base64")}`;
-      }).pipe(
+      return yield* readImage(packageId, icon).pipe(
         Effect.catch((error) =>
           Effect.sync(() => {
             log.warn(`Failed to read icon for ${packageId}:`, error);
@@ -273,6 +298,7 @@ export const PackageCatalogLive = Layer.effect(
       dlcsForHost,
       getPath,
       getIcon,
+      getImage,
       getSize,
       resolveContainedDlcPath,
     };
