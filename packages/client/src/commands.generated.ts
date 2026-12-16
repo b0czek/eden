@@ -13,6 +13,15 @@ import { openStream } from "./streams.js";
 
 import { subscribe, unsubscribe } from "./subscriptions.js";
 
+const actionCommands = {
+  /**
+   * List the global actions of all installed apps.
+   */
+  ["list"]: (): Promise<CommandResult<"action/list">> =>
+    invoke("action/list", {  }),
+};
+export { actionCommands as action };
+
 const appbusCommands = {
   /**
    * Connect to another app's service

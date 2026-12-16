@@ -263,6 +263,75 @@ describe("bundler module", () => {
       }
     });
 
+    it("validates declared actions", () => {
+      const manifest: AppManifest = {
+        id: "com.example.actions",
+        name: "Actions",
+        version: "1.0.0",
+        frontend: { entry: "dist/index.html" },
+        actions: [
+          {
+            id: "toggle-graphics",
+            label: { en: "Toggle graphics", pl: "Przełącz grafikę" },
+            description: "Show or hide the graphics",
+            icon: "icons/graphics.svg",
+            defaultKeys: ["Ctrl+G"],
+            whenStopped: "launch",
+          },
+          { id: "cycle.start", label: "Cycle start" },
+        ],
+      };
+      expect(bundler.validateManifestObject(manifest)).toMatchObject({
+        valid: true,
+        errors: [],
+      });
+
+      const invalid = (action: unknown) =>
+        bundler.validateManifestObject({
+          ...manifest,
+          actions: [action as NonNullable<AppManifest["actions"]>[number]],
+        }).errors;
+      const label = "Run";
+      expect(invalid({ id: "Run Now", label })).toEqual([
+        "actions[0].id must be 1-64 lowercase letters, numbers, dots, and hyphens",
+      ]);
+      expect(invalid({ id: "owner/run", label })).toHaveLength(1);
+      expect(invalid({ id: "run", label: " " })).toEqual([
+        "actions[0].label must be non-empty text or a locale map",
+      ]);
+      expect(invalid({ id: "run", label: {} })).toHaveLength(1);
+      expect(invalid({ id: "run", label: { en: "" } })).toHaveLength(1);
+      for (const icon of ["../outside.svg", "/abs.svg", "C:\\icon.svg", ""]) {
+        expect(invalid({ id: "run", label, icon })).toEqual([
+          "actions[0].icon must be a path inside the package",
+        ]);
+      }
+      expect(
+        invalid({ id: "run", label, defaultKeys: ["Ctrl+R", ""] }),
+      ).toEqual([
+        "actions[0].defaultKeys must be an array of non-empty strings",
+      ]);
+      expect(invalid({ id: "run", label, defaultKeys: "Ctrl+R" })).toHaveLength(
+        1,
+      );
+      expect(invalid({ id: "run", label, whenStopped: "queue" })).toEqual([
+        'actions[0].whenStopped must be "launch" or "fail"',
+      ]);
+
+      expect(
+        bundler.validateManifestObject({
+          ...manifest,
+          actions: [
+            { id: "run", label },
+            { id: "run", label: "Again" },
+          ],
+        }).errors,
+      ).toEqual(['actions[1].id duplicates "run"']);
+      expect(
+        bundler.validateManifestObject({ ...manifest, id: "eden" }).errors,
+      ).toEqual(['The app ID "eden" is reserved for shell actions']);
+    });
+
     it("accepts legacy apps and valid DLC manifests", () => {
       const legacy: AppManifest = {
         id: "com.example.host",

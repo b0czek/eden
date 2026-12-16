@@ -8,6 +8,7 @@
 
 // Command names array
 export const COMMAND_NAMES: readonly string[] = [
+  "action/list",
   "appbus/connect",
   "appbus/list",
   "appbus/list-by-app",

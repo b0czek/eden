@@ -185,6 +185,7 @@ export interface NotificationHistoryEntry {
   endedAt: number;
 }
 
+export * from "./Action";
 export * from "./ContextMenu";
 export * from "./FilePicker";
 export * from "./Tray";
