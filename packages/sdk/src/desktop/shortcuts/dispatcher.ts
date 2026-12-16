@@ -9,7 +9,12 @@ import { ExecutionContext } from "../../core/execution/context";
 import { RuntimeContexts } from "../../core/execution/runtime-contexts";
 import { I18n } from "../../core/i18n/service";
 import { log } from "../../platform/logging/logger";
-import { type ActionHandler, Actions } from "../actions/service";
+import {
+  type ActionHandler,
+  Actions,
+  type FoundAction,
+} from "../actions/service";
+import { SHELL_OWNER, shellOpenTarget } from "../actions/shell";
 import { Notifications } from "../notification/service";
 import { SessionContext } from "../session/context";
 import { createShortcutNotices } from "./notices";
@@ -88,6 +93,50 @@ export const ShortcutDispatcherLive = Layer.effect(
       return true;
     }
 
+    /** Run an effect for the session user, with that user's grants. */
+    const asUser = <A, E>(effect: Effect.Effect<A, E>, user: UserProfile) =>
+      execution.provide(effect, {
+        sessionId: session.getSessionId(),
+        principal: { kind: "user", profile: user },
+      });
+
+    /** Tell the user that a launch was refused or failed. */
+    const launchFailed =
+      (found: FoundAction, appId: string, actionId: string) =>
+      (error: { _tag: string; reason?: string }) =>
+        Effect.sync(() => {
+          if (
+            error._tag === "ProcessLaunchRejected" &&
+            error.reason === "forbidden"
+          )
+            notify({ kind: "launch-denied", ...found });
+          else {
+            notify({ kind: "launch-failed", ...found });
+            log.error(`Failed to start ${appId} for ${actionId}:`, error);
+          }
+        });
+
+    /** A shell action opens an app, or focuses it when it runs. */
+    function runShellAction(
+      found: FoundAction,
+      actionId: string,
+      user: UserProfile,
+    ) {
+      const appId = shellOpenTarget(found.declaration.id);
+      if (appId === undefined) return;
+      // A refusal names the app, which is also the action label.
+      const refused = {
+        owner: { id: appId, name: found.declaration.label },
+        declaration: found.declaration,
+      };
+      fork(
+        asUser(processes.launchOrFocus(appId), user).pipe(
+          Effect.asVoid,
+          Effect.catch(launchFailed(refused, appId, actionId)),
+        ),
+      );
+    }
+
     /** Start the owner when needed and deliver after its handler registers. */
     const deliverLater = Effect.fn(function* (
       signal: ShortcutSignal,
@@ -97,34 +146,20 @@ export const ShortcutDispatcherLive = Layer.effect(
       const found = actions.find(signal.actionId);
       if (!found)
         return notify({ kind: "action-gone", actionId: signal.actionId });
-      const { app } = found;
-      if (!contexts.get(app.id)) {
-        // The launch runs for the session user, with that user's grants.
-        const started = yield* execution
-          .provide(processes.ensureAppRunning(app.id), {
-            sessionId: session.getSessionId(),
-            principal: { kind: "user", profile: user },
-          })
-          .pipe(
-            Effect.as(true),
-            Effect.catch((error) =>
-              Effect.sync(() => {
-                if (
-                  error._tag === "ProcessLaunchRejected" &&
-                  error.reason === "forbidden"
-                )
-                  notify({ kind: "launch-denied", ...found });
-                else {
-                  notify({ kind: "launch-failed", ...found });
-                  log.error(
-                    `Failed to start ${app.id} for ${signal.actionId}:`,
-                    error,
-                  );
-                }
-                return false;
-              }),
+      const appId = found.owner.id;
+      if (!contexts.get(appId)) {
+        const started = yield* asUser(
+          processes.ensureAppRunning(appId),
+          user,
+        ).pipe(
+          Effect.as(true),
+          Effect.catch((error) =>
+            Effect.as(
+              launchFailed(found, appId, signal.actionId)(error),
+              false,
             ),
-          );
+          ),
+        );
         if (!started) return;
       }
       const handler = yield* actions.awaitHandler(
@@ -144,6 +179,8 @@ export const ShortcutDispatcherLive = Layer.effect(
       }
       const found = actions.find(actionId);
       if (!found) return notify({ kind: "action-gone", actionId });
+      if (found.owner.id === SHELL_OWNER)
+        return runShellAction(found, actionId, user);
       const key = pressKey(signal);
       const press: Press = { released: false };
       const handler = actions.handler(actionId);
@@ -151,7 +188,7 @@ export const ShortcutDispatcherLive = Layer.effect(
         if (deliver(signal, press, handler)) held.set(key, press);
         return;
       }
-      const appId = found.app.id;
+      const appId = found.owner.id;
       const running = contexts.get(appId) !== undefined;
       if (running && !launching.has(appId))
         return notify({ kind: "no-handler", ...found });

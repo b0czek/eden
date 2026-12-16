@@ -1,9 +1,6 @@
 import { isReservedKeyboardKey, normalizeKeyboardKey } from "@edenapp/genesis";
-import type {
-  RuntimeAppManifest,
-  ShortcutActionBindings,
-  ShortcutOrigin,
-} from "@edenapp/types";
+import type { ShortcutActionBindings, ShortcutOrigin } from "@edenapp/types";
+import type { DeclaredActions } from "../actions/service";
 import { KEYBOARD_SOURCE, parseTriggerId, triggerId } from "./triggers";
 
 /** Stored overrides: trigger ID → action ID, or null to unbind a default. */
@@ -12,8 +9,8 @@ export type ShortcutOverrides = ReadonlyMap<string, string | null>;
 export type DefaultKeyOwners = ReadonlyMap<string, string>;
 
 export interface BindingTableInput {
-  /** Installed apps in registration order. */
-  apps: readonly RuntimeAppManifest[];
+  /** Action owners: installed apps in registration order, then the shell. */
+  apps: readonly DeclaredActions[];
   overrides: ShortcutOverrides;
   owners: DefaultKeyOwners;
   reserved: ReadonlySet<string>;

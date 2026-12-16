@@ -8,7 +8,7 @@ and the machine binds triggers to them.
 Shortcuts inside one app are not part of this system.
 An app keeps its own DOM key handlers for them.
 
-The manifest declaration, `action/list`, action handlers and delivery, bindings, the `shortcut/*` commands, and external input sources are available now.
+The manifest declaration, shell actions, `action/list`, action handlers and delivery, bindings, the `shortcut/*` commands, and external input sources are available now.
 The sections marked **Planned** describe decided behavior that is not built yet.
 
 ## Declare actions
@@ -37,15 +37,29 @@ An app declares its actions in `manifest.json`:
 
 The full action ID is `<appId>/<id>`.
 Shell actions use the reserved owner `eden`, so no app can have the ID `eden`. The ID `keyboard` is reserved for the keyboard source.
-Every action comes from a manifest. There are no runtime-only actions.
+Every app action comes from a manifest. There are no runtime-only actions.
+
+## Shell actions
+
+Eden declares one shell action for each app that the launcher lists:
+
+| Action | Label | Effect |
+| --- | --- | --- |
+| `eden/open/<appId>` | The app's name | Starts the app. When the app runs, Eden shows and focuses its newest view. |
+
+The list does not depend on the current user, because bindings are per machine.
+When the user cannot open the app, or the app cannot start, Eden shows a warning toast.
+Shell actions have no default keys.
+An app joins or leaves the list when it is installed or uninstalled.
 
 ## List actions
 
 `action/list` needs the `action/read` permission.
-It returns the actions of every installed app, ordered by app ID and then by manifest order.
+It returns the actions of every installed app and the shell actions, ordered by owner ID and then by declaration order.
 Each entry has the full `id`, an `owner` with `appId`, `name`, and `icon`,
 the `label`, `description`, `icon` as a data URL, `available`, and the `reason` of an unavailable action.
 An icon that does not resolve inside the package is left out.
+A shell action has the owner name `Eden` and the icon of the app that it opens.
 
 ## Handle actions
 
@@ -199,7 +213,7 @@ Eden makes a release when it loses keyboard focus, and it ignores keyboard auto-
 | --- | --- | --- |
 | E1 | Manifest `actions`, validation, `action/list` (available) | — |
 | E2 | Handler registration, availability, press and release delivery, toasts, client API, Solid Kit `useAction` (available) | E1 |
-| E3 | Shell actions: `eden/open/<appId>` for launcher apps, `eden/app.next` and `eden/app.previous` in most-recently-used order | E2 |
+| E3 | Shell actions: `eden/open/<appId>` for launcher apps (available). The app switcher actions `eden/app.next` and `eden/app.previous` are deferred. | E2 |
 | E4 | Binding storage and resolver, release pairing, conflicts, `shortcut/list`, `set`, `clear`, `reset`, and `changed` (available) | E1 |
 | E5 | Built-in keyboard source | E4 |
 | E6 | External input sources through `input/register-source` and `input/report` (available) | E4 |

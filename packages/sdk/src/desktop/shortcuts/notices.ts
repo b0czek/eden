@@ -1,7 +1,8 @@
-import type { AppActionDeclaration, RuntimeAppManifest } from "@edenapp/types";
+import type { AppActionDeclaration } from "@edenapp/types";
 import * as Effect from "effect/Effect";
 import type { I18n } from "../../core/i18n/service";
 import { log } from "../../platform/logging/logger";
+import type { DeclaredActions } from "../actions/service";
 import type { Notifications } from "../notification/service";
 
 type Text = string | Record<string, string>;
@@ -15,7 +16,7 @@ export type ShortcutNotice =
         | "launch-denied"
         | "launch-failed"
         | "no-handler";
-      app: RuntimeAppManifest;
+      owner: Pick<DeclaredActions, "name">;
       declaration: AppActionDeclaration;
       reason?: string;
     }
@@ -33,7 +34,7 @@ function describe(notice: ShortcutNotice, locale: string) {
       message: `No installed app has the action ${notice.actionId}.`,
     };
   const label = resolve(notice.declaration.label, locale);
-  const app = resolve(notice.app.name, locale);
+  const app = resolve(notice.owner.name, locale);
   switch (notice.kind) {
     case "unavailable":
       return {

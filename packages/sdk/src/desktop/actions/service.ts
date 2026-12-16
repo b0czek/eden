@@ -1,8 +1,4 @@
-import type {
-  ActionInfo,
-  AppActionDeclaration,
-  RuntimeAppManifest,
-} from "@edenapp/types";
+import type { ActionInfo, AppActionDeclaration } from "@edenapp/types";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import type * as Duration from "effect/Duration";
@@ -18,6 +14,7 @@ import {
   RuntimeContexts,
 } from "../../core/execution/runtime-contexts";
 import { ActionRejected } from "./errors";
+import { SHELL_OWNER, shellActions, shellOpenTarget } from "./shell";
 
 export interface ActionCaller {
   appId?: string;
@@ -29,6 +26,19 @@ export interface ActionHandler {
   readonly scope: { readonly appId: string; readonly sessionId: string };
 }
 
+/** An installed app or the shell, with the actions that it declares. */
+export interface DeclaredActions {
+  id: string;
+  name: string | Record<string, string>;
+  actions?: readonly AppActionDeclaration[];
+}
+
+/** The owner and declaration of one action. */
+export interface FoundAction {
+  owner: DeclaredActions;
+  declaration: AppActionDeclaration;
+}
+
 export interface ActionAvailability {
   available: boolean;
   reason?: string;
@@ -37,12 +47,10 @@ export interface ActionAvailability {
 export interface Actions {
   /** Every action declared by an installed app, ordered by app ID, then manifest order. */
   list: () => Effect.Effect<ActionInfo[]>;
-  /** The installed app and manifest declaration of a full action ID. */
-  find: (
-    actionId: string,
-  ) =>
-    | { app: RuntimeAppManifest; declaration: AppActionDeclaration }
-    | undefined;
+  /** Every action owner: installed apps in registration order, then the shell. */
+  declared: () => DeclaredActions[];
+  /** The owner and declaration of a full action ID. */
+  find: (actionId: string) => FoundAction | undefined;
   /** Receive presses of one of the caller's manifest actions. */
   register: (
     id: string,
@@ -110,23 +118,41 @@ export const ActionsLive = Layer.effect(
       return (parts && current?.get(parts.id)) ?? { available: true };
     }
 
+    const declared = (): DeclaredActions[] => [
+      ...catalog.allApps(),
+      shellActions(catalog),
+    ];
+
+    /** A shell action shows the icon of the app that it opens. */
+    const actionIcon = (owner: string, action: AppActionDeclaration) => {
+      if (owner === SHELL_OWNER) {
+        const target = shellOpenTarget(action.id);
+        return target === undefined
+          ? Effect.succeed(undefined)
+          : catalog.getIcon(target);
+      }
+      return action.icon === undefined
+        ? Effect.succeed(undefined)
+        : catalog.getImage(owner, action.icon);
+    };
+
     const list = Effect.fn(function* () {
-      const apps = catalog
-        .allApps()
-        .filter((app) => app.actions?.length)
+      const owners = declared()
+        .filter((owner) => owner.actions?.length)
         .sort((left, right) =>
           left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
         );
-      return yield* Effect.forEach(apps, (app) =>
+      return yield* Effect.forEach(owners, (declaring) =>
         Effect.gen(function* () {
-          const owner = {
-            appId: app.id,
-            name: app.name,
-            icon: yield* catalog.getIcon(app.id),
+          const owner: ActionInfo["owner"] = {
+            appId: declaring.id,
+            name: declaring.name,
           };
-          return yield* Effect.forEach(app.actions ?? [], (action) =>
+          const icon = yield* catalog.getIcon(declaring.id);
+          if (icon !== undefined) owner.icon = icon;
+          return yield* Effect.forEach(declaring.actions ?? [], (action) =>
             Effect.gen(function* () {
-              const id = `${app.id}/${action.id}`;
+              const id = `${declaring.id}/${action.id}`;
               const info: ActionInfo = {
                 id,
                 owner,
@@ -135,10 +161,8 @@ export const ActionsLive = Layer.effect(
               };
               if (action.description !== undefined)
                 info.description = action.description;
-              if (action.icon !== undefined) {
-                const icon = yield* catalog.getImage(app.id, action.icon);
-                if (icon !== undefined) info.icon = icon;
-              }
+              const icon = yield* actionIcon(declaring.id, action);
+              if (icon !== undefined) info.icon = icon;
               return info;
             }),
           );
@@ -146,13 +170,17 @@ export const ActionsLive = Layer.effect(
       ).pipe(Effect.map((groups) => groups.flat()));
     });
 
-    function find(actionId: string) {
+    function find(actionId: string): FoundAction | undefined {
       const parts = split(actionId);
-      const app = parts && catalog.getApp(parts.appId);
-      const declaration = app?.actions?.find(
-        (action) => action.id === parts?.id,
+      if (!parts) return undefined;
+      const owner =
+        parts.appId === SHELL_OWNER
+          ? shellActions(catalog)
+          : catalog.getApp(parts.appId);
+      const declaration = owner?.actions?.find(
+        (action) => action.id === parts.id,
       );
-      return app && declaration ? { app, declaration } : undefined;
+      return owner && declaration ? { owner, declaration } : undefined;
     }
 
     /** The caller's owner record for one of its declared actions. */
@@ -290,6 +318,7 @@ export const ActionsLive = Layer.effect(
 
     return {
       list,
+      declared,
       find,
       register,
       unregister,
