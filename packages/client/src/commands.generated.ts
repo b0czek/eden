@@ -525,6 +525,35 @@ const settingsCommands = {
 };
 export { settingsCommands as settings };
 
+const shortcutCommands = {
+  /**
+   * Unbind a trigger, including a manifest default.
+   */
+  ["clear"]: (trigger: CommandArgs<"shortcut/clear">["trigger"]): Promise<CommandResult<"shortcut/clear">> =>
+    invoke("shortcut/clear", { ["trigger"]: trigger }),
+  /**
+   * List the effective bindings of every action, including broken ones.
+   */
+  ["list"]: (): Promise<CommandResult<"shortcut/list">> =>
+    invoke("shortcut/list", {  }),
+  /**
+   * Remove the machine override of a trigger, so its default applies.
+   */
+  ["reset"]: (trigger: CommandArgs<"shortcut/reset">["trigger"]): Promise<CommandResult<"shortcut/reset">> =>
+    invoke("shortcut/reset", { ["trigger"]: trigger }),
+  /**
+   * Bind a trigger to an action. If the trigger runs another action,
+   * the result is a conflict unless `replace` is true.
+   */
+  ["set"]: (trigger: CommandArgs<"shortcut/set">["trigger"], actionId: CommandArgs<"shortcut/set">["actionId"], options?: Pick<CommandArgs<"shortcut/set">, "replace">): Promise<CommandResult<"shortcut/set">> =>
+    invoke("shortcut/set", { ["trigger"]: trigger, ["actionId"]: actionId, ["replace"]: options?.["replace"] }),
+  ["subscribe"]: <E extends "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): Promise<void> =>
+    subscribe(`shortcut/${event}`, callback),
+  ["unsubscribe"]: <E extends "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): void =>
+    unsubscribe(`shortcut/${event}`, callback),
+};
+export { shortcutCommands as shortcut };
+
 const streamCommands = {
   /**
    * Return credit for chunks that the caller consumed from its stream.

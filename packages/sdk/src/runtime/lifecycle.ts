@@ -10,6 +10,7 @@ import { SettingsPanels } from "../core/settings/panels/service";
 import { Users } from "../core/user/service";
 import { Appearance } from "../desktop/appearance/service";
 import { Sessions } from "../desktop/session/service";
+import { ShortcutBindings } from "../desktop/shortcuts/service";
 import { Filesystem } from "../platform/filesystem/service";
 import type { FoundationWindow } from "./foundation-window";
 
@@ -28,11 +29,13 @@ export const acquireDesktopLifecycle = Effect.fn(function* (
   const filesystem = yield* Filesystem;
   const autostart = yield* Autostart;
   const processes = yield* Processes;
+  const shortcuts = yield* ShortcutBindings;
 
   const initialize = Effect.fn(function* () {
     yield* users.initialize();
     yield* packages.initialize();
     settingsPanels.synchronizeManifestPanels();
+    yield* shortcuts.initialize();
     yield* daemons.initialize();
     yield* sessions.initialize();
     yield* appearance.initialize();

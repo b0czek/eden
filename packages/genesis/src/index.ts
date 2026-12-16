@@ -15,3 +15,4 @@ export {
 } from "./bundler";
 export type { Compressor } from "./compression";
 export { ZstdCodecCompressor } from "./compression";
+export { isReservedKeyboardKey, normalizeKeyboardKey } from "./keyboard-keys";

@@ -877,6 +877,45 @@ export interface SettingsCommands {
 }
 
 /**
+ * ShortcutCommands - Commands for the "shortcut" namespace
+ */
+export interface ShortcutCommands {
+  /**
+   * Unbind a trigger, including a manifest default.
+   */
+  "shortcut/clear": {
+    mode: "result";
+    args: { trigger: { source: string; key: string; }; };
+    response: { cleared: boolean; };
+  };
+  /**
+   * List the effective bindings of every action, including broken ones.
+   */
+  "shortcut/list": {
+    mode: "result";
+    args: Record<string, never>;
+    response: import("./index").ShortcutActionBindings[];
+  };
+  /**
+   * Remove the machine override of a trigger, so its default applies.
+   */
+  "shortcut/reset": {
+    mode: "result";
+    args: { trigger: { source: string; key: string; }; };
+    response: { reset: boolean; };
+  };
+  /**
+   * Bind a trigger to an action. If the trigger runs another action,
+   * the result is a conflict unless `replace` is true.
+   */
+  "shortcut/set": {
+    mode: "result";
+    args: { trigger: { source: string; key: string; }; actionId: string; replace?: boolean | undefined; };
+    response: { status: "bound"; trigger: import("./index").ShortcutTrigger; } | { status: "conflict"; trigger: import("./index").ShortcutTrigger; actionId: string; };
+  };
+}
+
+/**
  * StreamCommands - Commands for the "stream" namespace
  */
 export interface StreamCommands {
@@ -1157,4 +1196,4 @@ export interface VolumeCommands {
 /**
  * Global command map - merge all command namespaces
  */
-export interface CommandMap extends ActionCommands, AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}
+export interface CommandMap extends ActionCommands, AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, ShortcutCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}

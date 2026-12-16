@@ -117,4 +117,13 @@ export interface EdenConfig {
 
   /** Apps blocked from launch for non-vendor users */
   restrictedApps?: string[];
+
+  /** Global shortcut settings. */
+  shortcuts?: {
+    /**
+     * Keyboard keys that cannot be defaults or overrides, in addition to
+     * Eden's own reserved keys. Use the canonical key syntax, such as `F1`.
+     */
+    reservedKeys?: string[];
+  };
 }

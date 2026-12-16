@@ -307,9 +307,15 @@ describe("bundler module", () => {
         ]);
       }
       expect(
-        invalid({ id: "run", label, defaultKeys: ["Ctrl+R", ""] }),
+        invalid({ id: "run", label, defaultKeys: ["ctrl+r", "Ctrl+Hyper"] }),
       ).toEqual([
-        "actions[0].defaultKeys must be an array of non-empty strings",
+        'actions[0].defaultKeys[1] must be a keyboard key such as "Ctrl+R"',
+      ]);
+      expect(
+        invalid({ id: "run", label, defaultKeys: ["F5", "Ctrl+V", "a"] }),
+      ).toEqual([
+        'actions[0].defaultKeys[1] uses the reserved key "Ctrl+V"',
+        'actions[0].defaultKeys[2] uses the reserved key "A"',
       ]);
       expect(invalid({ id: "run", label, defaultKeys: "Ctrl+R" })).toHaveLength(
         1,
