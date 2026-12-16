@@ -34,4 +34,12 @@ export const GRANT_PRESET_LIST: GrantPresetDefinition[] = [
     },
     permissions: ["daemon/read", "daemon/manage"],
   },
+  {
+    id: "shortcut/manage",
+    label: {
+      en: "Shortcut management",
+      pl: "Zarządzanie skrótami",
+    },
+    permissions: ["action/read", "shortcut/read", "shortcut/manage"],
+  },
 ];

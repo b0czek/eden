@@ -356,10 +356,16 @@ export interface SettingsPanelDaemonsSnapshot
   renderer: "daemons";
   data?: SettingsPanelValue;
 }
+export interface SettingsPanelShortcutsSnapshot
+  extends SettingsPanelSnapshotBase {
+  renderer: "shortcuts";
+  data?: SettingsPanelValue;
+}
 export type SettingsPanelCustomSnapshot =
   | SettingsPanelAppearanceSnapshot
   | SettingsPanelAppsSnapshot
-  | SettingsPanelDaemonsSnapshot;
+  | SettingsPanelDaemonsSnapshot
+  | SettingsPanelShortcutsSnapshot;
 export type SettingsPanelSnapshot =
   | SettingsPanelGenericSnapshot
   | SettingsPanelCustomSnapshot;

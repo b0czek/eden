@@ -92,6 +92,7 @@ import { registerSessionsApi } from "../desktop/session/runtime";
 import { SessionsLive } from "../desktop/session/service";
 import { registerSettingsDisplayApi } from "../desktop/settings-display/runtime";
 import { SettingsDisplayLive } from "../desktop/settings-display/service";
+import { ShortcutCaptureLive } from "../desktop/shortcuts/capture";
 import { ShortcutDispatcherLive } from "../desktop/shortcuts/dispatcher";
 import { ShortcutResolverLive } from "../desktop/shortcuts/resolver";
 import { registerShortcutsApi } from "../desktop/shortcuts/runtime";
@@ -197,8 +198,10 @@ const DesktopIntegrationLive = Layer.mergeAll(
   Layer.mergeAll(InputSourcesLive, KeyboardSourceLive).pipe(
     Layer.provideMerge([
       ShortcutDispatcherLive,
-      ShortcutResolverLive.pipe(Layer.provideMerge(ShortcutBindingsLive)),
+      ShortcutResolverLive,
+      ShortcutCaptureLive,
     ]),
+    Layer.provideMerge(ShortcutBindingsLive),
     Layer.provideMerge(ActionsLive),
   ),
 ).pipe(

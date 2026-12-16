@@ -4,11 +4,13 @@ import { appsPanel } from "./apps";
 import { daemonsPanel } from "./daemons";
 import { generalPanel } from "./general";
 import { keyboardPanel } from "./keyboard";
+import { shortcutsPanel } from "./shortcuts";
 import type { BuiltinPanelModule, BuiltinSettingsDependencies } from "./types";
 
 const BUILTIN_PANELS = [
   generalPanel,
   keyboardPanel,
+  shortcutsPanel,
   appearancePanel,
   appsPanel,
   daemonsPanel,

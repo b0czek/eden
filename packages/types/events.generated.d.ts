@@ -125,6 +125,7 @@ export interface SettingsEvents {
  * ShortcutEvents - Events for the "shortcut" namespace
  */
 export interface ShortcutEvents {
+  "shortcut/captured": { trigger: import("./index").ShortcutTrigger; };
   "shortcut/changed": { [x: string]: never; };
 }
 

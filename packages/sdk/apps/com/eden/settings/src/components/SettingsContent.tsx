@@ -8,6 +8,7 @@ import AppearanceTab from "./AppearanceTab";
 import AppsTab from "./apps";
 import DaemonsTab from "./daemons/DaemonsTab";
 import GenericPanel from "./GenericPanel";
+import ShortcutsTab from "./shortcuts/ShortcutsTab";
 
 interface SettingsContentProps {
   loading: Accessor<boolean>;
@@ -36,6 +37,8 @@ const PanelRenderer: Component<{
       return <AppsTab {...props} panel={props.panel} />;
     case "daemons":
       return <DaemonsTab {...props} panel={props.panel} />;
+    case "shortcuts":
+      return <ShortcutsTab panel={props.panel} />;
   }
 };
 

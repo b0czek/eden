@@ -929,6 +929,24 @@ export interface SettingsCommands {
  */
 export interface ShortcutCommands {
   /**
+   * Stop the caller's capture.
+   */
+  "shortcut/cancel-capture": {
+    mode: "result";
+    args: Record<string, never>;
+    response: { cancelled: boolean; };
+  };
+  /**
+   * Send the next press of a valid trigger from any source to the caller
+   * as `shortcut/captured`, instead of running its action. Reserved keys
+   * still go to the focused app.
+   */
+  "shortcut/capture": {
+    mode: "result";
+    args: Record<string, never>;
+    response: { success: true; };
+  };
+  /**
    * Unbind a trigger, including a manifest default.
    */
   "shortcut/clear": {
