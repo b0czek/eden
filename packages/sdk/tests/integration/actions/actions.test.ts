@@ -61,6 +61,8 @@ describe("action list", () => {
       }),
     );
     await install(testApp("app.plain"));
+    // The launcher does not list a hidden app, so the shell cannot open it.
+    await install(testApp("app.hidden", { hidden: true }));
 
     const viewer = await createTestCaller(eden, "app.settings", [
       "action/read",
@@ -84,6 +86,7 @@ describe("action list", () => {
       name: { en: "Mill", pl: "Frezarka" },
       icon: dataUrl(svg("mill")),
     };
+    const shell = { appId: "eden", name: "Eden" };
     expect(actions).toEqual([
       {
         id: "app.bridge/panel.reset",
@@ -108,6 +111,21 @@ describe("action list", () => {
         id: "app.mill/feed-hold",
         owner: mill,
         label: "Feed hold",
+        available: true,
+      },
+      // The shell opens each launcher app, under the app's name and icon.
+      {
+        id: "eden/open/app.mill",
+        owner: shell,
+        label: { en: "Mill", pl: "Frezarka" },
+        icon: dataUrl(svg("mill")),
+        available: true,
+      },
+      {
+        id: "eden/open/app.plain",
+        owner: shell,
+        label: "app.plain",
+        icon: DEFAULT_PACKAGE_ICON_DATA_URL,
         available: true,
       },
     ]);

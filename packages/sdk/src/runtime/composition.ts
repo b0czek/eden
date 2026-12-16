@@ -194,9 +194,10 @@ const DesktopIntegrationLive = Layer.mergeAll(
   TrayLive,
   InputSourcesLive.pipe(
     Layer.provideMerge([
-      ShortcutDispatcherLive.pipe(Layer.provideMerge(ActionsLive)),
+      ShortcutDispatcherLive,
       ShortcutResolverLive.pipe(Layer.provideMerge(ShortcutBindingsLive)),
     ]),
+    Layer.provideMerge(ActionsLive),
   ),
 ).pipe(
   Layer.provideMerge([

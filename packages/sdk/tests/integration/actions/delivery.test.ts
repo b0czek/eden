@@ -111,9 +111,9 @@ async function scenario() {
 
   /** The availability that `action/list` reports for each action. */
   const listed = async () =>
-    (await eden.execute<ActionInfo[]>("action/list", {}, displayCaller)).map(
-      ({ id, available, reason }) => ({ id, available, reason }),
-    );
+    (await eden.execute<ActionInfo[]>("action/list", {}, displayCaller))
+      .filter(({ owner }) => owner.appId !== "eden")
+      .map(({ id, available, reason }) => ({ id, available, reason }));
 
   return { eden, install, listen, toasts, dispatch, listed };
 }
@@ -301,6 +301,48 @@ describe("action delivery", () => {
         type: "warning",
         title: "Reset did not run",
         message: "app.bridge could not start.",
+      },
+    ]);
+  });
+
+  it("opens an app with its shell action, and shows the app when it runs", async () => {
+    s.install("app.mill", []);
+    const open = "eden/open/app.mill";
+    const views = eden.runtime.services.views;
+    s.dispatch(signal("pressed", open), signal("released", open));
+    await until(() => views.getViewsByAppId("app.mill").length === 1);
+    const [viewId] = views.getViewsByAppId("app.mill");
+
+    await eden.runtime.effects.run(views.hideView(viewId as number));
+    expect(views.getViewInfo(viewId as number)?.visible).toBe(false);
+    s.dispatch(signal("pressed", open), signal("released", open));
+    await until(() => views.getViewInfo(viewId as number)?.visible === true);
+    // The running app comes back. Eden does not start a second view.
+    expect(views.getViewsByAppId("app.mill")).toEqual([viewId]);
+    expect(s.toasts()).toEqual([]);
+  });
+
+  it("tells the user when a shell action cannot start its app", async () => {
+    eden.runtime.services.installedPackages.register(
+      testApp("app.mill", { backend: { entry: "backend.js" } }),
+    );
+    eden.runtime.services.permissions.registerApp("app.mill", []);
+    s.dispatch(signal("pressed", "eden/open/app.mill"));
+    await until(() => {
+      try {
+        return eden.getBackendProcess("app.mill") !== undefined;
+      } catch {
+        return false;
+      }
+    });
+    // The app's backend exits before it reports ready.
+    eden.getBackendProcess("app.mill").emit("exit", 1);
+    await until(() => s.toasts().length === 1);
+    expect(s.toasts()).toEqual([
+      {
+        type: "warning",
+        title: "app.mill did not run",
+        message: "app.mill could not start.",
       },
     ]);
   });

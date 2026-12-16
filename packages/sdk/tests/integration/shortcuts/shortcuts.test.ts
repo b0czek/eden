@@ -90,6 +90,12 @@ describe("shortcut bindings", () => {
         ],
         lostDefaults: [],
       },
+      {
+        actionId: "eden/open/app.mill",
+        broken: false,
+        bindings: [],
+        lostDefaults: [],
+      },
     ]);
     expect(resolver.press("keyboard", "Ctrl+R")).toEqual([]);
     expect(resolver.press("keyboard", "Alt+H")).toEqual([
@@ -301,7 +307,7 @@ describe("shortcut bindings", () => {
     ).rejects.toThrow("shortcut/read");
     await expect(
       eden.execute("shortcut/list", {}, reader.caller),
-    ).resolves.toHaveLength(2);
+    ).resolves.toHaveLength(3);
     for (const [command, args] of [
       ["set", { trigger: keyboard("Alt+H"), actionId: "app.mill/feed-hold" }],
       ["clear", { trigger: keyboard("Ctrl+R") }],
