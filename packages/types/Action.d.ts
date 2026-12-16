@@ -17,6 +17,8 @@ export interface ActionInfo {
   description?: string | Record<string, string>;
   /** The action icon as a data URL. */
   icon?: string;
-  /** Whether a trigger can run the action now. */
+  /** Whether a trigger can run the action now. The owner sets it while it runs. */
   available: boolean;
+  /** Why the action is unavailable, as the owner gave it. */
+  reason?: string;
 }

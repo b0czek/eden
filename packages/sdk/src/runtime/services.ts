@@ -19,6 +19,7 @@ import { GrantCatalog } from "../core/user/grant-catalog";
 import { Users } from "../core/user/service";
 import { SessionContext } from "../desktop/session/context";
 import { Sessions } from "../desktop/session/service";
+import { ShortcutDispatcher } from "../desktop/shortcuts/dispatcher";
 import { ShortcutResolver } from "../desktop/shortcuts/resolver";
 import { Views } from "../desktop/views/service";
 import { Filesystem } from "../platform/filesystem/service";
@@ -51,6 +52,7 @@ export const inspectRuntimeServices = Effect.gen(function* () {
     sessions: yield* Sessions,
     daemons: yield* Daemons,
     shortcutResolver: yield* ShortcutResolver,
+    shortcutDispatcher: yield* ShortcutDispatcher,
   };
 });
 

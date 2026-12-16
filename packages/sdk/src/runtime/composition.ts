@@ -89,6 +89,7 @@ import { registerSessionsApi } from "../desktop/session/runtime";
 import { SessionsLive } from "../desktop/session/service";
 import { registerSettingsDisplayApi } from "../desktop/settings-display/runtime";
 import { SettingsDisplayLive } from "../desktop/settings-display/service";
+import { ShortcutDispatcherLive } from "../desktop/shortcuts/dispatcher";
 import { ShortcutResolverLive } from "../desktop/shortcuts/resolver";
 import { registerShortcutsApi } from "../desktop/shortcuts/runtime";
 import { ShortcutBindingsLive } from "../desktop/shortcuts/service";
@@ -189,7 +190,7 @@ const DesktopIntegrationLive = Layer.mergeAll(
   FilePickerLive.pipe(Layer.provide(FilePickerViewsLive)),
   SettingsDisplayLive,
   TrayLive,
-  ActionsLive,
+  ShortcutDispatcherLive.pipe(Layer.provideMerge(ActionsLive)),
   ShortcutResolverLive.pipe(Layer.provideMerge(ShortcutBindingsLive)),
 ).pipe(
   Layer.provideMerge([

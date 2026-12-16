@@ -9,6 +9,9 @@
 // Command names array
 export const COMMAND_NAMES: readonly string[] = [
   "action/list",
+  "action/register",
+  "action/set-availability",
+  "action/unregister",
   "appbus/connect",
   "appbus/list",
   "appbus/list-by-app",
@@ -177,6 +180,8 @@ export const COMMAND_NAMES: readonly string[] = [
 
 // Event names array
 export const APP_EVENT_NAMES: readonly string[] = [
+  "action/pressed",
+  "action/released",
   "appearance/wallpaper-changed",
   "context-menu/closed",
   "context-menu/opened",
