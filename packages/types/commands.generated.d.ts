@@ -18,6 +18,31 @@ export interface ActionCommands {
     args: Record<string, never>;
     response: import("./index").ActionInfo[];
   };
+  /**
+   * Receive presses of one of the app's manifest actions as
+   * `action/pressed` and `action/released`.
+   */
+  "action/register": {
+    mode: "result";
+    args: { id: string; };
+    response: { success: true; };
+  };
+  /**
+   * Tell Eden whether a trigger can run one of the app's actions now.
+   */
+  "action/set-availability": {
+    mode: "result";
+    args: { id: string; available: boolean; reason?: string | undefined; };
+    response: { success: true; };
+  };
+  /**
+   * Stop receiving presses of one of the app's actions.
+   */
+  "action/unregister": {
+    mode: "result";
+    args: { id: string; };
+    response: { success: boolean; };
+  };
 }
 
 /**

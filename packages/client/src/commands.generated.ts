@@ -19,6 +19,26 @@ const actionCommands = {
    */
   ["list"]: (): Promise<CommandResult<"action/list">> =>
     invoke("action/list", {  }),
+  /**
+   * Receive presses of one of the app's manifest actions as
+   * `action/pressed` and `action/released`.
+   */
+  ["register"]: (id: CommandArgs<"action/register">["id"]): Promise<CommandResult<"action/register">> =>
+    invoke("action/register", { ["id"]: id }),
+  /**
+   * Tell Eden whether a trigger can run one of the app's actions now.
+   */
+  ["setAvailability"]: (id: CommandArgs<"action/set-availability">["id"], available: CommandArgs<"action/set-availability">["available"], options?: Pick<CommandArgs<"action/set-availability">, "reason">): Promise<CommandResult<"action/set-availability">> =>
+    invoke("action/set-availability", { ["id"]: id, ["available"]: available, ["reason"]: options?.["reason"] }),
+  /**
+   * Stop receiving presses of one of the app's actions.
+   */
+  ["unregister"]: (id: CommandArgs<"action/unregister">["id"]): Promise<CommandResult<"action/unregister">> =>
+    invoke("action/unregister", { ["id"]: id }),
+  ["subscribe"]: <E extends "pressed" | "released">(event: E, callback: (data: EventData<`action/${E}`>) => void): Promise<void> =>
+    subscribe(`action/${event}`, callback),
+  ["unsubscribe"]: <E extends "pressed" | "released">(event: E, callback: (data: EventData<`action/${E}`>) => void): void =>
+    unsubscribe(`action/${event}`, callback),
 };
 export { actionCommands as action };
 

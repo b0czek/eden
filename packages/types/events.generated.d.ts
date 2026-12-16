@@ -7,6 +7,14 @@
  */
 
 /**
+ * ActionEvents - Events for the "action" namespace
+ */
+export interface ActionEvents {
+  "action/pressed": { id: string; };
+  "action/released": { id: string; };
+}
+
+/**
  * AppearanceEvents - Events for the "appearance" namespace
  */
 export interface AppearanceEvents {
@@ -158,4 +166,4 @@ export interface VolumeEvents {
 /**
  * Global event map - merge all event namespaces
  */
-export interface AppEvents extends AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, ShortcutEvents, TrayEvents, UserEvents, ViewEvents, VolumeEvents {}
+export interface AppEvents extends ActionEvents, AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, ShortcutEvents, TrayEvents, UserEvents, ViewEvents, VolumeEvents {}
