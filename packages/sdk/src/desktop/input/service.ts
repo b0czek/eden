@@ -16,6 +16,7 @@ import {
 import { Notifications } from "../notification/service";
 import { ShortcutDispatcher } from "../shortcuts/dispatcher";
 import { ShortcutResolver } from "../shortcuts/resolver";
+import { isSourceSegment, TRIGGER_PART_LIMIT } from "../shortcuts/triggers";
 import { InputSourceRejected } from "./errors";
 
 /** Eden tells the user about an unbound key at most once in this time. */
@@ -93,11 +94,23 @@ export const InputSourcesLive = Layer.effect(
       Effect.gen(function* () {
         const { appId } = caller;
         if (!appId) return yield* reject("caller", "Only apps have sources");
+        if (!isSourceSegment(appId))
+          return yield* reject(
+            "caller",
+            `The app ID ${appId} cannot name an input source`,
+          );
         // The context exists from the start of a launch, so a starting app can register.
         const context = contexts.get(appId);
         if (!context)
           return yield* reject("not-running", `App ${appId} is not running`);
         const id = `${appId}/${input.id}`;
+        // A longer source ID registers but could never be bound.
+        if (id.length > TRIGGER_PART_LIMIT)
+          return yield* reject(
+            "source-too-long",
+            `The source ID ${id} is longer than ${TRIGGER_PART_LIMIT} characters`,
+            id,
+          );
         const keys = new Map<string, InputSourceKey>();
         for (const key of input.keys) {
           if (keys.has(key.id))

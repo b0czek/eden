@@ -336,6 +336,9 @@ describe("bundler module", () => {
       expect(
         bundler.validateManifestObject({ ...manifest, id: "eden" }).errors,
       ).toEqual(['The app ID "eden" is reserved for shell actions']);
+      expect(
+        bundler.validateManifestObject({ ...manifest, id: "keyboard" }).errors,
+      ).toEqual(['The app ID "keyboard" is reserved for the keyboard source']);
     });
 
     it("accepts legacy apps and valid DLC manifests", () => {

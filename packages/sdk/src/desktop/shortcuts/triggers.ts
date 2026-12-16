@@ -5,8 +5,15 @@ import { ShortcutTriggerInvalid } from "./errors";
 /** The source ID of Eden's built-in keyboard source. */
 export const KEYBOARD_SOURCE = "keyboard";
 
+/** The longest trigger source and the longest trigger key, in characters. */
+export const TRIGGER_PART_LIMIT = 64;
+
 /** One segment of a source ID, in app ID characters. */
 const SEGMENT = "[a-z0-9]+(?:[.-][a-z0-9]+)*";
+
+/** Whether text can be one segment of an external source ID. */
+export const isSourceSegment = (text: string) =>
+  new RegExp(`^${SEGMENT}$`).test(text);
 
 /** `keyboard`, or an external source as `<appId>/<id>`. */
 export const SOURCE_ID = new RegExp(

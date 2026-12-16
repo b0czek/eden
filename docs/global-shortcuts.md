@@ -36,7 +36,7 @@ An app declares its actions in `manifest.json`:
 | `whenStopped` | Optional. `"launch"` or `"fail"` (default). |
 
 The full action ID is `<appId>/<id>`.
-Shell actions use the reserved owner `eden`, so no app can have the ID `eden`.
+Shell actions use the reserved owner `eden`, so no app can have the ID `eden`. The ID `keyboard` is reserved for the keyboard source.
 Every action comes from a manifest. There are no runtime-only actions.
 
 ## List actions
@@ -156,7 +156,9 @@ An app with the `input/source` permission can feed keys from a device, such as a
 Eden knows only the IDs and labels that the app gives. It does not know the device.
 
 `input/register-source` takes `{ id, label, keys }` and returns `{ source }`, the full source ID `<appId>/<id>`.
-The source `id` uses the characters of an action ID, at most 64.
+The source `id` uses the characters of an action ID.
+The full source ID `<appId>/<id>` is at most 64 characters, like every trigger source. Eden refuses a longer one.
+Eden also refuses an app whose ID cannot be a source ID segment.
 Each key has:
 
 | Field | Rule |

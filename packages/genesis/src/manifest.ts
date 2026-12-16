@@ -167,6 +167,9 @@ export function validateAppManifestObject(manifest: AppManifest): {
   if (manifest.id === "eden") {
     errors.push('The app ID "eden" is reserved for shell actions');
   }
+  if (manifest.id === "keyboard") {
+    errors.push('The app ID "keyboard" is reserved for the keyboard source');
+  }
   if (manifest.backend && !manifest.backend.entry) {
     errors.push("Missing required field: backend.entry");
   }

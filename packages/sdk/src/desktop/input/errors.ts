@@ -6,6 +6,7 @@ export class InputSourceRejected extends Data.TaggedError(
 )<{
   reason:
     | "caller"
+    | "source-too-long"
     | "not-running"
     | "duplicate-key"
     | "unknown-source"

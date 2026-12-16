@@ -4,10 +4,11 @@ import { command, defineController } from "../../core/controllers/controller";
 import type { Event } from "../../core/events/event";
 import type { InputSources } from "../input/service";
 import type { ShortcutBindings } from "./service";
+import { TRIGGER_PART_LIMIT } from "./triggers";
 
 const trigger = v.object({
-  source: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
-  key: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  source: v.pipe(v.string(), v.minLength(1), v.maxLength(TRIGGER_PART_LIMIT)),
+  key: v.pipe(v.string(), v.minLength(1), v.maxLength(TRIGGER_PART_LIMIT)),
 });
 
 export function createShortcutController(

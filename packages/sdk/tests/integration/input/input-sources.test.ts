@@ -161,6 +161,27 @@ describe("external input sources", () => {
     ]);
   });
 
+  it("refuses a source that no trigger could name", async () => {
+    // 9 + 1 + 55 characters: one more than a trigger source can hold.
+    const long = "p".repeat(55);
+    await expect(
+      s.bridge.run("input/register-source", {
+        id: long,
+        label: "Long",
+        keys: keys("a"),
+      }),
+    ).rejects.toThrow("longer than 64 characters");
+    // "app..odd" is a valid manifest ID, but not a source ID segment.
+    const odd = await s.launch("app..odd", ["input/source"]);
+    await expect(
+      odd.run("input/register-source", {
+        id: "panel",
+        label: "Odd",
+        keys: keys("a"),
+      }),
+    ).rejects.toThrow("cannot name an input source");
+  });
+
   it("accepts an icon only as SVG path data", async () => {
     const register = (iconPath: string) =>
       s.bridge.run("input/register-source", {
