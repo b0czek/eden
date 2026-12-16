@@ -216,16 +216,17 @@ function createElectronProcessMetrics(): ProcessMetricsPort {
 function createElectronKeyboardInput(): KeyboardInputPort {
   return {
     listen(listener) {
-      const attached = new Map<
-        WebContents,
-        (event: Electron.Event, input: Electron.Input) => void
-      >();
+      const attached = new Map<WebContents, () => void>();
+      /** Physical keys whose press each contents gave to Eden. */
+      const held = new Map<WebContents, Set<string>>();
+      let focused: WebContents | undefined;
       const attach = (contents: WebContents) => {
         if (attached.has(contents)) return;
         const onInput = (event: Electron.Event, input: Electron.Input) => {
           if (input.type !== "keyDown" && input.type !== "keyUp") return;
+          const down = input.type === "keyDown";
           const consumed = listener.key({
-            type: input.type === "keyDown" ? "down" : "up",
+            type: down ? "down" : "up",
             code: input.code,
             ctrl: input.control,
             alt: input.alt,
@@ -234,24 +235,54 @@ function createElectronKeyboardInput(): KeyboardInputPort {
             repeat: input.isAutoRepeat,
           });
           if (consumed) event.preventDefault();
+          if (down && consumed) {
+            const codes = held.get(contents) ?? new Set();
+            codes.add(input.code);
+            held.set(contents, codes);
+          } else if (!down)
+            for (const codes of held.values()) codes.delete(input.code);
         };
-        attached.set(contents, onInput);
+        const onFocus = () => {
+          focused = contents;
+        };
+        // A closed view gets no blur, and the key-up of its held keys goes nowhere.
+        const onDestroyed = () => {
+          const holding = (held.get(contents)?.size ?? 0) > 0;
+          const hadFocus = focused === contents;
+          detach();
+          if (holding || hadFocus) {
+            for (const codes of held.values()) codes.clear();
+            listener.focusLost();
+          }
+        };
+        const detach = () => {
+          attached.delete(contents);
+          held.delete(contents);
+          if (focused === contents) focused = undefined;
+          if (contents.isDestroyed()) return;
+          contents.removeListener("before-input-event", onInput);
+          contents.removeListener("focus", onFocus);
+          contents.removeListener("destroyed", onDestroyed);
+        };
+        attached.set(contents, detach);
         contents.on("before-input-event", onInput);
-        contents.once("destroyed", () => attached.delete(contents));
+        contents.on("focus", onFocus);
+        contents.once("destroyed", onDestroyed);
+        if (contents.isFocused()) focused = contents;
       };
       const onCreated = (_event: Electron.Event, contents: WebContents) =>
         attach(contents);
-      const onBlur = () => listener.focusLost();
+      const onBlur = () => {
+        for (const codes of held.values()) codes.clear();
+        listener.focusLost();
+      };
       for (const contents of webContents.getAllWebContents()) attach(contents);
       app.on("web-contents-created", onCreated);
       app.on("browser-window-blur", onBlur);
       return () => {
         app.removeListener("web-contents-created", onCreated);
         app.removeListener("browser-window-blur", onBlur);
-        for (const [contents, onInput] of attached)
-          if (!contents.isDestroyed())
-            contents.removeListener("before-input-event", onInput);
-        attached.clear();
+        for (const detach of [...attached.values()]) detach();
       };
     },
   };

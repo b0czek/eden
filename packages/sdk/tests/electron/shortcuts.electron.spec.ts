@@ -67,3 +67,76 @@ test.describe
         .toEqual(["keydown F8", "keyup F8"]);
     });
   });
+
+type ResolverGlobal = typeof globalThis & {
+  __edenIntegration: {
+    runtime: {
+      services: {
+        shortcutResolver: { press(source: string, key: string): unknown };
+      };
+    };
+  };
+};
+
+test.describe
+  .serial("held shortcut keys through Electron", () => {
+    const getHost = useElectronHost({
+      fixtures: ["integration"],
+      launchFixture: true,
+    });
+
+    test("releases a held key when the view that took it closes", async () => {
+      const host = getHost();
+      await host.electronApp?.evaluate(
+        (_electron, appId) =>
+          (globalThis as IntegrationGlobal).__edenIntegration.execute(
+            "shortcut/set",
+            {
+              trigger: { source: "keyboard", key: "Ctrl+F9" },
+              actionId: `eden/open/${appId}`,
+            },
+          ),
+        APP_ID,
+      );
+      await host.electronApp?.evaluate(({ webContents }, appId) => {
+        const contents = webContents
+          .getAllWebContents()
+          .find((candidate) => candidate.getURL().includes(appId));
+        if (!contents) throw new Error("Integration app view not found");
+        contents.focus();
+        contents.sendInputEvent({
+          type: "keyDown",
+          keyCode: "F9",
+          modifiers: ["control"],
+        });
+      }, APP_ID);
+      await host.electronApp?.evaluate(
+        (_electron, appId) =>
+          (globalThis as IntegrationGlobal).__edenIntegration.execute(
+            "process/stop",
+            { appId },
+          ),
+        APP_ID,
+      );
+
+      // A key that is still held is released before its next press.
+      await expect
+        .poll(() =>
+          host.electronApp?.evaluate(() =>
+            (
+              globalThis as ResolverGlobal
+            ).__edenIntegration.runtime.services.shortcutResolver.press(
+              "keyboard",
+              "Ctrl+F9",
+            ),
+          ),
+        )
+        .toEqual([
+          {
+            type: "pressed",
+            actionId: "eden/open/com.eden.integration.fixture",
+            trigger: { source: "keyboard", key: "Ctrl+F9" },
+          },
+        ]);
+    });
+  });

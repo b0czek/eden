@@ -98,4 +98,10 @@ describe("keyboard source", () => {
     expect(s.keyboard.key("up", "KeyR", ctrl)).toBe(false);
     expect(s.actionEvents()).toHaveLength(2);
   });
+
+  it("passes bound keys to the page while no user is signed in", async () => {
+    await eden.runtime.effects.run(eden.runtime.sessions.logout());
+    expect(s.keyboard.key("down", "KeyR", ctrl)).toBe(false);
+    expect(s.keyboard.key("up", "KeyR", ctrl)).toBe(false);
+  });
 });

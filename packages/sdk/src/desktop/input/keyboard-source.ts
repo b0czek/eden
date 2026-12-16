@@ -2,6 +2,7 @@ import { keyboardKeyFromCode } from "@edenapp/genesis";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { KeyboardInputPort } from "../../platform/ports/types";
+import { SessionContext } from "../session/context";
 import { ShortcutDispatcher } from "../shortcuts/dispatcher";
 import { ShortcutResolver } from "../shortcuts/resolver";
 import { KEYBOARD_SOURCE } from "../shortcuts/triggers";
@@ -16,6 +17,7 @@ export const KeyboardSourceLive = Layer.effectDiscard(
     const port = yield* KeyboardInputPort;
     const resolver = yield* ShortcutResolver;
     const dispatcher = yield* ShortcutDispatcher;
+    const session = yield* SessionContext;
     /** Physical keys that pressed an action: DOM code → canonical key. */
     const down = new Map<string, string>();
 
@@ -31,6 +33,8 @@ export const KeyboardSourceLive = Layer.effectDiscard(
           return true;
         }
         if (input.repeat) return held !== undefined;
+        // With no user session, no action can run, so the key goes to the page.
+        if (!session.getCurrentUser()) return false;
         const key = keyboardKeyFromCode(input.code, input);
         if (key === undefined) return false;
         // A key that is down again without a release ends its earlier press.

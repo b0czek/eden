@@ -175,7 +175,8 @@ Eden names a key by its physical position, so the keyboard layout does not chang
 `Shift+1` stays `Shift+1`.
 The release of a key goes to the action that its press ran, also when the user lets go of a modifier first.
 Eden ignores keyboard auto-repeat.
-When Eden loses keyboard focus, it releases the held keys.
+When Eden loses keyboard focus, or the view that took a held key closes, it releases the held keys.
+While no user is signed in, every key goes to the page.
 
 ## External input sources
 
