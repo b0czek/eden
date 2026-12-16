@@ -110,3 +110,51 @@ export function isReservedKeyboardKey(
     PRINTABLE.test(name) || NAVIGATION.includes(name) || ARROWS.includes(name)
   );
 }
+
+const CODE_NAMES: Record<string, string> = {
+  Minus: "-",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Backquote: "`",
+  NumpadEnter: "Enter",
+  NumpadSubtract: "-",
+  NumpadDecimal: ".",
+  NumpadDivide: "/",
+};
+
+/** The modifiers held during a key event. */
+export interface KeyboardModifiers {
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+  meta: boolean;
+}
+
+/**
+ * Return the canonical key of a physical key event, from the DOM `code`
+ * value and the held modifiers, or undefined for a modifier or another key
+ * that the key syntax has no name for. The `code` value does not depend on
+ * the keyboard layout, so `Shift+1` stays `Shift+1`.
+ */
+export function keyboardKeyFromCode(
+  code: string,
+  modifiers: KeyboardModifiers,
+): string | undefined {
+  const match = /^(?:Key([A-Z])|Digit([0-9])|Numpad([0-9]))$/.exec(code);
+  const name = match
+    ? (match[1] ?? match[2] ?? match[3])
+    : (CODE_NAMES[code] ?? (/^[A-Z][A-Za-z0-9]+$/.test(code) ? code : ""));
+  if (!name) return undefined;
+  const held = MODIFIERS.filter(
+    (modifier) =>
+      modifiers[modifier.toLowerCase() as keyof KeyboardModifiers] === true,
+  );
+  return normalizeKeyboardKey([...held, name].join("+"));
+}

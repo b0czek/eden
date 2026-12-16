@@ -3,7 +3,6 @@ import { pathToFileURL } from "node:url";
 import {
   app,
   BrowserWindow,
-  globalShortcut,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
   ipcMain,
@@ -14,6 +13,7 @@ import {
   screen,
   session,
   utilityProcess,
+  type WebContents,
   WebContentsView,
   webContents,
 } from "electron";
@@ -25,6 +25,7 @@ import type {
   Bounds,
   DisplayPort,
   EdenPlatform,
+  KeyboardInputPort,
   PlatformMessagePort,
   PlatformProtocolResponse,
   PlatformUtilityProcess,
@@ -37,7 +38,6 @@ import type {
   RendererIpcEvent,
   RendererIpcPort,
   ResourceProtocolPort,
-  ShortcutPort,
   ThemeStatePort,
   UtilityProcessPort,
   WindowingPort,
@@ -213,16 +213,46 @@ function createElectronProcessMetrics(): ProcessMetricsPort {
   };
 }
 
-function createElectronShortcuts(): ShortcutPort {
+function createElectronKeyboardInput(): KeyboardInputPort {
   return {
-    register(accelerator: string, callback: () => void): boolean {
-      return globalShortcut.register(accelerator, callback);
-    },
-    unregister(accelerator: string): void {
-      globalShortcut.unregister(accelerator);
-    },
-    unregisterAll(): void {
-      globalShortcut.unregisterAll();
+    listen(listener) {
+      const attached = new Map<
+        WebContents,
+        (event: Electron.Event, input: Electron.Input) => void
+      >();
+      const attach = (contents: WebContents) => {
+        if (attached.has(contents)) return;
+        const onInput = (event: Electron.Event, input: Electron.Input) => {
+          if (input.type !== "keyDown" && input.type !== "keyUp") return;
+          const consumed = listener.key({
+            type: input.type === "keyDown" ? "down" : "up",
+            code: input.code,
+            ctrl: input.control,
+            alt: input.alt,
+            shift: input.shift,
+            meta: input.meta,
+            repeat: input.isAutoRepeat,
+          });
+          if (consumed) event.preventDefault();
+        };
+        attached.set(contents, onInput);
+        contents.on("before-input-event", onInput);
+        contents.once("destroyed", () => attached.delete(contents));
+      };
+      const onCreated = (_event: Electron.Event, contents: WebContents) =>
+        attach(contents);
+      const onBlur = () => listener.focusLost();
+      for (const contents of webContents.getAllWebContents()) attach(contents);
+      app.on("web-contents-created", onCreated);
+      app.on("browser-window-blur", onBlur);
+      return () => {
+        app.removeListener("web-contents-created", onCreated);
+        app.removeListener("browser-window-blur", onBlur);
+        for (const [contents, onInput] of attached)
+          if (!contents.isDestroyed())
+            contents.removeListener("before-input-event", onInput);
+        attached.clear();
+      };
     },
   };
 }
@@ -362,7 +392,7 @@ export function createElectronPlatform(): EdenPlatform {
     appChannels: createElectronAppChannels(),
     display: createElectronDisplay(),
     processMetrics: createElectronProcessMetrics(),
-    shortcuts: createElectronShortcuts(),
+    keyboardInput: createElectronKeyboardInput(),
     theme: createElectronThemeState(),
     resources: createElectronResourceProtocols(),
   };
