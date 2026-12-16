@@ -1,6 +1,8 @@
 import * as eden from "@edenapp/client";
 import type {
   SettingsPanelShortcutsSnapshot,
+  ShortcutCaptureEndReason,
+  ShortcutCaptureResult,
   ShortcutTrigger,
 } from "@edenapp/types";
 import {
@@ -47,6 +49,8 @@ function ShortcutsEditor() {
   const [loadFailure, setLoadFailure] = createSignal<Failure>();
   const [editFailure, setEditFailure] = createSignal<Failure>();
   const [capturing, setCapturing] = createSignal<string>();
+  const [captureEnded, setCaptureEnded] =
+    createSignal<ShortcutCaptureEndReason>();
   const [busy, setBusy] = createSignal(false);
   let disposed = false;
   let generation = 0;
@@ -99,6 +103,7 @@ function ShortcutsEditor() {
   /** Run one edit. Its failure stays on screen until the next edit. */
   async function edit(work: () => Promise<void>) {
     setEditFailure(undefined);
+    setCaptureEnded(undefined);
     setBusy(true);
     try {
       await work();
@@ -131,12 +136,29 @@ function ShortcutsEditor() {
         await eden.shortcut.set(result.trigger, actionId, { replace: true });
     });
 
+  /** The capture that Eden runs for this panel, as Eden named it. */
+  let captureId: string | undefined;
+  /** Results that came before the capture command answered. */
+  let early: ShortcutCaptureResult[] = [];
+  let starting = false;
+
   async function startCapture(actionId: string) {
     setEditFailure(undefined);
+    setCaptureEnded(undefined);
     setCapturing(actionId);
+    captureId = undefined;
+    early = [];
+    starting = true;
     try {
-      await eden.shortcut.capture();
+      const started = await eden.shortcut.capture();
+      starting = false;
+      if (disposed || capturing() !== actionId) return;
+      captureId = started.captureId;
+      const waiting = early;
+      early = [];
+      for (const result of waiting) onCaptured(result);
     } catch (error) {
+      starting = false;
       if (disposed || capturing() !== actionId) return;
       setCapturing(undefined);
       setEditFailure({
@@ -149,6 +171,7 @@ function ShortcutsEditor() {
   function cancelCapture() {
     if (capturing() === undefined) return;
     setCapturing(undefined);
+    captureId = undefined;
     void eden.shortcut.cancelCapture().catch((error) => {
       if (!disposed)
         setEditFailure({
@@ -158,12 +181,20 @@ function ShortcutsEditor() {
     });
   }
 
-  const onCaptured = ({ trigger }: { trigger: ShortcutTrigger }) => {
+  /** Eden ends every capture with a press or with the reason it stopped. */
+  function onCaptured(result: ShortcutCaptureResult) {
+    if (starting) {
+      early.push(result);
+      return;
+    }
     const actionId = capturing();
-    if (actionId === undefined) return;
+    if (actionId === undefined || result.captureId !== captureId) return;
+    captureId = undefined;
     setCapturing(undefined);
-    void bind(trigger, actionId);
-  };
+    if ("cancelled" in result) setCaptureEnded(result.reason);
+    else void bind(result.trigger, actionId);
+  }
+
   const onChanged = () => void load();
   // Escape is reserved, so it reaches the panel and cancels a capture.
   const onKeyDown = (event: KeyboardEvent) => {
@@ -208,6 +239,13 @@ function ShortcutsEditor() {
         )}
       </Show>
       <Show when={editFailure()}>{(failure) => FailureNotice(failure())}</Show>
+      <Show when={captureEnded()}>
+        {(reason) => (
+          <div class="eden-notice shortcut-capture-ended" role="status">
+            {t(`settings.shortcuts.captureEnded.${reason()}`)}
+          </div>
+        )}
+      </Show>
       <Show
         when={data()}
         fallback={

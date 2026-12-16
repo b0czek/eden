@@ -567,9 +567,11 @@ const shortcutCommands = {
   ["cancelCapture"]: (): Promise<CommandResult<"shortcut/cancel-capture">> =>
     invoke("shortcut/cancel-capture", {  }),
   /**
-   * Send the next press of a valid trigger from any source to the caller
-   * as `shortcut/captured`, instead of running its action. Reserved keys
-   * still go to the focused app.
+   * Send the next press of a valid trigger from any source to the caller's
+   * view as `shortcut/captured`, instead of running its action. Reserved
+   * keys still go to the focused app. The capture ends with a cancelled
+   * `shortcut/captured` when the view loses focus, is hidden or closes, or
+   * when another capture replaces it.
    */
   ["capture"]: (): Promise<CommandResult<"shortcut/capture">> =>
     invoke("shortcut/capture", {  }),

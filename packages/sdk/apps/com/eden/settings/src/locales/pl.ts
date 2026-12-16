@@ -104,6 +104,12 @@ export const pl = {
       loadFailed: "Nie można wczytać skrótów",
       editFailed: "Skrót nie został zmieniony",
       captureFailed: "Nie można nasłuchiwać klawisza",
+      captureEnded: {
+        replaced: "Nasłuchiwanie zatrzymane: rozpoczęto inne przechwytywanie.",
+        "focus-lost": "Nasłuchiwanie zatrzymane, bo Ustawienia straciły fokus.",
+        hidden: "Nasłuchiwanie zatrzymane, bo Ustawienia zostały ukryte.",
+        closed: "Nasłuchiwanie zatrzymane, bo okno zostało zamknięte.",
+      },
       conflictTitle: "Zastąpić skrót?",
       conflictMessage:
         "{key} uruchamia {action}. Użyć go zamiast tego dla {target}?",

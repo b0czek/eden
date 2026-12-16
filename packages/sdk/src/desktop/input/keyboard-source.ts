@@ -42,15 +42,15 @@ export const KeyboardSourceLive = Layer.effectDiscard(
         if (!session.getCurrentUser()) return false;
         const key = keyboardKeyFromCode(input.code, input);
         if (key === undefined) return false;
+        // A key that is down again without a release ends its earlier press
+        // first, also when a capture takes the new press.
+        if (held !== undefined) {
+          down.delete(input.code);
+          dispatcher.dispatch(resolver.release(KEYBOARD_SOURCE, held));
+        }
         if (capture.offer({ source: KEYBOARD_SOURCE, key })) {
           captured.add(input.code);
           return true;
-        }
-        // A key that is down again without a release ends its earlier press.
-        if (held !== undefined) {
-          down.delete(input.code);
-          if (held !== key)
-            dispatcher.dispatch(resolver.release(KEYBOARD_SOURCE, held));
         }
         const signals = resolver.press(KEYBOARD_SOURCE, key);
         dispatcher.dispatch(signals);

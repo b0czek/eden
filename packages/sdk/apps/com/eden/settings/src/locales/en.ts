@@ -104,6 +104,12 @@ export const en = {
       loadFailed: "Unable to load shortcuts",
       editFailed: "The shortcut was not changed",
       captureFailed: "Unable to listen for a key",
+      captureEnded: {
+        replaced: "Listening stopped: another capture started.",
+        "focus-lost": "Listening stopped because Settings lost focus.",
+        hidden: "Listening stopped because Settings was hidden.",
+        closed: "Listening stopped because the window closed.",
+      },
       conflictTitle: "Replace shortcut?",
       conflictMessage: "{key} runs {action}. Use it for {target} instead?",
       replace: "Replace",

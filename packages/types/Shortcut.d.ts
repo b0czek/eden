@@ -47,3 +47,15 @@ export type ShortcutSetResult =
   | { status: "bound"; trigger: ShortcutTrigger }
   /** The trigger runs another action. Set `replace` to move it. */
   | { status: "conflict"; trigger: ShortcutTrigger; actionId: string };
+
+/** Why Eden ended a capture before it took a press. */
+export type ShortcutCaptureEndReason =
+  | "replaced"
+  | "focus-lost"
+  | "hidden"
+  | "closed";
+
+/** The end of a capture: the press it took, or why it ended without one. */
+export type ShortcutCaptureResult =
+  | { captureId: string; trigger: ShortcutTrigger }
+  | { captureId: string; cancelled: true; reason: ShortcutCaptureEndReason };

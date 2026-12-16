@@ -937,14 +937,16 @@ export interface ShortcutCommands {
     response: { cancelled: boolean; };
   };
   /**
-   * Send the next press of a valid trigger from any source to the caller
-   * as `shortcut/captured`, instead of running its action. Reserved keys
-   * still go to the focused app.
+   * Send the next press of a valid trigger from any source to the caller's
+   * view as `shortcut/captured`, instead of running its action. Reserved
+   * keys still go to the focused app. The capture ends with a cancelled
+   * `shortcut/captured` when the view loses focus, is hidden or closes, or
+   * when another capture replaces it.
    */
   "shortcut/capture": {
     mode: "result";
     args: Record<string, never>;
-    response: { success: true; };
+    response: { captureId: string; };
   };
   /**
    * Unbind a trigger, including a manifest default.
