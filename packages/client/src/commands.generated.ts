@@ -362,6 +362,21 @@ const i18nCommands = {
 };
 export { i18nCommands as i18n };
 
+const inputCommands = {
+  /**
+   * Start an input source, or replace all keys of the app's source with
+   * the same ID. Keys held on the earlier key set are released.
+   */
+  ["registerSource"]: (id: CommandArgs<"input/register-source">["id"], label: CommandArgs<"input/register-source">["label"], keys: CommandArgs<"input/register-source">["keys"]): Promise<CommandResult<"input/register-source">> =>
+    invoke("input/register-source", { ["id"]: id, ["label"]: label, ["keys"]: keys }),
+  /**
+   * Report a press or release of a key of the app's source.
+   */
+  ["report"]: (source: CommandArgs<"input/report">["source"], key: CommandArgs<"input/report">["key"], edge: CommandArgs<"input/report">["edge"]): Promise<CommandResult<"input/report">> =>
+    invoke("input/report", { ["source"]: source, ["key"]: key, ["edge"]: edge }),
+};
+export { inputCommands as input };
+
 const notificationCommands = {
   /**
    * Report a notification action click from the toaster.
@@ -553,6 +568,7 @@ const shortcutCommands = {
     invoke("shortcut/clear", { ["trigger"]: trigger }),
   /**
    * List the effective bindings of every action, including broken ones.
+   * A binding to an external source that is not online is marked offline.
    */
   ["list"]: (): Promise<CommandResult<"shortcut/list">> =>
     invoke("shortcut/list", {  }),
@@ -567,6 +583,11 @@ const shortcutCommands = {
    */
   ["set"]: (trigger: CommandArgs<"shortcut/set">["trigger"], actionId: CommandArgs<"shortcut/set">["actionId"], options?: Pick<CommandArgs<"shortcut/set">, "replace">): Promise<CommandResult<"shortcut/set">> =>
     invoke("shortcut/set", { ["trigger"]: trigger, ["actionId"]: actionId, ["replace"]: options?.["replace"] }),
+  /**
+   * List the external input sources and their keys, online or not.
+   */
+  ["sources"]: (): Promise<CommandResult<"shortcut/sources">> =>
+    invoke("shortcut/sources", {  }),
   ["subscribe"]: <E extends "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): Promise<void> =>
     subscribe(`shortcut/${event}`, callback),
   ["unsubscribe"]: <E extends "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): void =>
