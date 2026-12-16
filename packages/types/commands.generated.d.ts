@@ -601,6 +601,29 @@ export interface I18nCommands {
 }
 
 /**
+ * InputCommands - Commands for the "input" namespace
+ */
+export interface InputCommands {
+  /**
+   * Start an input source, or replace all keys of the app's source with
+   * the same ID. Keys held on the earlier key set are released.
+   */
+  "input/register-source": {
+    mode: "result";
+    args: { id: string; label: string; keys: { id: string; label: string; iconPath?: string | undefined; rect?: { x: number; y: number; w: number; h: number; } | undefined; }[]; };
+    response: { source: string; };
+  };
+  /**
+   * Report a press or release of a key of the app's source.
+   */
+  "input/report": {
+    mode: "result";
+    args: { source: string; key: string; edge: "press" | "release"; };
+    response: { success: true; };
+  };
+}
+
+/**
  * NotificationCommands - Commands for the "notification" namespace
  */
 export interface NotificationCommands {
@@ -915,11 +938,12 @@ export interface ShortcutCommands {
   };
   /**
    * List the effective bindings of every action, including broken ones.
+   * A binding to an external source that is not online is marked offline.
    */
   "shortcut/list": {
     mode: "result";
     args: Record<string, never>;
-    response: import("./index").ShortcutActionBindings[];
+    response: { bindings: import("./index").ShortcutBinding[]; actionId: string; broken: boolean; lostDefaults: import("./index").ShortcutLostDefault[]; }[];
   };
   /**
    * Remove the machine override of a trigger, so its default applies.
@@ -937,6 +961,14 @@ export interface ShortcutCommands {
     mode: "result";
     args: { trigger: { source: string; key: string; }; actionId: string; replace?: boolean | undefined; };
     response: { status: "bound"; trigger: import("./index").ShortcutTrigger; } | { status: "conflict"; trigger: import("./index").ShortcutTrigger; actionId: string; };
+  };
+  /**
+   * List the external input sources and their keys, online or not.
+   */
+  "shortcut/sources": {
+    mode: "result";
+    args: Record<string, never>;
+    response: import("./index").InputSource[];
   };
 }
 
@@ -1221,4 +1253,4 @@ export interface VolumeCommands {
 /**
  * Global command map - merge all command namespaces
  */
-export interface CommandMap extends ActionCommands, AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, ShortcutCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}
+export interface CommandMap extends ActionCommands, AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, InputCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, ShortcutCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}

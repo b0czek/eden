@@ -1,6 +1,8 @@
 import * as Effect from "effect/Effect";
 import * as v from "valibot";
 import { command, defineController } from "../../core/controllers/controller";
+import type { Event } from "../../core/events/event";
+import type { InputSources } from "../input/service";
 import type { ShortcutBindings } from "./service";
 
 const trigger = v.object({
@@ -8,13 +10,35 @@ const trigger = v.object({
   key: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
 });
 
-export function createShortcutController(bindings: ShortcutBindings) {
+export function createShortcutController(
+  bindings: ShortcutBindings,
+  sources: InputSources,
+  changed: Event<Record<string, never>>,
+) {
   return defineController("shortcut", {
     commands: {
-      /** List the effective bindings of every action, including broken ones. */
+      /**
+       * List the effective bindings of every action, including broken ones.
+       * A binding to an external source that is not online is marked offline.
+       */
       list: command({
         permission: "read",
-        handle: () => bindings.list(),
+        handle: () =>
+          Effect.map(bindings.list(), (entries) =>
+            entries.map((entry) => ({
+              ...entry,
+              bindings: entry.bindings.map((binding) =>
+                sources.isOnline(binding.trigger.source)
+                  ? binding
+                  : { ...binding, offline: true as const },
+              ),
+            })),
+          ),
+      }),
+      /** List the external input sources and their keys, online or not. */
+      sources: command({
+        permission: "read",
+        handle: () => sources.list(),
       }),
       /**
        * Bind a trigger to an action. If the trigger runs another action,
@@ -45,6 +69,6 @@ export function createShortcutController(bindings: ShortcutBindings) {
           Effect.map(bindings.reset(trigger), (reset) => ({ reset })),
       }),
     },
-    events: { changed: bindings.changed },
+    events: { changed },
   });
 }

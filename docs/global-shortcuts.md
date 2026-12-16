@@ -8,7 +8,7 @@ and the machine binds triggers to them.
 Shortcuts inside one app are not part of this system.
 An app keeps its own DOM key handlers for them.
 
-The manifest declaration, `action/list`, action handlers and delivery, bindings, and the `shortcut/*` commands are available now.
+The manifest declaration, `action/list`, action handlers and delivery, bindings, the `shortcut/*` commands, and external input sources are available now.
 The sections marked **Planned** describe decided behavior that is not built yet.
 
 ## Declare actions
@@ -120,7 +120,7 @@ A default in the consumer's list does not apply, and the list reports it as `res
 
 A trigger is `{ source, key }`: one key from one input source.
 The built-in keyboard source is `keyboard`. Its keys use the [key syntax](#keyboard-keys).
-Keys of other sources are opaque to Eden.
+An [external source](#external-input-sources) has the ID `<appId>/<id>`. Its keys are opaque to Eden.
 Bindings are global and per machine.
 Eden stores only overrides, as `trigger → actionId | null`, over manifest `defaultKeys`.
 `null` removes a default.
@@ -137,6 +137,8 @@ The other app's default stays unbound until the first app stops declaring it.
 | `lostDefaults` | Each default key that does not run the action, with `reason` `"taken"`, `"overridden"`, or `"reserved"`, and `boundTo` when another action has it. |
 | `broken` | `true` when an override names an action that no installed app declares. Broken entries come last. |
 
+A binding has `offline: true` when its external source is not online.
+
 These commands need `shortcut/manage`:
 
 | Command | Effect |
@@ -146,7 +148,37 @@ These commands need `shortcut/manage`:
 | `shortcut/reset` | Removes the override of `trigger`, so its default applies again. |
 
 Eden refuses a malformed trigger, a reserved keyboard key, and an action that no installed app declares.
-`shortcut/changed` tells apps with `shortcut/read` that bindings changed. Call `shortcut/list` again.
+`shortcut/changed` tells apps with `shortcut/read` that bindings or sources changed. Call `shortcut/list` and `shortcut/sources` again.
+
+## External input sources
+
+An app with the `input/source` permission can feed keys from a device, such as an operator panel, into the bindings.
+Eden knows only the IDs and labels that the app gives. It does not know the device.
+
+`input/register-source` takes `{ id, label, keys }` and returns `{ source }`, the full source ID `<appId>/<id>`.
+The source `id` uses the characters of an action ID, at most 64.
+Each key has:
+
+| Field | Rule |
+| --- | --- |
+| `id` | Required. Unique in the source, at most 64 characters, with no space at the start or end. It is the trigger `key`. |
+| `label` | Required. The name that the user sees, at most 120 characters. |
+| `iconPath` | Optional. SVG path data in a 24 × 24 box, at most 4096 characters. It starts with a move command and has no markup. |
+| `rect` | Optional. `{ x, y, w, h }`, the place of the key on the device in key units. `w` and `h` are more than 0. |
+
+A source can have at most 512 keys. Registering the same `id` again replaces the full key set.
+The app's runtime context must exist, so an app can register while it starts.
+
+`input/report` takes `{ source, key, edge }`, where `edge` is `"press"` or `"release"`.
+Eden accepts it only from the app that registered the source, only while the source is online, and only for a registered key.
+When the key has no binding, Eden shows an info toast that names the source and the key.
+It shows this toast at most once in 10 seconds for each key.
+
+When the app's runtime context ends, the source goes offline and Eden releases its held keys.
+Its bindings stay. The source comes online again when the app registers it again.
+
+`shortcut/sources` needs `shortcut/read`. It returns each source that registered since Eden started, ordered by ID,
+with `id`, `appId`, `label`, `keys`, and `online`.
 
 ## Release pairing
 
@@ -159,8 +191,6 @@ and when a second press arrives for a key that is already down.
 **Keyboard input.** Eden consumes only keys that have a binding. Other keys go to the focused app.
 Eden makes a release when it loses keyboard focus, and it ignores keyboard auto-repeat.
 
-**Unbound external keys.** Eden shows a toast for a key from an external source that runs no action.
-
 ## Planned steps
 
 | Step | Adds | Needs |
@@ -170,7 +200,7 @@ Eden makes a release when it loses keyboard focus, and it ignores keyboard auto-
 | E3 | Shell actions: `eden/open/<appId>` for launcher apps, `eden/app.next` and `eden/app.previous` in most-recently-used order | E2 |
 | E4 | Binding storage and resolver, release pairing, conflicts, `shortcut/list`, `set`, `clear`, `reset`, and `changed` (available) | E1 |
 | E5 | Built-in keyboard source | E4 |
-| E6 | External input sources through `input/registerSource` and `input/report` | E4 |
+| E6 | External input sources through `input/register-source` and `input/report` (available) | E4 |
 | E7 | Settings Shortcuts panel with press-to-bind capture | E4 |
 | E8 | `settings/open-panel` deep link | — |
 | E9 | Drawn key layout from source key rectangles in the panel | E7, E6 |

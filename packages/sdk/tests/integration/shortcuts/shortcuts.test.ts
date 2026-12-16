@@ -224,7 +224,7 @@ describe("shortcut bindings", () => {
   it("keeps an override to an uninstalled app as a broken entry", async () => {
     await start();
     register(testApp("app.panel", { actions: [{ id: "run", label: "Run" }] }));
-    const button = { source: "panel", key: "button-1" };
+    const button = { source: "app.panel/buttons", key: "button-1" };
     await run("set", { trigger: button, actionId: "app.panel/run" });
     eden.runtime.services.installedPackages.unregister("app.panel");
 
@@ -232,7 +232,7 @@ describe("shortcut bindings", () => {
       {
         actionId: "app.panel/run",
         broken: true,
-        bindings: [{ trigger: button, origin: "override" }],
+        bindings: [{ trigger: button, origin: "override", offline: true }],
         lostDefaults: [],
       },
     ]);
