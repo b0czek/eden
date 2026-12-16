@@ -301,11 +301,35 @@ export const ProcessMetricsPort = Context.Service<
   ProcessMetricsPort
 >("eden/ProcessMetricsPort");
 
-export interface ShortcutPort {
-  register(accelerator: string, callback: () => void): boolean;
-  unregister(accelerator: string): void;
-  unregisterAll(): void;
+/** A key event in an Eden web contents, before the page receives it. */
+export interface PlatformKeyInput {
+  type: "down" | "up";
+  /** The DOM `code` of the physical key. */
+  code: string;
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+  meta: boolean;
+  /** The event is an auto-repeat of a held key. */
+  repeat: boolean;
 }
+
+export interface KeyboardInputListener {
+  /** Return true to keep the key from the page. */
+  key(input: PlatformKeyInput): boolean;
+  /** Eden lost keyboard focus, so the held keys are not known now. */
+  focusLost(): void;
+}
+
+/** Key input of the shell and of every app view. */
+export interface KeyboardInputPort {
+  /** Observe key input until the returned function runs. */
+  listen(listener: KeyboardInputListener): () => void;
+}
+export const KeyboardInputPort = Context.Service<
+  "eden/KeyboardInputPort",
+  KeyboardInputPort
+>("eden/KeyboardInputPort");
 
 export interface ThemeStatePort {
   get colorScheme(): "light" | "dark" | "system";
@@ -335,7 +359,7 @@ export interface EdenPlatform {
   appChannels: AppChannelPort;
   display: DisplayPort;
   processMetrics: ProcessMetricsPort;
-  shortcuts: ShortcutPort;
+  keyboardInput: KeyboardInputPort;
   theme: ThemeStatePort;
   resources: ResourceProtocolPort;
 }
