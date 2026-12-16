@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { AppManifest, DlcManifest, PackageManifest } from "@edenapp/types";
 import semver from "semver";
+import { isReservedKeyboardKey, normalizeKeyboardKey } from "./keyboard-keys";
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -118,14 +119,24 @@ function validateActions(value: unknown, errors: string[]): void {
     if (action.icon !== undefined && !isPackageRelativePath(action.icon)) {
       errors.push(`${field}.icon must be a path inside the package`);
     }
-    if (
-      action.defaultKeys !== undefined &&
-      (!Array.isArray(action.defaultKeys) ||
-        !action.defaultKeys.every(
-          (key) => typeof key === "string" && key.trim().length > 0,
-        ))
-    ) {
-      errors.push(`${field}.defaultKeys must be an array of non-empty strings`);
+    if (action.defaultKeys !== undefined) {
+      if (!Array.isArray(action.defaultKeys)) {
+        errors.push(`${field}.defaultKeys must be an array of keyboard keys`);
+      } else {
+        for (const [keyIndex, key] of action.defaultKeys.entries()) {
+          const canonical =
+            typeof key === "string" ? normalizeKeyboardKey(key) : undefined;
+          if (!canonical) {
+            errors.push(
+              `${field}.defaultKeys[${keyIndex}] must be a keyboard key such as "Ctrl+R"`,
+            );
+          } else if (isReservedKeyboardKey(canonical)) {
+            errors.push(
+              `${field}.defaultKeys[${keyIndex}] uses the reserved key "${canonical}"`,
+            );
+          }
+        }
+      }
     }
     if (
       action.whenStopped !== undefined &&

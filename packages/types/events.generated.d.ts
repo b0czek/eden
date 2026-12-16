@@ -114,6 +114,13 @@ export interface SettingsEvents {
 }
 
 /**
+ * ShortcutEvents - Events for the "shortcut" namespace
+ */
+export interface ShortcutEvents {
+  "shortcut/changed": { [x: string]: never; };
+}
+
+/**
  * TrayEvents - Events for the "tray" namespace
  */
 export interface TrayEvents {
@@ -151,4 +158,4 @@ export interface VolumeEvents {
 /**
  * Global event map - merge all event namespaces
  */
-export interface AppEvents extends AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, TrayEvents, UserEvents, ViewEvents, VolumeEvents {}
+export interface AppEvents extends AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, ShortcutEvents, TrayEvents, UserEvents, ViewEvents, VolumeEvents {}

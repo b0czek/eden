@@ -1,0 +1,6 @@
+---
+"@edenapp/sdk": minor
+"@edenapp/genesis": minor
+---
+
+Eden binds keys and other triggers to global actions per machine. Manifest `defaultKeys` apply unless the machine overrides them, and when two apps default to the same key, the app installed first keeps it. Apps with `shortcut/read` list the effective bindings with `shortcut.list()`, and apps with `shortcut/manage` change them with `shortcut.set()`, `clear()`, and `reset()`. Genesis checks default keys against the canonical key syntax and the reserved keys, and consumers can reserve more keys with `shortcuts.reservedKeys`.

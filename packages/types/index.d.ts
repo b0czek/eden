@@ -188,6 +188,7 @@ export interface NotificationHistoryEntry {
 export * from "./Action";
 export * from "./ContextMenu";
 export * from "./FilePicker";
+export * from "./Shortcut";
 export * from "./Tray";
 
 export interface WallpaperPreset {

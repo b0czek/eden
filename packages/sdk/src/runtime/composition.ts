@@ -89,6 +89,9 @@ import { registerSessionsApi } from "../desktop/session/runtime";
 import { SessionsLive } from "../desktop/session/service";
 import { registerSettingsDisplayApi } from "../desktop/settings-display/runtime";
 import { SettingsDisplayLive } from "../desktop/settings-display/service";
+import { ShortcutResolverLive } from "../desktop/shortcuts/resolver";
+import { registerShortcutsApi } from "../desktop/shortcuts/runtime";
+import { ShortcutBindingsLive } from "../desktop/shortcuts/service";
 import { registerSystemApi } from "../desktop/system/runtime";
 import { registerTrayApi } from "../desktop/tray/runtime";
 import { TrayLive } from "../desktop/tray/service";
@@ -187,6 +190,7 @@ const DesktopIntegrationLive = Layer.mergeAll(
   SettingsDisplayLive,
   TrayLive,
   ActionsLive,
+  ShortcutResolverLive.pipe(Layer.provideMerge(ShortcutBindingsLive)),
 ).pipe(
   Layer.provideMerge([
     SessionsLive,
@@ -231,6 +235,7 @@ const ApiLive = Layer.effectDiscard(
       registerSettingsApi,
       registerSettingsPanelsApi,
       registerSettingsDisplayApi,
+      registerShortcutsApi,
       registerStreamsApi,
       registerUsersApi,
       registerViewsApi,
