@@ -10,7 +10,6 @@ import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 import * as v from "valibot";
-import { PackageCatalog } from "../../applications/packages/catalog";
 import { Packages } from "../../applications/packages/service";
 import type { Event } from "../../core/events/event";
 import { listen, scopedEvent } from "../../core/events/scoped";
@@ -23,6 +22,7 @@ import type {
   StorageWriteFailure,
 } from "../../platform/storage/errors";
 import { RuntimeConfig } from "../../runtime/inputs";
+import { Actions } from "../actions/service";
 import { ShortcutActionNotFound, type ShortcutTriggerInvalid } from "./errors";
 import {
   type BindingTable,
@@ -86,7 +86,7 @@ export const ShortcutBindingsLive = Layer.effect(
   ShortcutBindings,
   Effect.gen(function* () {
     const settings = yield* Settings;
-    const catalog = yield* PackageCatalog;
+    const actions = yield* Actions;
     const packages = yield* Packages;
     const config = yield* RuntimeConfig;
     const changed = yield* scopedEvent<Record<string, never>>();
@@ -115,7 +115,7 @@ export const ShortcutBindingsLive = Layer.effect(
     /** Resolve the current table and keep default key owners stored. */
     function table(): BindingTable {
       const result = resolveBindingTable({
-        apps: catalog.allApps(),
+        apps: actions.declared(),
         overrides,
         owners,
         reserved,
