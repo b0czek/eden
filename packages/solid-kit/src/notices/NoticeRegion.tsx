@@ -9,7 +9,12 @@ import {
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { fillString, solidKitStrings } from "../locale.js";
-import type { Notice, NoticeSeverity, Notices } from "./createNotices.js";
+import type {
+  Notice,
+  NoticeAction,
+  NoticeSeverity,
+  Notices,
+} from "./createNotices.js";
 
 export const NOTICE_MAX_VISIBLE = 3;
 
@@ -20,10 +25,17 @@ const severityIcons: Record<NoticeSeverity, IconTypes> = {
   success: FiCheckCircle,
 };
 
+const actionDisabled = (action: NoticeAction) =>
+  typeof action.disabled === "function"
+    ? action.disabled()
+    : action.disabled === true;
+
 function NoticeItem(props: {
   notice: Notice;
   dismiss: string;
   onDismiss: (id: string) => void;
+  actionPending: boolean;
+  onAction: (notice: Notice, action: NoticeAction) => void;
 }) {
   // Most screen readers announce an alert inserted into the page. Other
   // notices are announced by the polite live region that contains them.
@@ -48,6 +60,18 @@ function NoticeItem(props: {
           <div class="eden-notice-detail">{props.notice.detail}</div>
         </Show>
       </div>
+      <Show when={props.notice.action}>
+        {(action) => (
+          <button
+            type="button"
+            class="eden-btn eden-notice-action"
+            disabled={props.actionPending || actionDisabled(action())}
+            onClick={() => props.onAction(props.notice, action())}
+          >
+            {action().label}
+          </button>
+        )}
+      </Show>
       <Show when={props.notice.kind === "event"}>
         <button
           type="button"
@@ -79,6 +103,26 @@ export function NoticeRegion(props: { notices: Notices }) {
   // Keyed by id, so a keyed replacement updates the shown element in place and
   // keeps focus on its dismiss button.
   const visibleIds = () => visible().map((notice) => notice.id);
+  // Kept here rather than in each item, so a pending action stays disabled
+  // while its notice is collapsed behind "show more".
+  const [pendingIds, setPendingIds] = createSignal<ReadonlySet<string>>(
+    new Set(),
+  );
+  const runAction = async (notice: Notice, action: NoticeAction) => {
+    if (pendingIds().has(notice.id)) return;
+    setPendingIds((ids) => new Set(ids).add(notice.id));
+    try {
+      await props.notices.attempt(async () => action.run(), {
+        title: action.label,
+      });
+    } finally {
+      setPendingIds((ids) => {
+        const next = new Set(ids);
+        next.delete(notice.id);
+        return next;
+      });
+    }
+  };
 
   createEffect(() => {
     if (list().length <= NOTICE_MAX_VISIBLE) setExpanded(false);
@@ -97,6 +141,8 @@ export function NoticeRegion(props: { notices: Notices }) {
                   notice={notice()}
                   dismiss={dismiss()}
                   onDismiss={props.notices.dismiss}
+                  actionPending={pendingIds().has(id)}
+                  onAction={(shown, action) => void runAction(shown, action)}
                 />
               )}
             </Show>

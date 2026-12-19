@@ -11,10 +11,23 @@ import {
 
 export type NoticeSeverity = NotificationType;
 
+/** A button on a notice that runs a follow-up, such as reloading a file. */
+export interface NoticeAction {
+  label: string;
+  /**
+   * Runs the follow-up. When it returns a promise, the button is disabled
+   * until the promise settles. When it throws or rejects, the error is logged
+   * and reported with the label as title.
+   */
+  run: () => unknown;
+  disabled?: Accessor<boolean> | boolean;
+}
+
 export interface NoticeContent {
   severity: NoticeSeverity;
   title: string;
   detail?: string;
+  action?: NoticeAction;
 }
 
 export interface NoticeReport extends NoticeContent {
@@ -86,6 +99,7 @@ const contentOf = (content: NoticeContent): NoticeContent => ({
   severity: content.severity,
   title: content.title,
   detail: content.detail,
+  action: content.action,
 });
 
 export function errorDetail(error: unknown): string {
