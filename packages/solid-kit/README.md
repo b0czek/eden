@@ -181,7 +181,8 @@ dismiss button and clear when their condition is false or their owner is
 disposed. Event reports and condition notices can have an `action`, which
 shows a button with its label. The button is disabled while `disabled` is true
 and while the promise that `run` returns is pending. When `run` fails, the
-error is logged and reported with the label as title. Three notices are visible
+error is logged and reported as a danger notice titled `failureTitle` (the
+label when it is not set); a repeated failure updates that notice. Three notices are visible
 at a time; a button shows the others.
 Screen readers announce danger notices immediately and other notices politely.
 

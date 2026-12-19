@@ -17,9 +17,12 @@ export interface NoticeAction {
   /**
    * Runs the follow-up. When it returns a promise, the button is disabled
    * until the promise settles. When it throws or rejects, the error is logged
-   * and reported with the label as title.
+   * and reported as a danger notice titled `failureTitle`. A repeated failure
+   * of the same notice's action updates that report.
    */
   run: () => unknown;
+  /** Says what failed. Defaults to the label. */
+  failureTitle?: string;
   disabled?: Accessor<boolean> | boolean;
 }
 

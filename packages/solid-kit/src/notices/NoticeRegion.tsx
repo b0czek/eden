@@ -113,7 +113,8 @@ export function NoticeRegion(props: { notices: Notices }) {
     setPendingIds((ids) => new Set(ids).add(notice.id));
     try {
       await props.notices.attempt(async () => action.run(), {
-        title: action.label,
+        title: action.failureTitle ?? action.label,
+        key: `eden-notice-action:${notice.id}`,
       });
     } finally {
       setPendingIds((ids) => {

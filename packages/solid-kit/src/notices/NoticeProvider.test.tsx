@@ -181,6 +181,7 @@ describe("NoticeProvider", () => {
         title: "file changed",
         action: {
           label: "Reload",
+          failureTitle: "Could not reload the file",
           run: () => {
             throw failure;
           },
@@ -194,12 +195,21 @@ describe("NoticeProvider", () => {
       </NoticeProvider>
     ));
 
-    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-
+    const reload = screen.getByRole("button", { name: "Reload" });
+    fireEvent.click(reload);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Reload");
+    expect(alert.textContent).toContain("Could not reload the file");
     expect(alert.textContent).toContain("file is gone");
-    expect(log).toHaveBeenCalledWith("Reload", failure);
+    expect(log).toHaveBeenCalledWith("Could not reload the file", failure);
+
+    await vi.waitFor(() =>
+      expect((reload as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(reload);
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("2"),
+    );
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
     log.mockRestore();
   });
 
