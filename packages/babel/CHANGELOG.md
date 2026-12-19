@@ -1,5 +1,11 @@
 # @edenapp/babel
 
+## 0.21.1
+
+### Patch Changes
+
+- @edenapp/client@0.21.1
+
 ## 0.21.0
 
 ### Patch Changes
