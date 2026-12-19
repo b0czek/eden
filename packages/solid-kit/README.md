@@ -163,6 +163,13 @@ notices.condition(() => !connected(), {
   severity: "warning",
   title: t("connection.lost"),
 });
+
+// A notice with one action button.
+notices.condition(fileChanged, {
+  severity: "info",
+  title: t("program.changedOnDisk"),
+  action: { label: t("program.reload"), run: reload, disabled: busy },
+});
 ```
 
 Severities match notification types: `danger`, `warning`, `info`, and
@@ -171,7 +178,12 @@ and success notices hide after four seconds. A report with the `key` of a shown
 notice replaces it in place and shows a count. Notices are listed most severe first;
 within a severity, condition notices come first. Condition notices have no
 dismiss button and clear when their condition is false or their owner is
-disposed. Three notices are visible at a time; a button shows the others.
+disposed. Event reports and condition notices can have an `action`, which
+shows a button with its label. The button is disabled while `disabled` is true
+and while the promise that `run` returns is pending. When `run` fails, the
+error is logged and reported as a danger notice titled `failureTitle` (the
+label when it is not set); a repeated failure updates that notice. Three notices are visible
+at a time; a button shows the others.
 Screen readers announce danger notices immediately and other notices politely.
 
 ## Date and time fields

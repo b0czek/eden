@@ -7,7 +7,7 @@ import {
   within,
 } from "@solidjs/testing-library";
 import { createSignal, onMount } from "solid-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Notices } from "./createNotices.js";
 import { NoticeProvider, useNotices } from "./NoticeProvider.js";
 
@@ -94,6 +94,123 @@ describe("NoticeProvider", () => {
 
     expect(screen.getByRole("status").textContent).toContain("offline");
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  });
+
+  it("runs a notice's action from its button and disables the button until the action settles", async () => {
+    let notices!: Notices;
+    function Reporter() {
+      notices = useNotices();
+      return null;
+    }
+    render(() => (
+      <NoticeProvider>
+        <Reporter />
+      </NoticeProvider>
+    ));
+
+    let finish!: () => void;
+    const run = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    notices.report({
+      severity: "warning",
+      title: "sync paused",
+      key: "sync",
+      action: { label: "Retry", run },
+    });
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
+    const retry = screen.getByRole("button", { name: "Retry" });
+
+    fireEvent.click(retry);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect((retry as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(retry);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    finish();
+    await vi.waitFor(() =>
+      expect((retry as HTMLButtonElement).disabled).toBe(false),
+    );
+
+    const resume = vi.fn();
+    notices.report({
+      severity: "warning",
+      title: "sync paused again",
+      key: "sync",
+      action: { label: "Resume", run: resume },
+    });
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows the action's disabled state", () => {
+    const [busy, setBusy] = createSignal(true);
+    function Condition() {
+      useNotices().condition(() => true, {
+        severity: "info",
+        title: "file changed",
+        action: { label: "Reload", run: () => {}, disabled: busy },
+      });
+      return null;
+    }
+    render(() => (
+      <NoticeProvider>
+        <Condition />
+      </NoticeProvider>
+    ));
+
+    const reload = screen.getByRole("button", {
+      name: "Reload",
+    }) as HTMLButtonElement;
+    expect(reload.disabled).toBe(true);
+    setBusy(false);
+    expect(reload.disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  });
+
+  it("logs and reports an action that fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("file is gone");
+    function Condition() {
+      useNotices().condition(() => true, {
+        severity: "info",
+        title: "file changed",
+        action: {
+          label: "Reload",
+          failureTitle: "Could not reload the file",
+          run: () => {
+            throw failure;
+          },
+        },
+      });
+      return null;
+    }
+    render(() => (
+      <NoticeProvider>
+        <Condition />
+      </NoticeProvider>
+    ));
+
+    const reload = screen.getByRole("button", { name: "Reload" });
+    fireEvent.click(reload);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Could not reload the file");
+    expect(alert.textContent).toContain("file is gone");
+    expect(log).toHaveBeenCalledWith("Could not reload the file", failure);
+
+    await vi.waitFor(() =>
+      expect((reload as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(reload);
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("2"),
+    );
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    log.mockRestore();
   });
 
   it("labels its controls in the app's language", () => {

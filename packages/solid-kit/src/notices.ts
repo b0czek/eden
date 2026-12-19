@@ -4,6 +4,7 @@ export {
   DEFAULT_NOTICE_AUTO_HIDE_MS,
   errorDetail,
   type Notice,
+  type NoticeAction,
   type NoticeAttemptOptions,
   type NoticeContent,
   type NoticeReport,

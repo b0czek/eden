@@ -110,3 +110,8 @@
 .eden-notice-more {
   align-self: center;
 }
+
+.eden-notice-action {
+  flex-shrink: 0;
+  margin: calc(-1 * var(--eden-space-xs)) 0;
+}
