@@ -1,5 +1,14 @@
 # com.eden.installer
 
+## 0.21.0
+
+### Patch Changes
+
+- Updated dependencies [0afa810]
+  - @edenapp/client@0.21.0
+  - @edenapp/solid-kit@0.21.0
+  - @edenapp/babel@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes

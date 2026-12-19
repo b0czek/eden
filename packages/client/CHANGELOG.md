@@ -1,5 +1,15 @@
 # @edenapp/client
 
+## 0.21.0
+
+### Minor Changes
+
+- 0afa810: Apps can declare global actions in the manifest `actions` field, with a label, icon, default keys, and a `whenStopped` policy that can launch a stopped app. An app handles its actions with `action.handle()`, or `useAction()` in Solid Kit, and sets their availability with `action.setAvailability()`. Apps with `action/read` list every installed app's actions with `action.list()`. Eden adds an `eden/open/<appId>` action for each launcher app, which opens it or brings it to the front.
+
+### Patch Changes
+
+- @edenapp/types@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes

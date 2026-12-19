@@ -1,5 +1,15 @@
 # @edenapp/genesis
 
+## 0.21.0
+
+### Minor Changes
+
+- 662ba0a: Eden binds keys and other triggers to global actions per machine. A bound key runs its action wherever focus is, and every other key still goes to the focused app. Manifest `defaultKeys` apply unless the machine overrides them. Apps with `shortcut/read` list the bindings with `shortcut.list()`, and apps with `shortcut/manage` change them with `shortcut.set()`, `clear()`, `reset()`, and `capture()`. Genesis validates default keys, and consumers can reserve keys with `shortcuts.reservedKeys`. Users edit bindings in the new Shortcuts panel of Eden Settings.
+
+### Patch Changes
+
+- @edenapp/types@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes

@@ -1,5 +1,24 @@
 # @edenapp/sdk
 
+## 0.21.0
+
+### Minor Changes
+
+- 0afa810: Apps can declare global actions in the manifest `actions` field, with a label, icon, default keys, and a `whenStopped` policy that can launch a stopped app. An app handles its actions with `action.handle()`, or `useAction()` in Solid Kit, and sets their availability with `action.setAvailability()`. Apps with `action/read` list every installed app's actions with `action.list()`. Eden adds an `eden/open/<appId>` action for each launcher app, which opens it or brings it to the front.
+- 09fe134: Apps with the `input/source` permission can register external input sources, such as an operator panel, with `input.registerSource()` and report key presses and releases with `input.report()`. Users bind a source's keys to global actions like keyboard keys, and the bindings stay while the source is offline. Apps with `shortcut/read` list the sources with `shortcut.sources()`.
+- 677adaa: Eden keeps a history of the last 50 dismissed or timed-out notifications for the session user. The toaster shows it in a Notifications drawer opened from a shell tray button, whose badge counts unseen timed-out notifications. Display providers manage the history with `notification.history`, `historyRemove`, and `historyClear`, and the `notification/history-changed` event. `notification.dismissed` now requires a `reason`: `"dismissed"`, `"timeout"`, or `"action"`.
+- b0d6700: Apps with the `tray/register` permission can show buttons with an icon, a label, and a badge in the shell dock with `tray.register` and `tray.update`, and receive taps through the `tray/clicked` event.
+- 662ba0a: Eden binds keys and other triggers to global actions per machine. A bound key runs its action wherever focus is, and every other key still goes to the focused app. Manifest `defaultKeys` apply unless the machine overrides them. Apps with `shortcut/read` list the bindings with `shortcut.list()`, and apps with `shortcut/manage` change them with `shortcut.set()`, `clear()`, `reset()`, and `capture()`. Genesis validates default keys, and consumers can reserve keys with `shortcuts.reservedKeys`. Users edit bindings in the new Shortcuts panel of Eden Settings.
+
+### Patch Changes
+
+- 8c8b447: Apps can subscribe to events whose permission comes from a user grant, and stop receiving them when the session user loses the grant.
+- adb6766: Text typed with the on-screen keyboard fires a `change` event when the user leaves the field or presses Enter in a single-line field, as typing on a physical keyboard does.
+- 79d3fc3: Toast notifications have a calmer look: a plain card with an icon for the notification type, and a thin bar that shows the remaining time.
+- Updated dependencies [662ba0a]
+  - @edenapp/genesis@0.21.0
+  - @edenapp/types@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes
