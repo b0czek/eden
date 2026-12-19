@@ -1,5 +1,12 @@
 # @edenapp/scripts
 
+## 0.21.1
+
+### Patch Changes
+
+- @edenapp/types@0.21.1
+- @edenapp/genesis@0.21.1
+
 ## 0.21.0
 
 ### Patch Changes
