@@ -250,6 +250,65 @@ test.describe
       await key("1");
       await expect(decimal).toHaveValue(/^(175|715|751)$/);
     });
+
+    test("fires change when the user leaves a field the on-screen keyboard edited", async () => {
+      const host = getHost();
+      const pages = host.electronApp?.context().pages() ?? [];
+      const page = pages.find((candidate) => candidate.url().includes(APP_ID));
+      const keyboard = pages.find((candidate) =>
+        candidate.url().includes("keyboard-ui/index.html"),
+      );
+      if (!page || !keyboard)
+        throw new Error("Keyboard or target view unavailable");
+      const key = (name: string) =>
+        keyboard.locator(`[data-skbtn="${name}"]`).click();
+      const input = page.locator("#change-input");
+      const changeEvents = () =>
+        page.evaluate(
+          () => (window as unknown as { changeEvents: string[] }).changeEvents,
+        );
+      const focusAtEnd = async () => {
+        await input.evaluate((element: HTMLInputElement) => {
+          element.value = "start";
+          (window as unknown as { changeEvents: string[] }).changeEvents = [];
+          element.focus();
+          element.setSelectionRange(5, 5);
+        });
+        await expect(keyboard.locator('[data-skbtn="x"]')).toBeVisible();
+      };
+      const leave = () =>
+        input.evaluate((element: HTMLInputElement) => element.blur());
+
+      await focusAtEnd();
+      await key("x");
+      await key("y");
+      await expect(input).toHaveValue("startxy");
+      expect(await changeEvents()).toEqual([]);
+      await leave();
+      expect(await changeEvents()).toEqual(["startxy"]);
+
+      await focusAtEnd();
+      await key("x");
+      await key("{bksp}");
+      await expect(input).toHaveValue("start");
+      await leave();
+      expect(await changeEvents()).toEqual([]);
+
+      await focusAtEnd();
+      await key("q");
+      await key("{enter}");
+      expect(await changeEvents()).toEqual(["startq"]);
+      await leave();
+      expect(await changeEvents()).toEqual(["startq"]);
+
+      // Physical typing makes the browser fire its own change on leave.
+      await focusAtEnd();
+      await key("a");
+      await page.keyboard.type("b");
+      await expect(input).toHaveValue("startab");
+      await leave();
+      expect(await changeEvents()).toEqual(["startab"]);
+    });
   });
 
 test.describe("keyboard with an interface scale set at startup", () => {
