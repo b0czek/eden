@@ -181,8 +181,11 @@ Only the capturing app receives `shortcut/captured`.
 ## Settings
 
 The Shortcuts panel in Eden Settings is the editor of bindings. It needs the `preset/shortcut/manage` grant.
-It lists the actions by owner. Each binding shows its source and an offline marker.
-**Add shortcut** captures the next key or panel button press and binds it.
+It lists the actions by owner, with the keys that run each one. Shell actions are listed as **Open apps**.
+A key of an external source shows the source's icon, and a key of an offline source is marked offline.
+The filter field finds actions by name or by bound key.
+Select an action to edit its keys.
+In the editor, **Add shortcut** captures the next key or panel button press and binds it.
 When Eden ends the capture first, the panel says why.
 When the trigger runs another action, the panel asks before it replaces that binding.
 The panel can also unbind a default, remove an override, and restore a default.

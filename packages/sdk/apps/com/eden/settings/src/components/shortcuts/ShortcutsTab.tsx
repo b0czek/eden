@@ -5,23 +5,22 @@ import type {
   ShortcutCaptureResult,
   ShortcutTrigger,
 } from "@edenapp/types";
-import {
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  onMount,
-  Show,
-} from "solid-js";
+import { FiSearch, FiX } from "solid-icons/fi";
+import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { ConfirmationHost, useConfirm } from "../../confirmation";
 import { getLocalizedValue, locale, t } from "../../i18n";
 import {
-  describeTrigger,
+  filterGroups,
   groupShortcuts,
+  opensApp,
+  SHELL_OWNER,
+  type ShortcutGroup,
   type ShortcutsData,
   sameTrigger,
 } from "./model";
-import ShortcutRow from "./ShortcutRow";
+import ShortcutEditor from "./ShortcutEditor";
+import { describe, triggerName } from "./ShortcutKey";
+import ShortcutList from "./ShortcutList";
 import "./ShortcutsTab.css";
 
 interface Failure {
@@ -52,6 +51,9 @@ function ShortcutsEditor() {
   const [captureEnded, setCaptureEnded] =
     createSignal<ShortcutCaptureEndReason>();
   const [busy, setBusy] = createSignal(false);
+  /** The action whose editor is open. */
+  const [selected, setSelected] = createSignal<string>();
+  const [query, setQuery] = createSignal("");
   let disposed = false;
   let generation = 0;
 
@@ -82,8 +84,41 @@ function ShortcutsEditor() {
   });
   const labelOf = (actionId: string) => {
     const action = data()?.actions.find((entry) => entry.id === actionId);
-    return action ? getLocalizedValue(action.label, locale()) : actionId;
+    if (!action) return actionId;
+    const label = getLocalizedValue(action.label, locale());
+    // A shell action is labelled with the app that it opens.
+    return opensApp(actionId)
+      ? t("settings.shortcuts.openApp", { app: label })
+      : label;
   };
+  const groupName = (group: ShortcutGroup) =>
+    group.ownerId === SHELL_OWNER &&
+    group.rows.every((row) => opensApp(row.actionId))
+      ? t("settings.shortcuts.openApps")
+      : group.owner
+        ? getLocalizedValue(group.owner.name, locale())
+        : t("settings.shortcuts.missingGroup");
+  const sources = () => data()?.sources ?? [];
+  const shown = createMemo(() =>
+    filterGroups(groups(), query(), {
+      group: groupName,
+      row: (row) => [
+        labelOf(row.actionId),
+        ...row.entry.bindings.map(
+          (binding) => describe(binding.trigger, sources()).key,
+        ),
+      ],
+    }),
+  );
+  /** The open editor's row and group, while its action is still listed. */
+  const editing = createMemo(() => {
+    const actionId = selected();
+    for (const group of groups()) {
+      const row = group.rows.find((entry) => entry.actionId === actionId);
+      if (row) return { row, group };
+    }
+    return undefined;
+  });
   const overridesDefault = (trigger: ShortcutTrigger) =>
     data()?.bindings.some((entry) =>
       entry.lostDefaults.some(
@@ -91,14 +126,6 @@ function ShortcutsEditor() {
           lost.reason === "overridden" && sameTrigger(lost.trigger, trigger),
       ),
     ) ?? false;
-  const triggerName = (trigger: ShortcutTrigger) => {
-    const { source, key } = describeTrigger(
-      trigger,
-      data()?.sources ?? [],
-      t("settings.shortcuts.keyboard"),
-    );
-    return `${source} ${key}`;
-  };
 
   /** Run one edit. Its failure stays on screen until the next edit. */
   async function edit(work: () => Promise<void>) {
@@ -125,7 +152,7 @@ function ShortcutsEditor() {
       const replace = await confirm({
         title: t("settings.shortcuts.conflictTitle"),
         message: t("settings.shortcuts.conflictMessage", {
-          key: triggerName(result.trigger),
+          key: triggerName(result.trigger, sources()),
           action: labelOf(result.actionId),
           target: labelOf(actionId),
         }),
@@ -195,6 +222,12 @@ function ShortcutsEditor() {
     else void bind(result.trigger, actionId);
   }
 
+  function closeEditor() {
+    cancelCapture();
+    setCaptureEnded(undefined);
+    setSelected(undefined);
+  }
+
   const onChanged = () => void load();
   // Escape is reserved, so it reaches the panel and cancels a capture.
   const onKeyDown = (event: KeyboardEvent) => {
@@ -223,7 +256,7 @@ function ShortcutsEditor() {
   );
 
   return (
-    <div class="shortcuts-panel">
+    <div class="settings-list shortcuts-panel">
       <Show when={loadFailure()}>
         {(failure) => (
           <div class="shortcuts-load-failure">
@@ -239,13 +272,6 @@ function ShortcutsEditor() {
         )}
       </Show>
       <Show when={editFailure()}>{(failure) => FailureNotice(failure())}</Show>
-      <Show when={captureEnded()}>
-        {(reason) => (
-          <div class="eden-notice shortcut-capture-ended" role="status">
-            {t(`settings.shortcuts.captureEnded.${reason()}`)}
-          </div>
-        )}
-      </Show>
       <Show
         when={data()}
         fallback={
@@ -258,53 +284,83 @@ function ShortcutsEditor() {
         }
       >
         <Show
-          when={groups().length > 0}
+          when={editing()}
           fallback={
-            <div class="empty-state">{t("settings.shortcuts.empty")}</div>
+            <Show
+              when={groups().length > 0}
+              fallback={
+                <div class="empty-state">{t("settings.shortcuts.empty")}</div>
+              }
+            >
+              <label class="shortcut-filter">
+                <FiSearch class="shortcut-filter-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  class="eden-input"
+                  placeholder={t("settings.shortcuts.filter")}
+                  aria-label={t("settings.shortcuts.filter")}
+                  value={query()}
+                  onInput={(event) => setQuery(event.currentTarget.value)}
+                />
+                <Show when={query()}>
+                  <button
+                    type="button"
+                    class="eden-btn eden-btn-ghost eden-btn-square shortcut-filter-clear"
+                    aria-label={t("settings.shortcuts.clearFilter")}
+                    onClick={() => setQuery("")}
+                  >
+                    <FiX />
+                  </button>
+                </Show>
+              </label>
+              <Show
+                when={shown().length > 0}
+                fallback={
+                  <p class="shortcut-muted shortcut-no-match">
+                    {t("settings.shortcuts.noMatch")}
+                  </p>
+                }
+              >
+                <ShortcutList
+                  groups={shown()}
+                  sources={sources()}
+                  groupName={groupName}
+                  labelOf={labelOf}
+                  onOpen={(actionId) => {
+                    setCaptureEnded(undefined);
+                    setSelected(actionId);
+                  }}
+                />
+              </Show>
+            </Show>
           }
         >
-          <For each={groups()}>
-            {(group) => (
-              <section class="eden-card eden-card-glass shortcut-group">
-                <header class="shortcut-group-header">
-                  <Show when={group.owner?.icon}>
-                    {(icon) => <img src={icon()} alt="" />}
-                  </Show>
-                  <h2 class="eden-card-title">
-                    {group.owner
-                      ? getLocalizedValue(group.owner.name, locale())
-                      : t("settings.shortcuts.missingGroup")}
-                  </h2>
-                </header>
-                <ul class="shortcut-rows">
-                  <For each={group.rows}>
-                    {(row) => (
-                      <ShortcutRow
-                        row={row}
-                        sources={data()?.sources ?? []}
-                        overridesDefault={overridesDefault}
-                        labelOf={labelOf}
-                        capturing={capturing() === row.actionId}
-                        busy={busy()}
-                        onCapture={() => void startCapture(row.actionId)}
-                        onCancelCapture={cancelCapture}
-                        onClear={(trigger) =>
-                          void edit(async () => {
-                            await eden.shortcut.clear(trigger);
-                          })
-                        }
-                        onReset={(trigger) =>
-                          void edit(async () => {
-                            await eden.shortcut.reset(trigger);
-                          })
-                        }
-                      />
-                    )}
-                  </For>
-                </ul>
-              </section>
-            )}
-          </For>
+          {(current) => (
+            <ShortcutEditor
+              row={current().row}
+              label={labelOf(current().row.actionId)}
+              groupName={groupName(current().group)}
+              sources={sources()}
+              overridesDefault={overridesDefault}
+              labelOf={labelOf}
+              capturing={capturing() === current().row.actionId}
+              captureEnded={captureEnded()}
+              busy={busy()}
+              onBack={closeEditor}
+              onCapture={() => void startCapture(current().row.actionId)}
+              onCancelCapture={cancelCapture}
+              onClear={(trigger) =>
+                void edit(async () => {
+                  await eden.shortcut.clear(trigger);
+                })
+              }
+              onReset={(trigger) =>
+                void edit(async () => {
+                  await eden.shortcut.reset(trigger);
+                })
+              }
+            />
+          )}
         </Show>
       </Show>
     </div>

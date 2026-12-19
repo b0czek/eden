@@ -26,6 +26,13 @@ export interface ShortcutGroup {
   rows: ShortcutRowModel[];
 }
 
+/** The owner of Eden's own actions. */
+export const SHELL_OWNER = "eden";
+
+/** Whether the action is a shell action that opens an app (`eden/open/<appId>`). */
+export const opensApp = (actionId: string) =>
+  actionId.startsWith(`${SHELL_OWNER}/open/`);
+
 const EMPTY_ENTRY = (actionId: string): ShortcutActionBindings => ({
   actionId,
   bindings: [],
@@ -76,4 +83,26 @@ export function describeTrigger(
     source: source?.label ?? trigger.source,
     key: key?.label ?? trigger.key,
   };
+}
+
+/**
+ * The groups with only the rows whose action, group, or bound key contains
+ * `query`, ignoring case. A blank query keeps every row.
+ */
+export function filterGroups(
+  groups: readonly ShortcutGroup[],
+  query: string,
+  texts: {
+    group: (group: ShortcutGroup) => string;
+    row: (row: ShortcutRowModel) => string[];
+  },
+): ShortcutGroup[] {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return [...groups];
+  const matches = (text: string) => text.toLocaleLowerCase().includes(needle);
+  return groups.flatMap((group) => {
+    if (matches(texts.group(group))) return [group];
+    const rows = group.rows.filter((row) => texts.row(row).some(matches));
+    return rows.length > 0 ? [{ ...group, rows }] : [];
+  });
 }

@@ -107,25 +107,54 @@ function mount(set: (args: Record<string, unknown>) => unknown) {
   return { view, emit, commands };
 }
 
+/** Opens the editor of the action that the list shows as `label`. */
+async function openEditor(
+  view: ReturnType<typeof mount>["view"],
+  label: string,
+) {
+  await fireEvent.click(
+    await view.findByRole("button", { name: new RegExp(`^${label}`) }),
+  );
+  return view.findByRole("heading", { name: label });
+}
+
 describe("ShortcutsTab", () => {
   it("groups actions by owner and marks bindings to an offline source", async () => {
     const { view } = mount(() => ({ status: "bound" }));
     const millGroup = (
       await view.findByRole("heading", { name: "Mill" })
     ).closest("section") as HTMLElement;
-    const cycle = within(millGroup)
-      .getByText("Cycle start")
-      .closest("li") as HTMLElement;
-    expect(within(cycle).getByText("Operator panel")).toBeTruthy();
+    const cycle = within(millGroup).getByRole("button", {
+      name: /Cycle start/,
+    });
     expect(within(cycle).getByText("Start")).toBeTruthy();
     expect(within(cycle).getByText("Offline")).toBeTruthy();
-    const hold = within(millGroup)
-      .getByText("Feed hold")
-      .closest("li") as HTMLElement;
+    const hold = within(millGroup).getByRole("button", { name: /Feed hold/ });
     expect(within(hold).getByText("Ctrl+R")).toBeTruthy();
     expect(within(hold).queryByText("Offline")).toBeNull();
-    // The shell's actions are a group of their own.
-    expect(view.getByRole("heading", { name: "Eden" })).toBeTruthy();
+    // The shell's actions are a group of their own, named for what they do.
+    const shell = view
+      .getByRole("heading", { name: "Open apps" })
+      .closest("section") as HTMLElement;
+    expect(
+      within(shell).getByRole("button", { name: /Open Mill/ }),
+    ).toBeTruthy();
+
+    // The editor names the source of each key.
+    await openEditor(view, "Cycle start");
+    expect(view.getByText("Operator panel")).toBeTruthy();
+  });
+
+  it("filters actions by their name or a bound key", async () => {
+    const { view } = mount(() => ({ status: "bound" }));
+    const filter = await view.findByRole("searchbox", {
+      name: "Filter shortcuts",
+    });
+    await fireEvent.input(filter, { target: { value: "ctrl+r" } });
+    expect(view.getByRole("button", { name: /Feed hold/ })).toBeTruthy();
+    expect(view.queryByRole("button", { name: /Cycle start/ })).toBeNull();
+    await fireEvent.input(filter, { target: { value: "nothing like this" } });
+    expect(view.getByText("No shortcut matches the filter.")).toBeTruthy();
   });
 
   it("binds a captured press and replaces a conflict only when the user agrees", async () => {
@@ -139,10 +168,8 @@ describe("ShortcutsTab", () => {
           },
     );
     const { view, emit, commands } = mount(set);
-    const row = (await view.findByText("Cycle start")).closest(
-      "li",
-    ) as HTMLElement;
-    await fireEvent.click(within(row).getByText("Add shortcut"));
+    await openEditor(view, "Cycle start");
+    await fireEvent.click(view.getByRole("button", { name: "Add shortcut" }));
     await waitFor(() => expect(commands("shortcut/capture")).toHaveLength(1));
 
     const trigger = { source: "keyboard", key: "Ctrl+R" };
@@ -163,10 +190,8 @@ describe("ShortcutsTab", () => {
     const { view, emit, commands } = mount(() => {
       throw new Error("No installed app declares the action");
     });
-    const row = (await view.findByText("Cycle start")).closest(
-      "li",
-    ) as HTMLElement;
-    await fireEvent.click(within(row).getByText("Add shortcut"));
+    await openEditor(view, "Cycle start");
+    await fireEvent.click(view.getByRole("button", { name: "Add shortcut" }));
     await waitFor(() => expect(commands("shortcut/capture")).toHaveLength(1));
     emit("shortcut/captured", {
       captureId: "capture-1",
@@ -180,10 +205,8 @@ describe("ShortcutsTab", () => {
   it("stops listening when Eden ends the capture and binds nothing", async () => {
     const set = vi.fn(() => ({ status: "bound" }));
     const { view, emit, commands } = mount(set);
-    const row = (await view.findByText("Cycle start")).closest(
-      "li",
-    ) as HTMLElement;
-    await fireEvent.click(within(row).getByText("Add shortcut"));
+    await openEditor(view, "Cycle start");
+    await fireEvent.click(view.getByRole("button", { name: "Add shortcut" }));
     await waitFor(() => expect(commands("shortcut/capture")).toHaveLength(1));
     // An event of an older capture does not end this one.
     emit("shortcut/captured", {
@@ -191,7 +214,7 @@ describe("ShortcutsTab", () => {
       cancelled: true,
       reason: "replaced",
     });
-    expect(within(row).queryByText("Add shortcut")).toBeNull();
+    expect(view.queryByRole("button", { name: "Add shortcut" })).toBeNull();
 
     emit("shortcut/captured", {
       captureId: "capture-1",
@@ -201,7 +224,7 @@ describe("ShortcutsTab", () => {
     expect(
       await view.findByText("Listening stopped because Settings lost focus."),
     ).toBeTruthy();
-    expect(within(row).getByText("Add shortcut")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Add shortcut" })).toBeTruthy();
     expect(set).not.toHaveBeenCalled();
   });
 });
