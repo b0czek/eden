@@ -7,9 +7,11 @@ import type {
 import type { Backends } from "../../applications/processes/backends";
 import type { Views } from "../../desktop/views/service";
 import { log } from "../../platform/logging/logger";
-import type {
-  CommandCallerContext,
-  ExecutionContext,
+import {
+  type CommandCallerContext,
+  type EffectivePrincipal,
+  type ExecutionContext,
+  principalHasGrant,
 } from "../execution/context";
 import type { RuntimeContexts } from "../execution/runtime-contexts";
 import { EventPermissionDenied } from "./errors";
@@ -120,7 +122,7 @@ export function createEventRouting({
   permissions,
 }: {
   views: Pick<Views, "getViewInfo" | "sendToView" | "sendToMainWindow">;
-  execution: Pick<ExecutionContext, "get">;
+  execution: Pick<ExecutionContext, "get" | "hasGrant">;
   contexts: Pick<RuntimeContexts, "resolvePrincipal">;
   backends: Pick<Backends, "sendMessage">;
   permissions: Pick<Permissions, "getEventPermission" | "hasPermission">;
@@ -139,7 +141,7 @@ export function createEventRouting({
     const requiredPermission = permissions.getEventPermission(eventName);
     if (
       requiredPermission &&
-      !permissions.hasPermission(appId, requiredPermission)
+      !permissions.hasPermission(appId, requiredPermission, execution.hasGrant)
     ) {
       throw new EventPermissionDenied({
         eventName,
@@ -193,12 +195,13 @@ export function createEventRouting({
     }
   }
 
+  /** Re-checks grant-based event permissions against the recipient's current principal. */
   function authorized(
     endpoint: Endpoint,
+    eventName: string,
     scope?: EventScope,
     authorize?: EventAuthorization,
   ): boolean {
-    if (!scope && !authorize) return true;
     const recipient = recipients.get(endpoint);
     if (!recipient) return false;
     if (
@@ -207,16 +210,31 @@ export function createEventRouting({
         recipient.sessionId !== scope.sessionId)
     )
       return false;
-    const principal = contexts.resolvePrincipal(recipient.appId);
+    let principal: EffectivePrincipal | undefined;
+    const resolve = () => {
+      principal ??= contexts.resolvePrincipal(recipient.appId);
+      return principal;
+    };
+    const requiredPermission = permissions.getEventPermission(eventName);
+    if (
+      requiredPermission &&
+      !permissions.hasPermission(recipient.appId, requiredPermission, (grant) =>
+        principalHasGrant(resolve(), grant),
+      )
+    )
+      return false;
+    if (!scope && !authorize) return true;
+    const current = resolve();
     return (
-      !!principal && (!authorize || authorize({ ...recipient, principal }))
+      !!current &&
+      (!authorize || authorize({ ...recipient, principal: current }))
     );
   }
 
   function hasSubscribers(eventName: string, scope?: EventScope): boolean {
     if (!scope && foundationSubscriptions.has(eventName)) return true;
     for (const endpoint of subscribers(eventName, scope)) {
-      if (authorized(endpoint, scope)) return true;
+      if (authorized(endpoint, eventName, scope)) return true;
     }
     return false;
   }
@@ -231,7 +249,7 @@ export function createEventRouting({
       views.sendToMainWindow("shell-message", { type: eventName, payload });
     }
     for (const endpoint of subscribers(eventName, scope)) {
-      if (!authorized(endpoint, scope, authorize)) continue;
+      if (!authorized(endpoint, eventName, scope, authorize)) continue;
       if (typeof endpoint === "number") {
         views.sendToView(endpoint, "shell-message", {
           type: eventName,
@@ -255,7 +273,7 @@ export function createEventRouting({
   ): boolean {
     if (
       !subscriptions.get(eventName)?.has(viewId) ||
-      !authorized(viewId, undefined, authorize)
+      !authorized(viewId, eventName, undefined, authorize)
     )
       return false;
     return views.sendToView(viewId, "shell-message", {
