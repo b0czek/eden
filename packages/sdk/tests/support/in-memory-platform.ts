@@ -5,6 +5,9 @@ import type {
   ApplicationLifecyclePort,
   Bounds,
   EdenPlatform,
+  KeyboardInputListener,
+  KeyboardInputPort,
+  PlatformKeyInput,
   PlatformListener,
   PlatformMessagePort,
   PlatformProtocolRequest,
@@ -17,7 +20,6 @@ import type {
   RendererIpcEvent,
   RendererIpcPort,
   ResourceProtocolPort,
-  ShortcutPort,
   ThemeStatePort,
   UtilityProcessPort,
   WindowingPort,
@@ -532,20 +534,31 @@ class InMemoryApplication implements ApplicationLifecyclePort {
   }
 }
 
-class InMemoryShortcuts implements ShortcutPort {
-  private readonly callbacks = new Map<string, () => void>();
-  register(accelerator: string, callback: () => void): boolean {
-    this.callbacks.set(accelerator, callback);
-    return true;
+const NO_MODIFIERS = { ctrl: false, alt: false, shift: false, meta: false };
+
+class InMemoryKeyboardInput implements KeyboardInputPort {
+  private readonly listeners = new Set<KeyboardInputListener>();
+  listen(listener: KeyboardInputListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
-  unregister(accelerator: string): void {
-    this.callbacks.delete(accelerator);
+  /** Feed a key event. Returns whether Eden kept it from the page. */
+  key(
+    type: PlatformKeyInput["type"],
+    code: string,
+    input: Partial<Omit<PlatformKeyInput, "type" | "code">> = {},
+  ): boolean {
+    const event = { ...NO_MODIFIERS, repeat: false, ...input, type, code };
+    let consumed = false;
+    for (const listener of this.listeners)
+      consumed = listener.key(event) || consumed;
+    return consumed;
   }
-  unregisterAll(): void {
-    this.callbacks.clear();
+  focusLost(): void {
+    for (const listener of this.listeners) listener.focusLost();
   }
   get count(): number {
-    return this.callbacks.size;
+    return this.listeners.size;
   }
 }
 
@@ -617,7 +630,7 @@ export class InMemoryPlatform implements EdenPlatform {
     }),
   };
   public readonly processMetrics = { getAppMetrics: () => [] };
-  public readonly shortcuts = new InMemoryShortcuts();
+  public readonly keyboardInput = new InMemoryKeyboardInput();
   public readonly theme = new InMemoryTheme();
   public readonly resources = new InMemoryResourceProtocols();
 
@@ -641,7 +654,7 @@ export class InMemoryPlatform implements EdenPlatform {
       this.rendererIpc.registrationCount +
       this.windows.activeWebContentsCount +
       this.utilityProcesses.activeCount +
-      this.shortcuts.count +
+      this.keyboardInput.count +
       this.theme.listenerCount +
       this.resources.count
     );

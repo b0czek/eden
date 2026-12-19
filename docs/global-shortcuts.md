@@ -8,8 +8,8 @@ and the machine binds triggers to them.
 Shortcuts inside one app are not part of this system.
 An app keeps its own DOM key handlers for them.
 
-The manifest declaration, shell actions, `action/list`, action handlers and delivery, bindings, the `shortcut/*` commands, and external input sources are available now.
-The sections marked **Planned** describe decided behavior that is not built yet.
+The manifest declaration, shell actions, `action/list`, action handlers and delivery, bindings, the `shortcut/*` commands, the keyboard, and external input sources are available now.
+The [planned steps](#planned-steps) list decided work that is not built yet.
 
 ## Declare actions
 
@@ -164,6 +164,20 @@ These commands need `shortcut/manage`:
 Eden refuses a malformed trigger, a reserved keyboard key, and an action that no installed app declares.
 `shortcut/changed` tells apps with `shortcut/read` that bindings or sources changed. Call `shortcut/list` and `shortcut/sources` again.
 
+## Keyboard input
+
+The keyboard source sees the keys of the shell and of every app view, before the page does.
+Eden keeps a key from the page only when the key runs an action. Other keys go to the focused app,
+so an app's own shortcuts keep working for every key that has no global binding.
+Reserved keys never run an action, so they always reach the app.
+
+Eden names a key by its physical position, so the keyboard layout does not change the name:
+`Shift+1` stays `Shift+1`.
+The release of a key goes to the action that its press ran, also when the user lets go of a modifier first.
+Eden ignores keyboard auto-repeat.
+When Eden loses keyboard focus, or the view that took a held key closes, it releases the held keys.
+While no user is signed in, every key goes to the page.
+
 ## External input sources
 
 An app with the `input/source` permission can feed keys from a device, such as an operator panel, into the bindings.
@@ -202,11 +216,6 @@ Each press gets exactly one release, sent to the same action, even when the bind
 Eden makes a release when a source registers again or unregisters,
 and when a second press arrives for a key that is already down.
 
-## Planned behavior
-
-**Keyboard input.** Eden consumes only keys that have a binding. Other keys go to the focused app.
-Eden makes a release when it loses keyboard focus, and it ignores keyboard auto-repeat.
-
 ## Planned steps
 
 | Step | Adds | Needs |
@@ -215,7 +224,7 @@ Eden makes a release when it loses keyboard focus, and it ignores keyboard auto-
 | E2 | Handler registration, availability, press and release delivery, toasts, client API, Solid Kit `useAction` (available) | E1 |
 | E3 | Shell actions: `eden/open/<appId>` for launcher apps (available). The app switcher actions `eden/app.next` and `eden/app.previous` are deferred. | E2 |
 | E4 | Binding storage and resolver, release pairing, conflicts, `shortcut/list`, `set`, `clear`, `reset`, and `changed` (available) | E1 |
-| E5 | Built-in keyboard source | E4 |
+| E5 | Built-in keyboard source (available) | E4 |
 | E6 | External input sources through `input/register-source` and `input/report` (available) | E4 |
 | E7 | Settings Shortcuts panel with press-to-bind capture | E4 |
 | E8 | `settings/open-panel` deep link | — |

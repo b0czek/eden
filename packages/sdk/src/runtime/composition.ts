@@ -75,6 +75,7 @@ import {
   registerFilePickerApi,
 } from "../desktop/file-picker/runtime";
 import { FilePickerLive } from "../desktop/file-picker/service";
+import { KeyboardSourceLive } from "../desktop/input/keyboard-source";
 import { registerInputApi } from "../desktop/input/runtime";
 import { InputSourcesLive } from "../desktop/input/service";
 import { KeyboardPortsLive } from "../desktop/keyboard/runtime";
@@ -115,6 +116,7 @@ import { VolumesLive } from "../platform/filesystem/volumes/service";
 import { log } from "../platform/logging/logger";
 import {
   DisplayPort,
+  KeyboardInputPort,
   ProcessMetricsPort,
   RendererIpcPort,
   UtilityProcessPort,
@@ -192,7 +194,7 @@ const DesktopIntegrationLive = Layer.mergeAll(
   FilePickerLive.pipe(Layer.provide(FilePickerViewsLive)),
   SettingsDisplayLive,
   TrayLive,
-  InputSourcesLive.pipe(
+  Layer.mergeAll(InputSourcesLive, KeyboardSourceLive).pipe(
     Layer.provideMerge([
       ShortcutDispatcherLive,
       ShortcutResolverLive.pipe(Layer.provideMerge(ShortcutBindingsLive)),
@@ -283,6 +285,7 @@ export function createDesktopLayer(environment: RuntimeEnvironment) {
         Context.add(UtilityProcessPort, platform.utilityProcesses),
         Context.add(DisplayPort, platform.display),
         Context.add(ProcessMetricsPort, platform.processMetrics),
+        Context.add(KeyboardInputPort, platform.keyboardInput),
       );
     }),
   );

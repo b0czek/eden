@@ -253,6 +253,8 @@ describe("shortcut bindings", () => {
       actionId,
       trigger: keyboard("Ctrl+R"),
     });
+    // A source that is not registered resolves nothing.
+    resolver.unregisterSource("keyboard");
     expect(resolver.press("keyboard", "Ctrl+R")).toEqual([]);
     resolver.registerSource("keyboard");
 

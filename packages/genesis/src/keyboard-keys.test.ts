@@ -1,4 +1,8 @@
-import { isReservedKeyboardKey, normalizeKeyboardKey } from "./keyboard-keys";
+import {
+  isReservedKeyboardKey,
+  keyboardKeyFromCode,
+  normalizeKeyboardKey,
+} from "./keyboard-keys";
 
 describe("keyboard keys", () => {
   it("writes one canonical form for each key", () => {
@@ -40,5 +44,29 @@ describe("keyboard keys", () => {
       expect(isReservedKeyboardKey(key)).toBe(false);
     }
     expect(isReservedKeyboardKey("F5", new Set(["F5"]))).toBe(true);
+  });
+
+  it("names a physical key event in the canonical form", () => {
+    const none = { ctrl: false, alt: false, shift: false, meta: false };
+    expect(keyboardKeyFromCode("KeyR", { ...none, ctrl: true })).toBe("Ctrl+R");
+    // The layout does not change the name: Shift+1 is not "!".
+    expect(keyboardKeyFromCode("Digit1", { ...none, shift: true })).toBe(
+      "Shift+1",
+    );
+    expect(
+      keyboardKeyFromCode("Slash", { ...none, meta: true, alt: true }),
+    ).toBe("Alt+Meta+/");
+    expect(keyboardKeyFromCode("F5", none)).toBe("F5");
+    expect(keyboardKeyFromCode("ArrowUp", { ...none, ctrl: true })).toBe(
+      "Ctrl+ArrowUp",
+    );
+    expect(keyboardKeyFromCode("NumpadEnter", { ...none, ctrl: true })).toBe(
+      "Ctrl+Enter",
+    );
+    for (const code of ["ControlLeft", "ShiftRight", "MetaLeft", "Fn", ""]) {
+      expect(
+        keyboardKeyFromCode(code, { ...none, ctrl: true }),
+      ).toBeUndefined();
+    }
   });
 });
