@@ -8,6 +8,7 @@
     <main id="integration-fixture">Eden integration fixture loaded</main>
     <input id="number-input" type="number" data-eden-keyboard="floating" />
     <input id="decimal-input" inputmode="decimal" value="12.5" />
+    <input id="change-input" value="start" />
     <div id="shadow-input-host" data-eden-keyboard="floating"></div>
     <script type="module">
       import * as eden from "./client.mjs";
@@ -18,6 +19,11 @@
       const numberInput = document.getElementById("number-input");
       numberInput.addEventListener("input", () => {
         document.body.dataset.numberInputValue = numberInput.value;
+      });
+      const changeInput = document.getElementById("change-input");
+      window.changeEvents = [];
+      changeInput.addEventListener("change", () => {
+        window.changeEvents.push(changeInput.value);
       });
       const outerShadowRoot = document
         .getElementById("shadow-input-host")

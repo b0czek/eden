@@ -1,6 +1,7 @@
 import type { EdenKeyboardAction } from "@edenapp/types";
 import type { KeyboardAutodetectionController } from "./autodetection";
 import { getDeepActiveElement } from "./composed-tree";
+import { commitControlEdit, trackControlEdit } from "./control-change";
 import type { EditableElement } from "./editable-target";
 
 interface KeyboardActionController {
@@ -83,6 +84,7 @@ const applyTextToControl = (
   text: string,
 ): void => {
   focusEditableElement(element);
+  trackControlEdit(element);
 
   const { start, end, supportsRangeText } = getControlSelection(element);
 
@@ -103,6 +105,7 @@ const applyBackspaceToControl = (
   element: HTMLInputElement | HTMLTextAreaElement,
 ): void => {
   focusEditableElement(element);
+  trackControlEdit(element);
 
   const { start, end, supportsRangeText } = getControlSelection(element);
 
@@ -230,6 +233,7 @@ export const createKeyboardActionController = (
             focusEditableElement(element);
             dispatchKeyboardEvent(element, "Enter", "keydown");
             dispatchKeyboardEvent(element, "Enter", "keypress");
+            commitControlEdit(element);
             element.form?.requestSubmit();
             dispatchKeyboardEvent(element, "Enter", "keyup");
           }
