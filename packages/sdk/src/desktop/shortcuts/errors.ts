@@ -14,3 +14,8 @@ export class ShortcutTriggerInvalid extends Data.TaggedError(
 export class ShortcutActionNotFound extends Data.TaggedError(
   "ShortcutActionNotFound",
 )<{ actionId: string; message: string }> {}
+
+/** Only a running app can capture a trigger. */
+export class ShortcutCaptureRejected extends Data.TaggedError(
+  "ShortcutCaptureRejected",
+)<{ message: string }> {}

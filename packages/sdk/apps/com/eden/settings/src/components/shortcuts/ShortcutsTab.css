@@ -1,0 +1,305 @@
+.shortcuts-panel {
+  font-size: var(--eden-font-size-base);
+}
+
+.shortcuts-load-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--eden-space-sm);
+}
+
+.shortcut-muted {
+  color: var(--eden-color-text-muted);
+}
+
+/* ===== Filter ===== */
+.shortcut-filter {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+
+.shortcut-filter-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--eden-space-md);
+  z-index: 1;
+  transform: translateY(-50%);
+  color: var(--eden-color-text-muted);
+  pointer-events: none;
+}
+
+.shortcut-filter .eden-input {
+  width: 100%;
+  padding-left: calc(var(--eden-space-md) * 2 + 1em);
+  padding-right: var(--eden-layout-control-min-size);
+}
+
+/* The filter's own clear button replaces the browser's small one. */
+.shortcut-filter .eden-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.shortcut-filter-clear {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.shortcut-no-match {
+  margin: 0;
+  padding: var(--eden-space-lg);
+  text-align: center;
+}
+
+/* ===== List ===== */
+.shortcut-rows,
+.shortcut-bindings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shortcut-rows > li + li {
+  border-top: 1px solid var(--eden-color-border-light);
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: var(--eden-space-md);
+  width: 100%;
+  min-height: calc(var(--eden-layout-control-min-size) + var(--eden-space-md));
+  padding: var(--eden-space-sm) var(--eden-space-md) var(--eden-space-sm)
+    var(--eden-space-lg);
+  border: 0;
+  background: transparent;
+  color: var(--eden-color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--eden-transition-base);
+}
+
+.shortcut-row:active {
+  background: var(--eden-color-surface-active);
+}
+
+@media (hover: hover) {
+  .shortcut-row:hover {
+    background: var(--eden-color-surface-hover);
+  }
+}
+
+.shortcut-row:focus-visible {
+  outline: 2px solid var(--eden-color-accent-primary);
+  outline-offset: -2px;
+}
+
+.shortcut-row-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: var(--eden-space-lg);
+  height: var(--eden-space-lg);
+  color: var(--eden-color-text-muted);
+}
+
+.shortcut-row-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.shortcut-row-label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--eden-font-size-md);
+  font-weight: var(--eden-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.shortcut-row-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--eden-space-xs) var(--eden-space-md);
+}
+
+.shortcut-row-chevron {
+  flex-shrink: 0;
+  color: var(--eden-color-text-muted);
+}
+
+/* ===== Key caps ===== */
+.shortcut-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--eden-space-xs);
+  white-space: nowrap;
+}
+
+.shortcut-keycap {
+  min-width: 2em;
+  padding: var(--eden-space-xs) var(--eden-space-sm);
+  border: 1px solid var(--eden-color-border-light);
+  border-bottom-width: 2px;
+  border-radius: var(--eden-radius-xs);
+  background: var(--eden-color-surface-elevated);
+  color: var(--eden-color-text-primary);
+  font-family: inherit;
+  font-size: var(--eden-font-size-base);
+  font-weight: var(--eden-font-weight-medium);
+  line-height: var(--eden-font-line-height-tight);
+  text-align: center;
+}
+
+.shortcut-key-dimmed .shortcut-keycap {
+  background: transparent;
+  color: var(--eden-color-text-muted);
+}
+
+.shortcut-key-icon {
+  flex-shrink: 0;
+  color: var(--eden-color-text-muted);
+}
+
+.shortcut-offline,
+.shortcut-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--eden-space-xs);
+  color: var(--eden-color-text-muted);
+}
+
+/* ===== Editor ===== */
+.shortcut-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--eden-space-md);
+}
+
+.shortcut-editor-header {
+  display: flex;
+  align-items: center;
+  gap: var(--eden-space-sm);
+}
+
+.shortcut-editor-heading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shortcut-editor-heading .settings-section-description {
+  margin: var(--eden-space-xs) 0 0;
+}
+
+.shortcut-binding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--eden-space-md);
+  min-height: calc(var(--eden-layout-control-min-size) + var(--eden-space-md));
+  padding: var(--eden-space-xs) var(--eden-space-sm) var(--eden-space-xs)
+    var(--eden-space-lg);
+}
+
+.shortcut-binding + .shortcut-binding {
+  border-top: 1px solid var(--eden-color-border-light);
+}
+
+.shortcut-binding-key {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--eden-space-xs) var(--eden-space-md);
+}
+
+.shortcut-binding-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--eden-space-xs);
+}
+
+.shortcut-editor-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--eden-space-md);
+}
+
+.shortcut-capture-ended {
+  align-self: stretch;
+  box-shadow: none;
+}
+
+/* Listening is a state of its own, impossible to miss. */
+.shortcut-capture {
+  display: flex;
+  align-items: center;
+  gap: var(--eden-space-lg);
+  padding: var(--eden-space-lg);
+  border: 1px solid var(--eden-color-accent-primary);
+  border-radius: var(--eden-radius-xl);
+  background: var(--eden-color-bg-glass-strong);
+}
+
+.shortcut-capture-icon {
+  flex-shrink: 0;
+  width: var(--eden-space-2xl);
+  height: var(--eden-space-2xl);
+  color: var(--eden-color-accent-primary);
+  animation: shortcut-listening 1.6s ease-in-out infinite;
+}
+
+.shortcut-capture-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--eden-space-xs);
+}
+
+.shortcut-capture-text strong {
+  font-size: var(--eden-font-size-lg);
+  font-weight: var(--eden-font-weight-semibold);
+  color: var(--eden-color-text-primary);
+}
+
+.shortcut-capture-text span {
+  color: var(--eden-color-text-muted);
+}
+
+@keyframes shortcut-listening {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-capture-icon {
+    animation: none;
+  }
+}
+
+/* A narrow panel puts the keys on their own line under the action. */
+@container (max-width: 480px) {
+  .shortcut-row {
+    flex-wrap: wrap;
+  }
+
+  .shortcut-row-keys {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .shortcut-capture {
+    flex-wrap: wrap;
+  }
+}

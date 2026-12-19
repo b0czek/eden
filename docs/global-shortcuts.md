@@ -8,7 +8,7 @@ and the machine binds triggers to them.
 Shortcuts inside one app are not part of this system.
 An app keeps its own DOM key handlers for them.
 
-The manifest declaration, shell actions, `action/list`, action handlers and delivery, bindings, the `shortcut/*` commands, the keyboard, and external input sources are available now.
+The manifest declaration, shell actions, `action/list`, action handlers and delivery, bindings, the `shortcut/*` commands, the keyboard, external input sources, and the Settings panel are available now.
 The [planned steps](#planned-steps) list decided work that is not built yet.
 
 ## Declare actions
@@ -160,9 +160,35 @@ These commands need `shortcut/manage`:
 | `shortcut/set` | Binds `trigger` to `actionId`. If the trigger runs another action, the result is `{ status: "conflict", actionId }`, unless `replace` is `true`. |
 | `shortcut/clear` | Unbinds `trigger`, including a default. Returns `{ cleared: false }` when nothing was bound. |
 | `shortcut/reset` | Removes the override of `trigger`, so its default applies again. |
+| `shortcut/capture` | Sends the next press of a valid trigger, from any source, to the calling view as `shortcut/captured`, in place of its action. Returns `{ captureId }`. A new capture replaces the old one. |
+| `shortcut/cancel-capture` | Stops the caller's capture. Returns `{ cancelled: false }` when it had none. |
 
 Eden refuses a malformed trigger, a reserved keyboard key, and an action that no installed app declares.
 `shortcut/changed` tells apps with `shortcut/read` that bindings or sources changed. Call `shortcut/list` and `shortcut/sources` again.
+
+A capture takes one press. Reserved and malformed keyboard keys are not triggers, so they still go to the focused app.
+A capture holds only while the calling view is shown and has keyboard focus, so it never takes a press meant for an action in another app.
+`shortcut/captured` ends each capture and carries its `captureId`:
+
+| Payload | Meaning |
+| --- | --- |
+| `{ captureId, trigger }` | The capture took this press. |
+| `{ captureId, cancelled: true, reason }` | The capture ended without a press. `reason` is `"replaced"` (another capture started), `"focus-lost"`, `"hidden"` (Eden saw a press while the view was hidden, and the press ran its action), or `"closed"`. |
+
+`shortcut/cancel-capture` and the end of the caller's runtime context end the capture with no event.
+Only the capturing app receives `shortcut/captured`.
+
+## Settings
+
+The Shortcuts panel in Eden Settings is the editor of bindings. It needs the `preset/shortcut/manage` grant.
+It lists the actions by owner, with the keys that run each one. Shell actions are listed as **Open apps**.
+A key of an external source shows the source's icon, and a key of an offline source is marked offline.
+The filter field finds actions by name or by bound key.
+Select an action to edit its keys.
+In the editor, **Add shortcut** captures the next key or panel button press and binds it.
+When Eden ends the capture first, the panel says why.
+When the trigger runs another action, the panel asks before it replaces that binding.
+The panel can also unbind a default, remove an override, and restore a default.
 
 ## Keyboard input
 
@@ -226,7 +252,7 @@ and when a second press arrives for a key that is already down.
 | E4 | Binding storage and resolver, release pairing, conflicts, `shortcut/list`, `set`, `clear`, `reset`, and `changed` (available) | E1 |
 | E5 | Built-in keyboard source (available) | E4 |
 | E6 | External input sources through `input/register-source` and `input/report` (available) | E4 |
-| E7 | Settings Shortcuts panel with press-to-bind capture | E4 |
+| E7 | Settings Shortcuts panel with press-to-bind capture (available) | E4 |
 | E8 | `settings/open-panel` deep link | — |
 | E9 | Drawn key layout from source key rectangles in the panel | E7, E6 |
 

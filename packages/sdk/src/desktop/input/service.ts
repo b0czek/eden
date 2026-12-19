@@ -14,6 +14,7 @@ import {
   RuntimeContexts,
 } from "../../core/execution/runtime-contexts";
 import { Notifications } from "../notification/service";
+import { ShortcutCapture } from "../shortcuts/capture";
 import { ShortcutDispatcher } from "../shortcuts/dispatcher";
 import { ShortcutResolver } from "../shortcuts/resolver";
 import { isSourceSegment, TRIGGER_PART_LIMIT } from "../shortcuts/triggers";
@@ -74,6 +75,7 @@ export const InputSourcesLive = Layer.effect(
     const contexts = yield* RuntimeContexts;
     const resolver = yield* ShortcutResolver;
     const dispatcher = yield* ShortcutDispatcher;
+    const capture = yield* ShortcutCapture;
     const notifications = yield* Notifications;
     const clock = yield* Clock.Clock;
     const changed = yield* scopedEvent<Record<string, never>>();
@@ -180,6 +182,8 @@ export const InputSourcesLive = Layer.effect(
           dispatcher.dispatch(resolver.release(source, key));
           return { success: true as const };
         }
+        // A press that a capture takes runs no action.
+        if (capture.offer({ source, key })) return { success: true as const };
         const signals = resolver.press(source, key);
         dispatcher.dispatch(signals);
         if (!signals.some((signal) => signal.type === "pressed"))

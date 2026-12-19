@@ -562,6 +562,20 @@ export { settingsCommands as settings };
 
 const shortcutCommands = {
   /**
+   * Stop the caller's capture.
+   */
+  ["cancelCapture"]: (): Promise<CommandResult<"shortcut/cancel-capture">> =>
+    invoke("shortcut/cancel-capture", {  }),
+  /**
+   * Send the next press of a valid trigger from any source to the caller's
+   * view as `shortcut/captured`, instead of running its action. Reserved
+   * keys still go to the focused app. The capture ends with a cancelled
+   * `shortcut/captured` when the view loses focus, is hidden or closes, or
+   * when another capture replaces it.
+   */
+  ["capture"]: (): Promise<CommandResult<"shortcut/capture">> =>
+    invoke("shortcut/capture", {  }),
+  /**
    * Unbind a trigger, including a manifest default.
    */
   ["clear"]: (trigger: CommandArgs<"shortcut/clear">["trigger"]): Promise<CommandResult<"shortcut/clear">> =>
@@ -588,9 +602,9 @@ const shortcutCommands = {
    */
   ["sources"]: (): Promise<CommandResult<"shortcut/sources">> =>
     invoke("shortcut/sources", {  }),
-  ["subscribe"]: <E extends "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): Promise<void> =>
+  ["subscribe"]: <E extends "captured" | "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): Promise<void> =>
     subscribe(`shortcut/${event}`, callback),
-  ["unsubscribe"]: <E extends "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): void =>
+  ["unsubscribe"]: <E extends "captured" | "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): void =>
     unsubscribe(`shortcut/${event}`, callback),
 };
 export { shortcutCommands as shortcut };
