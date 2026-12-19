@@ -8,7 +8,7 @@ and the machine binds triggers to them.
 Shortcuts inside one app are not part of this system.
 An app keeps its own DOM key handlers for them.
 
-The manifest declaration, `action/list`, bindings, and the `shortcut/*` commands are available now.
+The manifest declaration, `action/list`, action handlers and delivery, bindings, and the `shortcut/*` commands are available now.
 The sections marked **Planned** describe decided behavior that is not built yet.
 
 ## Declare actions
@@ -44,9 +44,56 @@ Every action comes from a manifest. There are no runtime-only actions.
 `action/list` needs the `action/read` permission.
 It returns the actions of every installed app, ordered by app ID and then by manifest order.
 Each entry has the full `id`, an `owner` with `appId`, `name`, and `icon`,
-the `label`, `description`, `icon` as a data URL, and `available`.
+the `label`, `description`, `icon` as a data URL, `available`, and the `reason` of an unavailable action.
 An icon that does not resolve inside the package is left out.
-`available` is always `true` until handlers arrive.
+
+## Handle actions
+
+An app handles its own actions while it runs, from its frontend or its backend.
+Use the manifest action ID, not the full ID:
+
+```ts
+import { action } from "@edenapp/client";
+
+const stop = await action.handle("toggle-graphics", {
+  pressed: () => toggleGraphics(),
+  released: () => {},
+});
+await action.setAvailability("toggle-graphics", false, {
+  reason: "No program is loaded",
+});
+```
+
+In Solid apps, `useAction(id, handlers, { available, reason })` from `@edenapp/solid-kit`
+does the same and stops when its owner is cleaned up.
+
+| Command or event | Effect |
+| --- | --- |
+| `action/register` | Sends presses of the action to the app. `action.handle` calls it after it subscribes. |
+| `action/unregister` | Ends one registration. The presses stop when the last registration of the action ends, so a frontend and a backend can handle the same action. |
+| `action/set-availability` | Sets `available` and an optional `reason`. An action is available until its app says otherwise. |
+| `action/pressed`, `action/released` | Tell the owner `{ id }`. Only the app that registered receives them. |
+
+An app can register only the actions that its manifest declares.
+Eden clears the handlers and availability of an app when the app stops, as it does for tray items.
+
+When a trigger runs an action, Eden sends the press to the owner.
+The app does the work and shows its own errors. Eden never learns the outcome.
+Actions run for the user of the current session. With no session, Eden logs the input and drops it.
+Each delivered press gets one release. Eden drops the release of a press that it did not deliver.
+
+When the owner is not running, `whenStopped` decides:
+with `"launch"`, Eden starts the app and sends the press when the handler registers, within 10 seconds;
+with `"fail"`, Eden does not deliver the press.
+
+Eden shows a warning toast when an action does not run because:
+
+- the owner set it unavailable, with the owner's reason;
+- the owner is not running and `whenStopped` is `"fail"`;
+- the user cannot open the owner;
+- the owner could not start;
+- the owner runs but has no handler for the action;
+- no installed app declares the action.
 
 ## Keyboard keys
 
@@ -109,26 +156,17 @@ and when a second press arrives for a key that is already down.
 
 ## Planned behavior
 
-**Delivery.** The owner registers a handler for each action and can set its availability with a reason.
-Eden clears both when the owner's runtime context ends, as it does for tray items.
-Eden sends `action/pressed` and `action/released` to the owner, frontend or backend.
-The app does the work and shows its own errors. Eden never learns the outcome.
-With `whenStopped: "launch"`, Eden starts the app and delivers the press after the handler registers.
-With no session, Eden logs the input and drops it.
-
 **Keyboard input.** Eden consumes only keys that have a binding. Other keys go to the focused app.
 Eden makes a release when it loses keyboard focus, and it ignores keyboard auto-repeat.
 
-**Failures.** Eden shows a toast for what it can see:
-an unbound external key, an unavailable action, a stopped app with `whenStopped: "fail"`,
-a denied launch, a running owner with no handler, and an action of an uninstalled app.
+**Unbound external keys.** Eden shows a toast for a key from an external source that runs no action.
 
 ## Planned steps
 
 | Step | Adds | Needs |
 | --- | --- | --- |
 | E1 | Manifest `actions`, validation, `action/list` (available) | — |
-| E2 | Handler registration, availability, press and release delivery, toasts, client API, Solid Kit `useAction` | E1 |
+| E2 | Handler registration, availability, press and release delivery, toasts, client API, Solid Kit `useAction` (available) | E1 |
 | E3 | Shell actions: `eden/open/<appId>` for launcher apps, `eden/app.next` and `eden/app.previous` in most-recently-used order | E2 |
 | E4 | Binding storage and resolver, release pairing, conflicts, `shortcut/list`, `set`, `clear`, `reset`, and `changed` (available) | E1 |
 | E5 | Built-in keyboard source | E4 |
