@@ -92,3 +92,107 @@ it.each([
     await eden.dispose();
   }
 });
+
+describe("settings/open-panel", () => {
+  const requester = "app.requester";
+
+  async function startEden({
+    grants,
+    displayInstalled = true,
+  }: {
+    grants: string[];
+    displayInstalled?: boolean;
+  }) {
+    const eden = await createTestEden({ autoStart: false });
+    eden.runtime.settings.registerPanel(
+      { id: panelId, title: { en: "Updates" } },
+      { load: () => Effect.succeed({ sections: [] }) },
+    );
+    await eden.start();
+    const { user } = await createTestCaller(eden, requester, [], {
+      role: "standard",
+      grants,
+    });
+    await eden.runtime.effects.run(
+      eden.runtime.sessions.login(user.username, "password"),
+    );
+    if (displayInstalled) {
+      eden.runtime.services.installedPackages.register(testApp(displayApp));
+      eden.runtime.services.permissions.registerApp(displayApp, [
+        "settings/panels",
+      ]);
+    }
+    // The requester declares no permissions and calls from its own view.
+    eden.runtime.services.installedPackages.register(testApp(requester));
+    await eden.runtime.effects.run(
+      eden.runtime.services.execution.provide(
+        eden.runtime.services.processes.launchApp(requester),
+        { principal: { kind: "user", profile: user } },
+      ),
+    );
+    const requesterView = eden.getAppView(requester).view.webContents.id;
+    const openPanel = (id: string) =>
+      eden.executeFromView(requesterView, "settings/open-panel", {
+        panelId: id,
+      });
+    return { eden, openPanel };
+  }
+
+  it("lets an app without permissions open a built-in panel the user can see", async () => {
+    const { eden, openPanel } = await startEden({
+      grants: ["apps/launch/*", "preset/appearance/manage"],
+    });
+    try {
+      await expect(openPanel("eden.appearance")).resolves.toEqual({
+        success: true,
+      });
+      expect(eden.getAppView(displayApp).launchArgs).toEqual([
+        "--panel",
+        "eden.appearance",
+      ]);
+    } finally {
+      await eden.dispose();
+    }
+  });
+
+  it.each([
+    { name: "an unknown panel", id: "vendor.none" },
+    {
+      name: "a built-in panel the user lacks the grant for",
+      id: "eden.daemons",
+    },
+  ])(
+    "answers panel-unavailable for $name and launches nothing",
+    async ({ id }) => {
+      const { eden, openPanel } = await startEden({
+        grants: ["apps/launch/*"],
+      });
+      try {
+        await expect(openPanel(id)).resolves.toMatchObject({
+          success: false,
+          error: "panel-unavailable",
+        });
+        expect(
+          eden.runtime.services.processes.getAppInstance(displayApp),
+        ).toBeUndefined();
+      } finally {
+        await eden.dispose();
+      }
+    },
+  );
+
+  it("answers display-unavailable when no settings display app is installed", async () => {
+    const { eden, openPanel } = await startEden({
+      grants: ["apps/launch/*"],
+      displayInstalled: false,
+    });
+    try {
+      await expect(openPanel(panelId)).resolves.toMatchObject({
+        success: false,
+        error: "display-unavailable",
+      });
+    } finally {
+      await eden.dispose();
+    }
+  });
+});

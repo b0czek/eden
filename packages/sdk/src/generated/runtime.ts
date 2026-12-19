@@ -120,6 +120,7 @@ export const COMMAND_NAMES: readonly string[] = [
   "settings/get/su",
   "settings/list",
   "settings/list/su",
+  "settings/open-panel",
   "settings/panel",
   "settings/panels",
   "settings/reset",
