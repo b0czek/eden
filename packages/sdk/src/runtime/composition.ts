@@ -75,6 +75,8 @@ import {
   registerFilePickerApi,
 } from "../desktop/file-picker/runtime";
 import { FilePickerLive } from "../desktop/file-picker/service";
+import { registerInputApi } from "../desktop/input/runtime";
+import { InputSourcesLive } from "../desktop/input/service";
 import { KeyboardPortsLive } from "../desktop/keyboard/runtime";
 import { KeyboardLive } from "../desktop/keyboard/service";
 import {
@@ -190,8 +192,12 @@ const DesktopIntegrationLive = Layer.mergeAll(
   FilePickerLive.pipe(Layer.provide(FilePickerViewsLive)),
   SettingsDisplayLive,
   TrayLive,
-  ShortcutDispatcherLive.pipe(Layer.provideMerge(ActionsLive)),
-  ShortcutResolverLive.pipe(Layer.provideMerge(ShortcutBindingsLive)),
+  InputSourcesLive.pipe(
+    Layer.provideMerge([
+      ShortcutDispatcherLive.pipe(Layer.provideMerge(ActionsLive)),
+      ShortcutResolverLive.pipe(Layer.provideMerge(ShortcutBindingsLive)),
+    ]),
+  ),
 ).pipe(
   Layer.provideMerge([
     SessionsLive,
@@ -227,6 +233,7 @@ const ApiLive = Layer.effectDiscard(
       registerFilesystemApi,
       registerVolumesApi,
       registerI18nApi,
+      registerInputApi,
       registerNotificationsApi,
       registerOperationsApi,
       registerPackagesApi,

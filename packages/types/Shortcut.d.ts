@@ -14,6 +14,8 @@ export type ShortcutOrigin = "default" | "override";
 export interface ShortcutBinding {
   trigger: ShortcutTrigger;
   origin: ShortcutOrigin;
+  /** True when the trigger's external source is not online. */
+  offline?: true;
 }
 
 /**
