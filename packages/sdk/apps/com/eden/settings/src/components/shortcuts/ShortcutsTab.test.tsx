@@ -58,15 +58,18 @@ const bindings: ShortcutActionBindings[] = [
   },
 ];
 
-function mount(set: (args: Record<string, unknown>) => unknown) {
+function mount(
+  set: (args: Record<string, unknown>) => unknown,
+  lists = { actions, bindings },
+) {
   const listeners = new Map<string, (data: unknown) => void>();
   const shellCommand = vi.fn(
     async (command: string, args: Record<string, unknown>) => {
       switch (command) {
         case "action/list":
-          return actions;
+          return lists.actions;
         case "shortcut/list":
-          return bindings;
+          return lists.bindings;
         case "shortcut/sources":
           return [panelSource];
         case "shortcut/set":
@@ -226,5 +229,57 @@ describe("ShortcutsTab", () => {
     ).toBeTruthy();
     expect(view.getByRole("button", { name: "Add shortcut" })).toBeTruthy();
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it("stops listening when the editor closes during a capture", async () => {
+    const set = vi.fn(() => ({ status: "bound" }));
+    const { view, emit, commands } = mount(set);
+    await openEditor(view, "Cycle start");
+    await fireEvent.click(view.getByRole("button", { name: "Add shortcut" }));
+    await waitFor(() => expect(commands("shortcut/capture")).toHaveLength(1));
+
+    await fireEvent.click(view.getByRole("button", { name: "Back" }));
+    expect(commands("shortcut/cancel-capture")).toHaveLength(1);
+    emit("shortcut/captured", {
+      captureId: "capture-1",
+      trigger: { source: "keyboard", key: "F5" },
+    });
+    await Promise.resolve();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("closes the editor and stops listening when its action goes away", async () => {
+    const set = vi.fn(() => ({ status: "bound" }));
+    const lists = { actions, bindings };
+    const { view, emit, commands } = mount(set, lists);
+    await openEditor(view, "Cycle start");
+    await fireEvent.click(view.getByRole("button", { name: "Add shortcut" }));
+    await waitFor(() => expect(commands("shortcut/capture")).toHaveLength(1));
+
+    // The app that declares the action is uninstalled.
+    lists.actions = actions.filter((a) => a.id !== "app.mill/cycle-start");
+    lists.bindings = bindings.filter(
+      (b) => b.actionId !== "app.mill/cycle-start",
+    );
+    emit("shortcut/changed", undefined);
+    expect(
+      await view.findByRole("button", { name: /^Feed hold/ }),
+    ).toBeTruthy();
+    expect(commands("shortcut/cancel-capture")).toHaveLength(1);
+    emit("shortcut/captured", {
+      captureId: "capture-1",
+      trigger: { source: "keyboard", key: "F5" },
+    });
+    await Promise.resolve();
+    expect(set).not.toHaveBeenCalled();
+
+    // The action returning later does not reopen its editor by itself.
+    lists.actions = actions;
+    lists.bindings = bindings;
+    emit("shortcut/changed", undefined);
+    expect(
+      await view.findByRole("button", { name: /^Cycle start/ }),
+    ).toBeTruthy();
+    expect(view.queryByRole("heading", { name: "Cycle start" })).toBeNull();
   });
 });

@@ -6,7 +6,15 @@ import type {
   ShortcutTrigger,
 } from "@edenapp/types";
 import { FiSearch, FiX } from "solid-icons/fi";
-import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  untrack,
+} from "solid-js";
 import { ConfirmationHost, useConfirm } from "../../confirmation";
 import { getLocalizedValue, locale, t } from "../../i18n";
 import {
@@ -222,11 +230,29 @@ function ShortcutsEditor() {
     else void bind(result.trigger, actionId);
   }
 
+  /** The list's scroll position while an editor covers it. */
+  let listScroll = 0;
+  let scroller: HTMLDivElement | undefined;
+
+  function openEditor(actionId: string) {
+    listScroll = scroller?.scrollTop ?? 0;
+    setCaptureEnded(undefined);
+    setSelected(actionId);
+    if (scroller) scroller.scrollTop = 0;
+  }
+
   function closeEditor() {
     cancelCapture();
     setCaptureEnded(undefined);
     setSelected(undefined);
+    if (scroller) scroller.scrollTop = listScroll;
   }
+
+  // An editor whose action left the lists closes like Back, so its capture
+  // ends and the same ID returning later does not reopen it.
+  createEffect(() => {
+    if (selected() !== undefined && data() && !editing()) untrack(closeEditor);
+  });
 
   const onChanged = () => void load();
   // Escape is reserved, so it reaches the panel and cancels a capture.
@@ -256,7 +282,7 @@ function ShortcutsEditor() {
   );
 
   return (
-    <div class="settings-list shortcuts-panel">
+    <div class="settings-list shortcuts-panel" ref={scroller}>
       <Show when={loadFailure()}>
         {(failure) => (
           <div class="shortcuts-load-failure">
@@ -326,10 +352,7 @@ function ShortcutsEditor() {
                   sources={sources()}
                   groupName={groupName}
                   labelOf={labelOf}
-                  onOpen={(actionId) => {
-                    setCaptureEnded(undefined);
-                    setSelected(actionId);
-                  }}
+                  onOpen={openEditor}
                 />
               </Show>
             </Show>

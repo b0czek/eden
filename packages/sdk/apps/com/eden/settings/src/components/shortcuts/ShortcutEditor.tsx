@@ -161,26 +161,27 @@ export default function ShortcutEditor(props: ShortcutEditorProps) {
         <For each={props.row.entry.lostDefaults}>{LostDefault}</For>
       </ul>
 
-      <Show when={!props.row.entry.broken}>
-        <Show
-          when={props.capturing}
-          fallback={
-            <div class="shortcut-editor-footer">
-              <Show when={props.captureEnded}>
-                {(reason) => (
-                  <div
-                    class="eden-notice eden-notice-warning shortcut-capture-ended"
-                    role="status"
-                  >
-                    <span class="eden-notice-icon">
-                      <FiAlertTriangle aria-hidden="true" />
-                    </span>
-                    <span class="eden-notice-content">
-                      {t(`settings.shortcuts.captureEnded.${reason()}`)}
-                    </span>
-                  </div>
-                )}
-              </Show>
+      {/* A running capture keeps its Cancel even when the row turns broken. */}
+      <Show
+        when={props.capturing}
+        fallback={
+          <div class="shortcut-editor-footer">
+            <Show when={props.captureEnded}>
+              {(reason) => (
+                <div
+                  class="eden-notice eden-notice-warning shortcut-capture-ended"
+                  role="status"
+                >
+                  <span class="eden-notice-icon">
+                    <FiAlertTriangle aria-hidden="true" />
+                  </span>
+                  <span class="eden-notice-content">
+                    {t(`settings.shortcuts.captureEnded.${reason()}`)}
+                  </span>
+                </div>
+              )}
+            </Show>
+            <Show when={!props.row.entry.broken}>
               <button
                 type="button"
                 class="eden-btn eden-btn-primary"
@@ -190,27 +191,24 @@ export default function ShortcutEditor(props: ShortcutEditorProps) {
                 <FiPlus aria-hidden="true" />
                 {t("settings.shortcuts.add")}
               </button>
-            </div>
-          }
-        >
-          <div class="shortcut-capture" role="status">
-            <TbOutlineKeyboard
-              class="shortcut-capture-icon"
-              aria-hidden="true"
-            />
-            <div class="shortcut-capture-text">
-              <strong>{t("settings.shortcuts.pressKey")}</strong>
-              <span>{t("settings.shortcuts.pressKeyHint")}</span>
-            </div>
-            <button
-              type="button"
-              class="eden-btn eden-btn-secondary"
-              onClick={() => props.onCancelCapture()}
-            >
-              {t("settings.shortcuts.cancel")}
-            </button>
+            </Show>
           </div>
-        </Show>
+        }
+      >
+        <div class="shortcut-capture" role="status">
+          <TbOutlineKeyboard class="shortcut-capture-icon" aria-hidden="true" />
+          <div class="shortcut-capture-text">
+            <strong>{t("settings.shortcuts.pressKey")}</strong>
+            <span>{t("settings.shortcuts.pressKeyHint")}</span>
+          </div>
+          <button
+            type="button"
+            class="eden-btn eden-btn-secondary"
+            onClick={() => props.onCancelCapture()}
+          >
+            {t("settings.shortcuts.cancel")}
+          </button>
+        </div>
       </Show>
     </div>
   );
