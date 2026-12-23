@@ -1,3 +1,5 @@
+import type { commonEn } from "./en.js";
+
 export const commonPl = {
   common: {
     ok: "OK",
@@ -23,4 +25,4 @@ export const commonPl = {
     remove: "Usuń",
     search: "Szukaj...",
   },
-};
+} satisfies { common: Record<keyof typeof commonEn.common, string> };

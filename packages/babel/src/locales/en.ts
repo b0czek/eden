@@ -23,4 +23,4 @@ export const commonEn = {
     remove: "Remove",
     search: "Search...",
   },
-};
+} as const;
