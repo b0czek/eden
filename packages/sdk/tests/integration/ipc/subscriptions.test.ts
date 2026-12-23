@@ -179,8 +179,6 @@ describe("client subscriptions across renderer IPC", () => {
     await expect(api.shellCommand("i18n/get-locale", {})).resolves.toEqual({
       locale: "pl",
     });
-    const common = await api.shellCommand("i18n/get-common", { locale: "pl" });
-    expect(common.translations).toMatchObject({ common: { cancel: "Anuluj" } });
     api.unsubscribe("i18n/locale-changed", onLocale);
   });
 

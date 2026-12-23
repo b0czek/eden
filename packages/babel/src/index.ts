@@ -1,5 +1,5 @@
-import * as eden from "@edenapp/client";
 import i18next, { type InitOptions, type i18n } from "i18next";
+import { commonTranslations } from "./common.js";
 
 export interface EdenI18nConfig {
   debug?: boolean;
@@ -9,7 +9,7 @@ export interface EdenI18nConfig {
 
 /**
  * Creates and initializes an i18next instance for Eden apps.
- * Merges app-specific resources with common translations fetched from system.
+ * Adds the common translations; the app's own resources win over them.
  */
 export async function createEdenI18n(
   config: EdenI18nConfig = {},
@@ -34,20 +34,17 @@ export async function createEdenI18n(
     partialBundledLanguages: true,
   });
 
-  return instance;
-}
-
-/**
- * Helper to fetch common translations from system and add them to the instance.
- */
-export async function loadCommonTranslations(instance: i18n, locale: string) {
-  try {
-    const { translations } = await eden.i18n.getCommon(locale);
-    // Merge into the default 'translation' namespace so t("common.ok") works
-    instance.addResourceBundle(locale, "translation", translations, true, true);
-  } catch (e) {
-    console.error("Failed to load common translations", e);
+  for (const [locale, translations] of Object.entries(commonTranslations)) {
+    instance.addResourceBundle(
+      locale,
+      "translation",
+      translations,
+      true,
+      false,
+    );
   }
+
+  return instance;
 }
 
 /**

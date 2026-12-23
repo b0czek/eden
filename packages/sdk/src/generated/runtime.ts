@@ -86,7 +86,6 @@ export const COMMAND_NAMES: readonly string[] = [
   "fs/watch",
   "fs/write",
   "fs/write-binary",
-  "i18n/get-common",
   "i18n/get-locale",
   "input/register-source",
   "input/report",

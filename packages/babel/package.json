@@ -21,10 +21,15 @@
       "import": "./dist/types.js",
       "default": "./dist/types.js"
     },
+    "./common": {
+      "types": "./dist/common.d.ts",
+      "import": "./dist/common.js",
+      "default": "./dist/common.js"
+    },
     "./generated/i18n": {
-      "types": "./dist/generated/i18n.d.ts",
-      "import": "./dist/generated/i18n.js",
-      "default": "./dist/generated/i18n.js"
+      "types": "./dist/common.d.ts",
+      "import": "./dist/common.js",
+      "default": "./dist/common.js"
     }
   },
   "files": [
@@ -37,6 +42,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "test": "vitest run",
     "clean": "rm -rf dist"
   },
   "dependencies": {
@@ -48,6 +54,7 @@
   },
   "devDependencies": {
     "@edenapp/types": "workspace:*",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

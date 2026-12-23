@@ -351,8 +351,6 @@ const fsCommands = {
 export { fsCommands as fs };
 
 const i18nCommands = {
-  ["getCommon"]: (locale: CommandArgs<"i18n/get-common">["locale"]): Promise<CommandResult<"i18n/get-common">> =>
-    invoke("i18n/get-common", { ["locale"]: locale }),
   ["getLocale"]: (): Promise<CommandResult<"i18n/get-locale">> =>
     invoke("i18n/get-locale", {  }),
   ["subscribe"]: <E extends "locale-changed">(event: E, callback: (data: EventData<`i18n/${E}`>) => void): Promise<void> =>

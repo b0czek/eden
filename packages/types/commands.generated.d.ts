@@ -588,11 +588,6 @@ export interface FsCommands {
  * I18nCommands - Commands for the "i18n" namespace
  */
 export interface I18nCommands {
-  "i18n/get-common": {
-    mode: "result";
-    args: { locale: string; };
-    response: { translations: import("./index").RecursiveObject<string>; };
-  };
   "i18n/get-locale": {
     mode: "result";
     args: Record<string, never>;
