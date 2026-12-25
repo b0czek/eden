@@ -12,6 +12,9 @@ import {
   syncEdenFrameBounds,
 } from "./utils";
 
+const NOT_DRAGGABLE =
+  "[data-eden-no-drag], button, a, input, select, textarea, label, [role=button]";
+
 /**
  * Setup window dragging for floating windows
  * @param dragSource - Event source (system overlay or document for custom drag regions)
@@ -70,8 +73,8 @@ export function setupWindowDragging(
       if (!target.closest(dragRegionSelector)) {
         return;
       }
-      // Allow opt-out for interactive controls inside a drag region.
-      if (target.closest("[data-eden-no-drag]")) {
+      // A press on a control inside the region belongs to the control.
+      if (target.closest(NOT_DRAGGABLE)) {
         return;
       }
     } else if (target.closest(".eden-app-frame-button")) {

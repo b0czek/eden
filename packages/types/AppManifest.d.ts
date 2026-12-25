@@ -14,7 +14,12 @@ export type WindowMode = "floating" | "tiled" | "both";
  * - "none": Don't inject any CSS
  */
 export type CSSInjectionMode = "none" | "tokens" | "full";
-export type AppFrameInjectionMode = "none" | "window-only" | "full" | boolean;
+export type AppFrameInjectionMode =
+  | "none"
+  | "window-only"
+  | "controls"
+  | "full"
+  | boolean;
 
 export interface WindowInjectionOptions {
   /**
@@ -28,6 +33,10 @@ export interface WindowInjectionOptions {
   /**
    * Inject Eden app frame runtime and visuals (default: true).
    * - true | "full": full Eden frame (rounded container + system top bar controls)
+   * - "controls": the app renders its own top bar, and Eden puts the window
+   *   controls at the right end of it. The bar leaves
+   *   `--eden-app-frame-controls-width` free there and marks itself with
+   *   `data-eden-drag-region`
    * - "window-only": keep frame runtime/container, but app renders its own top bar
    * - false | "none": disable app frame injection entirely
    */
