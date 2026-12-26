@@ -485,8 +485,11 @@ export const DaemonsLive = Layer.effect(
           Effect.catch((error) => Effect.asVoid(markFailed(app.id, error))),
         );
       }
-      for (const definition of loaded.values())
-        if (definition.enabled) yield* startAttempt(definition.appId, true);
+      const enabled = [...loaded.values()].filter(({ enabled }) => enabled);
+      yield* Effect.forEach(enabled, ({ appId }) => startAttempt(appId, true), {
+        concurrency: "unbounded",
+        discard: true,
+      });
     });
     yield* Effect.addFinalizer(() => shutdown);
     return {
