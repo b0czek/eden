@@ -104,13 +104,12 @@ import { setupWindowResizing } from "./window-resizing.js";
 
   const configuredAppFrameMode =
     window.edenFrame._internal.config.injections?.appFrame;
-  const appFrameMode =
-    configuredAppFrameMode === "window-only" ? "window-only" : "full";
-  const includeSystemTopBar = appFrameMode === "full";
+  // The app draws its own top bar around Eden's window controls.
+  const controlsOnly = configuredAppFrameMode === "controls";
+  const includeSystemControls = configuredAppFrameMode !== "window-only";
 
-  // Only create the Eden title bar in full mode.
-  const overlay = includeSystemTopBar
-    ? createOverlay(window.edenFrame._internal.config)
+  const overlay = includeSystemControls
+    ? createOverlay(window.edenFrame._internal.config, controlsOnly)
     : null;
 
   const syncOverlayMode = (): void => {
@@ -119,6 +118,7 @@ import { setupWindowResizing } from "./window-resizing.js";
     overlay.classList.toggle("eden-app-frame-tiled", isTiled);
     const title = overlay.querySelector<HTMLElement>("#eden-app-frame-title");
     if (!isTiled) closeLayoutCompass?.();
+    if (controlsOnly) refreshLayoutCompassLocale?.();
     if (!title) return;
     if (isTiled) {
       title.setAttribute("role", "button");
@@ -140,7 +140,7 @@ import { setupWindowResizing } from "./window-resizing.js";
       const rawName = window.edenFrame._internal.appName;
       appName = getAppName(rawName, "en");
 
-      if (includeSystemTopBar) {
+      if (includeSystemControls) {
         // Async fetch locale for title text
         eden.i18n
           .getLocale()
@@ -171,15 +171,19 @@ import { setupWindowResizing } from "./window-resizing.js";
       }
     }
 
-    if (includeSystemTopBar) {
+    if (includeSystemControls) {
       // Setup system top bar button handlers
       setupCloseButton();
       setupMinimizeButton();
-      setupToggleModeButton();
+      // Without a title, this button opens the layout compass instead.
+      if (!controlsOnly) setupToggleModeButton();
       if (overlay) {
         const layoutCompass = setupLayoutCompass(overlay, {
           getLocale: () => currentLocale,
           getMode: () => window.edenFrame?._internal.currentMode ?? "floating",
+          trigger: overlay.querySelector<HTMLElement>(
+            controlsOnly ? "#eden-toggle-mode-btn" : "#eden-app-frame-title",
+          ),
         });
         closeLayoutCompass = layoutCompass.close;
         refreshLayoutCompassLocale = layoutCompass.refreshLocale;
@@ -262,7 +266,7 @@ import { setupWindowResizing } from "./window-resizing.js";
 
     // Setup window dragging
     if (isMovable) {
-      if (overlay) {
+      if (overlay && !controlsOnly) {
         cleanupDrag = setupWindowDragging(overlay, currentBoundsRef);
       } else {
         cleanupDrag = setupWindowDragging(document, currentBoundsRef, {

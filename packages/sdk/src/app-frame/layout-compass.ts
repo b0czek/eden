@@ -4,15 +4,21 @@ import type {
   TileLayoutNeighbor,
   TileLayoutState,
 } from "@edenapp/types";
+import { log } from "../platform/logging/logger";
+import { toggleAppFrameViewMode } from "./button-handlers.js";
 import { getAppName } from "./ui-builder.js";
 
 interface LayoutCompassOptions {
   getLocale: () => string;
   getMode: () => "tiled" | "floating";
+  /** Opens the compass: the title, or the layout button without a title. */
+  trigger: HTMLElement | null;
 }
 
 interface CompassCopy {
   heading: string;
+  float: string;
+  tile: string;
   expand: (direction: string, name: string) => string;
   swap: (direction: string, name: string) => string;
   directions: Record<TileLayoutDirection, string>;
@@ -21,12 +27,16 @@ interface CompassCopy {
 const copy: Record<"en" | "pl", CompassCopy> = {
   en: {
     heading: "Arrange window",
+    float: "Float window",
+    tile: "Tile window",
     expand: (direction, name) => `Expand ${direction} over ${name}`,
     swap: (direction, name) => `Swap ${direction} with ${name}`,
     directions: { top: "up", right: "right", bottom: "down", left: "left" },
   },
   pl: {
     heading: "Ułóż okno",
+    float: "Odepnij okno",
+    tile: "Przypnij okno",
     expand: (direction, name) => `Rozszerz ${direction} na ${name}`,
     swap: (direction, name) => `Zamień ${direction} z ${name}`,
     directions: {
@@ -44,20 +54,25 @@ function getCopy(locale: string): CompassCopy {
   return locale.toLowerCase().startsWith("pl") ? copy.pl : copy.en;
 }
 
+function hasNeighbor(state: TileLayoutState): boolean {
+  return Object.values(state.neighbors).some(Boolean);
+}
+
 export function setupLayoutCompass(
   overlay: HTMLElement,
   options: LayoutCompassOptions,
 ): { close: () => void; refreshLocale: () => void } {
-  const titleButton = overlay.querySelector<HTMLElement>(
-    "#eden-app-frame-title",
-  );
+  const { trigger } = options;
   const compass = overlay.querySelector<HTMLElement>(
     "#eden-tile-layout-compass",
   );
   const heading = overlay.querySelector<HTMLElement>(
     "#eden-tile-layout-heading-text",
   );
-  if (!titleButton || !compass || !heading) {
+  const floatButton = compass?.querySelector<HTMLButtonElement>(
+    "#eden-tile-layout-float",
+  );
+  if (!trigger || !compass || !heading) {
     return { close: () => {}, refreshLocale: () => {} };
   }
 
@@ -67,9 +82,9 @@ export function setupLayoutCompass(
   const close = (): void => {
     compass.hidden = true;
     if (options.getMode() === "tiled") {
-      titleButton.setAttribute("aria-expanded", "false");
+      trigger.setAttribute("aria-expanded", "false");
     } else {
-      titleButton.removeAttribute("aria-expanded");
+      trigger.removeAttribute("aria-expanded");
     }
     state = null;
   };
@@ -92,6 +107,8 @@ export function setupLayoutCompass(
     const strings = getCopy(options.getLocale());
     heading.textContent = strings.heading;
     compass.setAttribute("aria-label", strings.heading);
+    // Alone in the workspace, the window can only be floated.
+    compass.classList.toggle("eden-tile-layout-alone", !hasNeighbor(nextState));
 
     for (const direction of directions) {
       const edge = compass.querySelector<HTMLElement>(
@@ -125,6 +142,14 @@ export function setupLayoutCompass(
   };
 
   const refreshLocale = (): void => {
+    const strings = getCopy(options.getLocale());
+    if (floatButton) {
+      floatButton.textContent = strings.float;
+      const label =
+        options.getMode() === "tiled" ? strings.heading : strings.tile;
+      trigger.title = label;
+      trigger.setAttribute("aria-label", label);
+    }
     if (state) {
       render(state);
     }
@@ -146,13 +171,12 @@ export function setupLayoutCompass(
         close();
         return;
       }
-      const hasNeighbor = Object.values(nextState.neighbors).some(Boolean);
-      if (!hasNeighbor) {
+      if (!hasNeighbor(nextState) && !floatButton) {
         close();
         return;
       }
       compass.hidden = false;
-      titleButton.setAttribute("aria-expanded", "true");
+      trigger.setAttribute("aria-expanded", "true");
       render(nextState);
     } catch {
       busy = false;
@@ -173,7 +197,7 @@ export function setupLayoutCompass(
         ? eden.view.expandTile(direction)
         : eden.view.swapTile(direction));
       busy = false;
-      if (!Object.values(nextState.neighbors).some(Boolean)) {
+      if (!hasNeighbor(nextState)) {
         close();
         return;
       }
@@ -184,11 +208,23 @@ export function setupLayoutCompass(
     }
   };
 
-  titleButton.addEventListener("click", () => void open());
-  titleButton.addEventListener("keydown", (event) => {
+  trigger.addEventListener("click", () => {
+    if (floatButton && options.getMode() === "floating") {
+      toggleAppFrameViewMode().catch(log.error);
+      return;
+    }
+    void open();
+  });
+  trigger.addEventListener("keydown", (event) => {
+    // A button turns these keys into a click by itself.
+    if (trigger instanceof HTMLButtonElement) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     void open();
+  });
+  floatButton?.addEventListener("click", () => {
+    close();
+    toggleAppFrameViewMode().catch(log.error);
   });
   compass.addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>(
@@ -207,7 +243,7 @@ export function setupLayoutCompass(
       if (
         !compass.hidden &&
         !compass.contains(target) &&
-        !titleButton.contains(target)
+        !trigger.contains(target)
       ) {
         close();
       }

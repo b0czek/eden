@@ -87,6 +87,24 @@ For `both`, `defaultMode` selects the initial mode.
 Without it, Eden prefers tiled mode when desktop tiling is enabled.
 Eden injects the window frame and EdenCSS by default.
 
+If your app has its own top bar, set `window.injections.appFrame` to `"controls"`.
+Eden then does not add a title bar. It puts the window controls at the right end of your bar:
+
+```css
+.top-bar {
+  height: 60px;
+  padding-right: var(--eden-app-frame-controls-width, 12px);
+}
+```
+
+- Put the bar at the top of the window. For a height other than 60 px, set
+  `--eden-app-frame-header-height` on `:root`.
+- The controls stay above your dialogs. Keep dialogs below
+  `--eden-app-frame-controls-height`.
+- The controls use the text color of `body`.
+- Add `data-eden-drag-region` to the bar, so that the user can drag a floating window by it.
+  Buttons, links, and fields in the bar continue to operate.
+
 The [manifest types](../packages/types/AppManifest.d.ts) list all fields.
 Add [file handlers](filesystem.md#opening-files-and-picking-locations),
 [settings](settings.md#app-manifest-settings), or [DLC extension points](dlc-packages.md) as needed.
