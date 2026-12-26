@@ -5,7 +5,10 @@
 
 .eden-notice-region {
   position: fixed;
-  top: calc(var(--eden-app-frame-inset, 0px) + var(--eden-space-md));
+  top: calc(
+    var(--eden-app-frame-controls-height, var(--eden-app-frame-inset, 0px)) +
+    var(--eden-space-md)
+  );
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--eden-z-tooltip);
@@ -17,7 +20,7 @@
   width: min(480px, calc(100vw - 2 * var(--eden-space-md)));
   max-height: calc(
     100vh -
-    var(--eden-app-frame-inset, 0px) -
+    var(--eden-app-frame-controls-height, var(--eden-app-frame-inset, 0px)) -
     2 *
     var(--eden-space-md)
   );
