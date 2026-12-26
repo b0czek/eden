@@ -1,5 +1,11 @@
 # @edenapp/types
 
+## 0.22.0
+
+### Minor Changes
+
+- dfc9147: Apps with their own top bar can set `window.injections.appFrame` to `"controls"`. Eden then puts the window controls in that bar instead of adding a title bar above it.
+
 ## 0.21.1
 
 ## 0.21.0

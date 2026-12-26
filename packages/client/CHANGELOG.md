@@ -1,5 +1,16 @@
 # @edenapp/client
 
+## 0.22.0
+
+### Minor Changes
+
+- 704cd2a: `@edenapp/babel` includes the shared `common.*` labels instead of loading them from the system, so they are available without a host, fall back to English, and can be replaced by an app's own `common.*` translations. Import them from `@edenapp/babel/common`. The `i18n/get-common` command and `loadCommonTranslations` are removed: rebuild apps that use an older `@edenapp/babel`.
+
+### Patch Changes
+
+- Updated dependencies [dfc9147]
+  - @edenapp/types@0.22.0
+
 ## 0.21.1
 
 ### Patch Changes
