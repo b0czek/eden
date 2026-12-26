@@ -1,5 +1,14 @@
 # com.eden.settings
 
+## 0.22.0
+
+### Patch Changes
+
+- Updated dependencies [704cd2a]
+  - @edenapp/client@0.22.0
+  - @edenapp/solid-kit@0.22.0
+  - @edenapp/tablets@0.22.0
+
 ## 0.21.1
 
 ### Patch Changes

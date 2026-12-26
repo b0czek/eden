@@ -1,5 +1,18 @@
 # @edenapp/sdk
 
+## 0.22.0
+
+### Minor Changes
+
+- 704cd2a: `@edenapp/babel` includes the shared `common.*` labels instead of loading them from the system, so they are available without a host, fall back to English, and can be replaced by an app's own `common.*` translations. Import them from `@edenapp/babel/common`. The `i18n/get-common` command and `loadCommonTranslations` are removed: rebuild apps that use an older `@edenapp/babel`.
+- dfc9147: Apps with their own top bar can set `window.injections.appFrame` to `"controls"`. Eden then puts the window controls in that bar instead of adding a title bar above it.
+
+### Patch Changes
+
+- Updated dependencies [dfc9147]
+  - @edenapp/types@0.22.0
+  - @edenapp/genesis@0.22.0
+
 ## 0.21.1
 
 ### Patch Changes
