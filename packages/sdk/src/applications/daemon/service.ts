@@ -58,6 +58,16 @@ export interface Daemons {
   restart: (
     appId: string,
   ) => Effect.Effect<void, DaemonLaunchError | DaemonStopError>;
+  /** Whether the daemon runs, or is about to, under Eden's supervision. */
+  canSuspend: (appId: string) => boolean;
+  /** Stop a daemon that can start again as it is configured now. The result
+   * starts it under its restart policy. */
+  suspend: (
+    appId: string,
+  ) => Effect.Effect<
+    Effect.Effect<void, DaemonLaunchError>,
+    DaemonValidationError | DaemonStopError
+  >;
   shutdown: () => Effect.Effect<void>;
   changed: Event<{ status: DaemonStatus }>;
   /** Capture the current launch attempt synchronously; return queued exit handling. */
@@ -409,6 +419,22 @@ export const DaemonsLive = Layer.effect(
       if (processes.getAppInstance(appId)) yield* stop(appId);
       yield* start(appId);
     });
+    function canSuspend(appId: string) {
+      if (!isDaemon(appId) || shuttingDown) return false;
+      const instance = processes.getAppInstance(appId);
+      if (instance) return instance.owner.kind === "system";
+      const { state } = getRuntime(appId);
+      return state === "starting" || state === "backoff";
+    }
+    const suspend = Effect.fn(function* (appId: string) {
+      yield* validateDefinition(
+        loaded.get(appId) ?? defaultDefinition(appId),
+        true,
+      );
+      const resume = startAttempt(appId, true);
+      yield* stop(appId).pipe(Effect.tapError(() => Effect.ignore(resume)));
+      return resume;
+    });
     function processTerminated(appId: string, code: number) {
       return runtimes.get(appId)?.supervisor?.terminated(code) ?? Effect.void;
     }
@@ -497,6 +523,8 @@ export const DaemonsLive = Layer.effect(
       start,
       stop,
       restart,
+      canSuspend,
+      suspend,
       shutdown: () => shutdown,
       changed,
       processExited,

@@ -46,6 +46,7 @@ import { fileIconUrl } from "./file-icon";
 import { InstalledPackages } from "./installed";
 import { createPackageManifests } from "./manifests";
 import { createPackageMutations } from "./mutations";
+import type { PackageHostControl } from "./ports";
 import { PackageTransactions } from "./transactions";
 import type {
   InstalledPackageListOptions,
@@ -56,6 +57,9 @@ import type {
 export interface Packages {
   installed: Event<PackageEvents["installed"]>;
   uninstalled: Event<PackageEvents["uninstalled"]>;
+  /** Lets Eden stop and start hosts for changes of their DLCs. Returns what
+   * ends that. */
+  connectHostControl: (control: PackageHostControl) => () => void;
   initialize: () => Effect.Effect<
     void,
     PackageInitializationError | FilesystemIoFailed
@@ -162,12 +166,20 @@ export const PackagesLive = Layer.effect(
       permissions,
       manifests,
     });
+    let hostControl: PackageHostControl | undefined;
+    function connectHostControl(control: PackageHostControl) {
+      hostControl = control;
+      return () => {
+        if (hostControl === control) hostControl = undefined;
+      };
+    }
     const mutations = createPackageMutations({
       appsDirectory,
       catalog,
       registry,
       permissions,
       runtimeContexts,
+      hostControl: () => hostControl,
       manifests,
       packageTransactions,
       installed,
@@ -263,6 +275,9 @@ export const PackagesLive = Layer.effect(
       if (manifest.kind === "dlc") {
         const host = catalog.getApp(manifest.hostAppId);
         const existing = catalog.getDlc(manifest.id);
+        const runningHosts = [host?.id, existing?.hostAppId].filter(
+          (id): id is string => !!id && !!runtimeContexts.get(id),
+        );
         const compatibilityErrors = host
           ? genesisBundler.isDlcCompatible(host, manifest).errors
           : [`Host app ${manifest.hostAppId} is not installed`];
@@ -275,9 +290,10 @@ export const PackagesLive = Layer.effect(
             existingVersion: existing?.version,
             host,
             compatibilityErrors,
-            hostRunning:
-              (!!host && !!runtimeContexts.get(host.id)) ||
-              (!!existing && !!runtimeContexts.get(existing.hostAppId)),
+            hostRunning: runningHosts.length > 0,
+            hostRestarts:
+              runningHosts.length > 0 &&
+              runningHosts.every((id) => hostControl?.canSuspend(id) === true),
             replaceable: !existing?.isPrebuilt,
           },
         };
@@ -393,6 +409,7 @@ export const PackagesLive = Layer.effect(
     return {
       installed,
       uninstalled,
+      connectHostControl,
       initialize,
       getPackageInfo,
       getPackageInfoFromHostPath,
