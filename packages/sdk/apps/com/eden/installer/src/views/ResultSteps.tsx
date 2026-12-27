@@ -3,9 +3,8 @@ import { failureReason } from "../failure";
 import { t } from "../i18n";
 import type { InspectedPackage } from "../inspection";
 import type { Installer, Step } from "../installer";
-import { Details } from "./Details";
 import { Footer } from "./Footer";
-import { Notice } from "./Notice";
+import { Details, Notice } from "./Notice";
 
 export function InstalledStep(props: {
   installer: Installer;

@@ -1,6 +1,7 @@
 import { FiAlertTriangle, FiCheckCircle, FiInfo } from "solid-icons/fi";
 import type { JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { t } from "../i18n";
 
 const ICONS = {
   info: FiInfo,
@@ -24,6 +25,16 @@ export function Notice(props: {
         aria-hidden="true"
       />
       <div>{props.children}</div>
+    </div>
+  );
+}
+
+/** Eden's original message, for the person who has to find the cause. */
+export function Details(props: { text: string }) {
+  return (
+    <div class="installer-details">
+      {t("installer.details")}
+      <pre>{props.text}</pre>
     </div>
   );
 }

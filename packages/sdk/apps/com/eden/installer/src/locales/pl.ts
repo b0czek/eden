@@ -18,12 +18,7 @@ export const pl = {
     reinstall: "Zainstaluj ponownie",
     downgrade: "Zainstaluj starszą wersję",
     replace: "Zastąp",
-    removing: {
-      update: "Zaktualizuj i usuń dodatki",
-      reinstall: "Zainstaluj ponownie i usuń dodatki",
-      downgrade: "Zainstaluj starszą wersję i usuń dodatki",
-      replace: "Zastąp i usuń dodatki",
-    },
+    replaces: "Zastępuje: {app}.",
     older: "Ta wersja jest starsza od zainstalowanej.",
     same: "Ta wersja jest już zainstalowana.",
     removedAddons: "Te dodatki nie działają z tą wersją i zostaną usunięte:",
@@ -36,7 +31,9 @@ export const pl = {
       "Pełny dostęp do urządzenia. Aplikacja może odczytać, zmienić i usunąć każdy plik dostępny dla systemu, uruchamiać inne programy i korzystać z sieci.",
     everything:
       "Wszystko, na co system pozwala aplikacjom, na przykład zmieniać dowolne pliki, zarządzać użytkownikami i aplikacjami oraz wyłączyć urządzenie.",
-    noAccess: "Aplikacja nie prosi o specjalny dostęp.",
+    remote:
+      "Aplikacja wczytuje się z internetu, z adresu {host}. Może się zmienić w każdej chwili.",
+    fromAuthor: "Opis od autora",
     addonAccess:
       "Dodatek działa jako część aplikacji {app} i ma taki sam dostęp.",
     unknownAccess: "Inny dostęp: {permission}",
@@ -51,6 +48,7 @@ export const pl = {
       filesWrite: "Zmieniać i usuwać pliki",
       filesRead: "Odczytywać pliki",
       filesPath: "Sprawdzać, gdzie na dysku są pliki",
+      media: "Korzystać z sieci, kamery i mikrofonu",
       drivesEject: "Wysuwać dyski",
       drivesRead: "Widzieć podłączone dyski",
       windows: "Przesuwać, pokazywać i ukrywać okna innych aplikacji",
@@ -93,7 +91,7 @@ export const pl = {
     },
     closeWhileInstalling:
       "Możesz zamknąć to okno. Instalacja będzie trwać dalej, a o wyniku poinformuje powiadomienie.",
-    nextFile: "Następny plik: {file}",
+    busy: "Poczekaj na koniec tej instalacji, a potem otwórz drugi plik jeszcze raz.",
     installed: "Wersja {version} jest zainstalowana.",
     openApp: "Otwórz",
     openFailed: "Aplikacja jest zainstalowana, ale nie udało się jej otworzyć.",
@@ -112,6 +110,9 @@ export const pl = {
       "app-running":
         "Aplikacja jest uruchomiona. Zamknij ją i spróbuj ponownie.",
       "id-taken": "System używa już identyfikatora tego pakietu.",
+      changed: "Plik zmienił się od otwarcia.",
+      denied:
+        "System nie ma dostępu do potrzebnego pliku. Szczegóły podają, do którego.",
       unknown: "Nic nie zostało zmienione.",
     },
   },

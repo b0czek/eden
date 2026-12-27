@@ -15,7 +15,6 @@ import { log } from "../../platform/logging/logger";
 import { AppsDirectory, DistPath } from "../../runtime/inputs";
 import { DEFAULT_PACKAGE_ICON_DATA_URL } from "./default-icon";
 import { PackageResourceError } from "./errors";
-import { imageDataUrl } from "./image-data-url";
 import { InstalledPackages } from "./installed";
 
 export interface PackageCatalog {
@@ -144,7 +143,7 @@ export const PackageCatalogLive = Layer.effect(
     ) {
       const imagePath = yield* resolveContainedPath(packageId, relativePath);
       const content = yield* io.readFile(imagePath);
-      return imageDataUrl(imagePath, content);
+      return `data:${imageMimeType(imagePath)};base64,${content.toString("base64")}`;
     });
     const getImage = Effect.fn(function* (
       packageId: string,
@@ -265,6 +264,21 @@ export const PackageCatalogLive = Layer.effect(
         );
       return yield* resolveContainedPath(dlcId, relativePath);
     });
+    function imageMimeType(filePath: string): string {
+      const types: Record<string, string> = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".svg": "image/svg+xml",
+        ".gif": "image/gif",
+        ".webp": "image/webp",
+        ".ico": "image/x-icon",
+      };
+      return (
+        types[path.extname(filePath).toLowerCase()] ??
+        "application/octet-stream"
+      );
+    }
     return {
       dlcDirectory,
       get,

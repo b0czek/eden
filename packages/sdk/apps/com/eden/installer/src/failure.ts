@@ -7,6 +7,8 @@ export type FailureReason =
   | "disk-full"
   | "app-running"
   | "id-taken"
+  | "changed"
+  | "denied"
   | "unknown";
 
 /** The first match wins: a failed rollback also quotes the first failure. */
@@ -15,6 +17,8 @@ const REASONS: [RegExp, FailureReason][] = [
   [/ENOSPC/, "disk-full"],
   // The system lacks a tool; nothing is wrong with the file.
   [/zstd executable not found/, "unknown"],
+  [/EACCES|EPERM/, "denied"],
+  [/ file changed /, "changed"],
   [/ENOENT|ENODEV|EIO|[Vv]olume/, "file-missing"],
   [/Unsupported \.edenite archive version/, "newer-format"],
   [/must be stopped/, "app-running"],

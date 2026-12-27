@@ -7,6 +7,7 @@ import type {
   DlcManifest,
   InstalledPackageInfo,
   OperationHandle,
+  PackageInfo,
   UserProfile,
 } from "@edenapp/types";
 import * as Effect from "effect/Effect";
@@ -63,6 +64,55 @@ describe("DLC package lifecycle", () => {
   afterEach(async () => {
     await eden.dispose();
     await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it("installs only the package file that was inspected", async () => {
+    const drive = path.join(root, "swap");
+    const other = path.join(root, "other");
+    await fs.mkdir(drive);
+    await fs.mkdir(other);
+    const manifest: AppManifest = {
+      id: "com.example.swap",
+      name: "Swap",
+      version: "1.0.0",
+      frontend: { entry: "index.html" },
+    };
+    const file = await makeArchive(root, drive, manifest, {
+      "index.html": "inspected",
+    });
+    await makeArchive(root, other, manifest, { "index.html": "swapped" });
+    await eden.runtime.effects.run(
+      eden.runtime.volumes.register({
+        id: "swap",
+        label: "Swap",
+        kind: "removable",
+        rootPath: drive,
+      }),
+    );
+    const source = { volume: "swap", path: file };
+    const caller = { principal: { kind: "user" as const, profile: vendor } };
+    const { digest } = await eden.execute<PackageInfo>(
+      "package/get-info",
+      { location: source },
+      caller,
+    );
+    expect(digest).toBeDefined();
+
+    const inspected = await fs.readFile(path.join(drive, file));
+    await fs.copyFile(path.join(other, file), path.join(drive, file));
+    await expect(
+      eden.complete("package/install", { source, digest }, caller),
+    ).rejects.toThrow("changed since it was inspected");
+    expect(eden.runtime.services.catalog.get(manifest.id)).toBeUndefined();
+
+    await fs.writeFile(path.join(drive, file), inspected);
+    await eden.complete("package/install", { source, digest }, caller);
+    await expect(
+      fs.readFile(
+        path.join(eden.paths.appsDirectory, manifest.id, "index.html"),
+        "utf8",
+      ),
+    ).resolves.toBe("inspected");
   });
 
   it("holds the source-volume lease through archive extraction while eject drains", async () => {

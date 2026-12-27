@@ -1,7 +1,8 @@
 import { Show } from "solid-js";
 import { t } from "../i18n";
-import type { Installer } from "../installer";
+import type { Installer, Step } from "../installer";
 import { Footer } from "./Footer";
+import { Notice } from "./Notice";
 
 /** The phases that Eden reports, in the words of the user. */
 const PHASES = {
@@ -13,7 +14,10 @@ const PHASES = {
   "rolling-back-transaction": "restoring",
 } as const;
 
-export function InstallingStep(props: { installer: Installer }) {
+export function InstallingStep(props: {
+  installer: Installer;
+  step: Extract<Step, { kind: "installing" }>;
+}) {
   const phase = () =>
     PHASES[props.installer.phase() as keyof typeof PHASES] ?? "preparing";
   return (
@@ -27,14 +31,10 @@ export function InstallingStep(props: { installer: Installer }) {
           </div>
         </div>
         <p>{t("installer.closeWhileInstalling")}</p>
-        <Show when={props.installer.next()}>
-          {(location) => (
-            <p>
-              {t("installer.nextFile", {
-                file: location().path.split("/").at(-1) ?? "",
-              })}
-            </p>
-          )}
+        <Show when={props.step.refusedFile}>
+          <Notice tone="warning" role="alert">
+            {t("installer.busy")}
+          </Notice>
         </Show>
       </div>
       <Footer onClose={props.installer.closeWhenDone} />

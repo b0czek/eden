@@ -43,6 +43,8 @@ export interface ExtractOptions {
   outputDirectory: string;
   verbose?: boolean;
   verifyChecksum?: boolean;
+  /** The digest from `getInfo`. Any other package is refused. */
+  digest?: string;
 }
 
 async function initCompressor(): Promise<void> {
@@ -130,13 +132,15 @@ export async function getInfo(edenitePath: string): Promise<{
   manifest?: PackageManifest;
   error?: string;
   checksum?: string;
+  digest?: string;
 }> {
   try {
-    const { metadata } = await readArchiveMetadata(edenitePath);
+    const { metadata, digest } = await readArchiveMetadata(edenitePath);
     return {
       success: true,
       manifest: metadata.manifest,
       checksum: metadata.checksum,
+      digest,
     };
   } catch (error) {
     return {
@@ -152,16 +156,11 @@ export async function getInfo(edenitePath: string): Promise<{
  */
 export async function readIcon(
   edenitePath: string,
-): Promise<{ path: string; content: Buffer } | undefined> {
+): Promise<Buffer | undefined> {
   const { metadata, payloadOffset } = await readArchiveMetadata(edenitePath);
   const { icon } = metadata.manifest;
   if (!icon) return undefined;
-  const content = await readArchivePayloadFile(
-    edenitePath,
-    payloadOffset,
-    icon,
-  );
-  return content && { path: icon, content };
+  return readArchivePayloadFile(edenitePath, payloadOffset, icon);
 }
 
 export async function extract(options: ExtractOptions): Promise<{
@@ -176,7 +175,11 @@ export async function extract(options: ExtractOptions): Promise<{
     verifyChecksum = true,
   } = options;
   try {
-    const { metadata, payloadOffset } = await readArchiveMetadata(edenitePath);
+    const { metadata, digest, payloadOffset } =
+      await readArchiveMetadata(edenitePath);
+    if (options.digest && options.digest !== digest) {
+      throw new Error("The package file changed since it was inspected");
+    }
     if (verifyChecksum) {
       const checksum = await calculateFileChecksum(edenitePath, payloadOffset);
       if (checksum !== metadata.checksum) {
@@ -186,7 +189,12 @@ export async function extract(options: ExtractOptions): Promise<{
       }
     }
     await fs.mkdir(outputDirectory, { recursive: true });
-    await extractArchivePayload(edenitePath, payloadOffset, outputDirectory);
+    await extractArchivePayload(
+      edenitePath,
+      payloadOffset,
+      outputDirectory,
+      verifyChecksum ? metadata.checksum : undefined,
+    );
     const extracted = await validateManifest(
       path.join(outputDirectory, "manifest.json"),
     );

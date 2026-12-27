@@ -27,11 +27,10 @@ export function ReadyStep(props: {
     const { preview } = props.pkg;
     return preview.kind === "dlc" ? localized(preview.host?.name) : "";
   };
-  const label = () => {
-    const kind = change();
-    return kind !== "install" && removed().length > 0
-      ? t(`installer.removing.${kind}`)
-      : t(`installer.${kind}`);
+  /** The installed name, when the new package does not carry it. */
+  const replaced = () => {
+    const name = localized(props.pkg.installed?.name);
+    return name === localized(props.pkg.manifest.name) ? undefined : name;
   };
   return (
     <>
@@ -41,8 +40,12 @@ export function ReadyStep(props: {
             {t("installer.changed")}
           </Notice>
         </Show>
-        <Show when={localized(props.pkg.manifest.description)}>
-          {(description) => <p>{description()}</p>}
+        <Show when={replaced()}>
+          {(app) => (
+            <Notice tone="warning">
+              {t("installer.replaces", { app: app() })}
+            </Notice>
+          )}
         </Show>
         <Show when={change() === "downgrade"}>
           <Notice tone="warning">{t("installer.older")}</Notice>
@@ -66,12 +69,20 @@ export function ReadyStep(props: {
           </Notice>
         </Show>
         <Access pkg={props.pkg} />
+        <Show when={localized(props.pkg.manifest.description)}>
+          {(description) => (
+            <section>
+              <h2>{t("installer.fromAuthor")}</h2>
+              <p>{description()}</p>
+            </section>
+          )}
+        </Show>
       </div>
       <Footer
         cancels
         onClose={props.installer.close}
         action={{
-          label: label(),
+          label: t(`installer.${change()}`),
           destructive: change() === "downgrade" || removed().length > 0,
           run: props.installer.install,
         }}

@@ -735,7 +735,7 @@ export interface PackageCommands {
   };
   "package/install": {
     mode: "operation";
-    args: { source: { volume: string; path: string; }; replace?: boolean | undefined; };
+    args: { source: { volume: string; path: string; }; replace?: boolean | undefined; digest?: string | undefined; };
     response: import("./index").OperationHandle<"package/install">;
     completion: import("./index").RuntimeAppManifest | import("./index").RuntimeDlcManifest;
   };

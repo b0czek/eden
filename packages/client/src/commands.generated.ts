@@ -446,8 +446,8 @@ const packageCommands = {
     invoke("package/get-info", { ["location"]: location }),
   ["getSize"]: (packageId: CommandArgs<"package/get-size">["packageId"]): Promise<CommandResult<"package/get-size">> =>
     invoke("package/get-size", { ["packageId"]: packageId }),
-  ["install"]: (source: CommandArgs<"package/install">["source"], options?: Pick<CommandArgs<"package/install">, "replace"> & { submission?: OperationSubmission }): Promise<CommandResult<"package/install">> =>
-    invoke("package/install", { ["source"]: source, ["replace"]: options?.["replace"] }, options?.submission),
+  ["install"]: (source: CommandArgs<"package/install">["source"], options?: Pick<CommandArgs<"package/install">, "replace" | "digest"> & { submission?: OperationSubmission }): Promise<CommandResult<"package/install">> =>
+    invoke("package/install", { ["source"]: source, ["replace"]: options?.["replace"], ["digest"]: options?.["digest"] }, options?.submission),
   ["isHotReloadEnabled"]: (packageId: CommandArgs<"package/is-hot-reload-enabled">["packageId"]): Promise<CommandResult<"package/is-hot-reload-enabled">> =>
     invoke("package/is-hot-reload-enabled", { ["packageId"]: packageId }),
   ["list"]: (options?: Pick<CommandArgs<"package/list">, "showHidden" | "showRestricted">): Promise<CommandResult<"package/list">> =>

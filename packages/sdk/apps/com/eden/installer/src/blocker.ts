@@ -15,7 +15,7 @@ export type Blocker =
   | { kind: "running-daemon"; app: Name };
 
 export function findBlocker(pkg: InspectedPackage): Blocker | undefined {
-  const { manifest, preview } = pkg;
+  const { manifest, preview, installed } = pkg;
   if (!pkg.allowed) return { kind: "not-allowed" };
   if (!preview.replaceable) {
     const addon =
@@ -37,7 +37,8 @@ export function findBlocker(pkg: InspectedPackage): Blocker | undefined {
       detail: preview.compatibilityErrors.join("\n"),
     };
   if (preview.hostRunning && !restartsHost(pkg)) {
-    const app = preview.kind === "dlc" ? preview.host : manifest;
+    // The installed app is the one that runs, whatever the new one is.
+    const app = preview.kind === "dlc" ? preview.host : installed;
     const daemon = app?.kind !== "dlc" && !app?.frontend;
     return {
       kind: daemon ? "running-daemon" : "running",

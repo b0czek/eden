@@ -48,7 +48,9 @@ export function PackageView(props: {
           )}
         </Match>
         <Match when={at("installing")}>
-          <InstallingStep installer={props.installer} />
+          {(step) => (
+            <InstallingStep installer={props.installer} step={step()} />
+          )}
         </Match>
         <Match when={at("installed")}>
           {(step) => (

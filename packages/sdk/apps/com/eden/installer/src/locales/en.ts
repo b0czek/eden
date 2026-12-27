@@ -18,12 +18,7 @@ export const en = {
     reinstall: "Reinstall",
     downgrade: "Install older version",
     replace: "Replace",
-    removing: {
-      update: "Update and remove add-ons",
-      reinstall: "Reinstall and remove add-ons",
-      downgrade: "Install older version and remove add-ons",
-      replace: "Replace and remove add-ons",
-    },
+    replaces: "Replaces {app}.",
     older: "This version is older than the installed one.",
     same: "This version is already installed.",
     removedAddons:
@@ -36,7 +31,9 @@ export const en = {
       "Full access to this device. The app can read, change, and delete any file that the system can, run other programs, and use the network.",
     everything:
       "Everything the system lets apps do, such as change any file, manage users and apps, and shut down the device.",
-    noAccess: "The app asks for no special access.",
+    remote:
+      "The app loads from the internet, from {host}. It can change at any time.",
+    fromAuthor: "Description from the author",
     addonAccess: "The add-on runs as part of {app} and has the same access.",
     unknownAccess: "Other access: {permission}",
     access: {
@@ -50,6 +47,7 @@ export const en = {
       filesWrite: "Change and delete files",
       filesRead: "Read files",
       filesPath: "See where files are on the disk",
+      media: "Use the network, camera, and microphone",
       drivesEject: "Eject drives",
       drivesRead: "See connected drives",
       windows: "Move, show, and hide windows of other apps",
@@ -91,7 +89,7 @@ export const en = {
     },
     closeWhileInstalling:
       "You can close this window. The installation continues, and a notification tells you the result.",
-    nextFile: "Opens next: {file}",
+    busy: "Wait until this installation ends, then open the other file again.",
     installed: "Version {version} is installed.",
     openApp: "Open",
     openFailed: "The app is installed, but it could not be opened.",
@@ -110,6 +108,9 @@ export const en = {
         "There is not enough free space. Delete files that you do not need.",
       "app-running": "The app is running. Close it, then try again.",
       "id-taken": "The system already uses the ID of this package.",
+      changed: "The file changed since you opened it.",
+      denied:
+        "The system has no access to a file that it needs. The details name it.",
       unknown: "Nothing was changed.",
     },
   },

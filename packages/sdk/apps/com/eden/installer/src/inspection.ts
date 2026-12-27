@@ -1,6 +1,7 @@
 import * as eden from "@edenapp/client";
 import type {
   FilesystemLocation,
+  InstalledPackageManifest,
   PackageManifest,
   PackageOperationPreview,
 } from "@edenapp/types";
@@ -13,6 +14,10 @@ export interface InspectedPackage {
   location: FilesystemLocation;
   manifest: PackageManifest;
   preview: PackageOperationPreview;
+  /** The package that the installation replaces. */
+  installed?: InstalledPackageManifest;
+  /** Identifies the file, so that Eden installs no other. */
+  digest?: string;
   /** Whether the signed-in user may install packages. */
   allowed: boolean;
 }
@@ -27,17 +32,22 @@ export async function inspectPackage(
   ]);
   if (!info.success || !info.manifest || !info.preview)
     throw new Error(info.error ?? "The package has no manifest");
+  const { manifest, preview, digest } = info;
+  const installed =
+    preview.existingVersion === undefined
+      ? undefined
+      : (await eden.package.get(manifest.id)).manifest;
   return {
     location,
-    manifest: info.manifest,
-    preview: info.preview,
+    manifest,
+    preview,
+    installed,
+    digest,
     allowed,
   };
 }
 
-/** Whether the user would read the same summary for both inspections. */
+/** Whether nothing that the user confirmed is different, the file included. */
 export function sameSummary(a: InspectedPackage, b: InspectedPackage) {
-  const summary = ({ manifest, preview, allowed }: InspectedPackage) =>
-    JSON.stringify([manifest, preview, allowed]);
-  return summary(a) === summary(b);
+  return JSON.stringify(a) === JSON.stringify(b);
 }

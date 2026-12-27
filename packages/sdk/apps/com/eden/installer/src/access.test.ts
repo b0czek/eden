@@ -1,6 +1,6 @@
 import type { AppManifest } from "@edenapp/types";
 import { expect, it } from "vitest";
-import { appAccess } from "./access";
+import { appAccess, remoteHost } from "./access";
 
 const app = (more: Partial<AppManifest>): AppManifest => ({
   id: "com.example.app",
@@ -13,7 +13,7 @@ const app = (more: Partial<AppManifest>): AppManifest => ({
 it("describes a namespace wildcard with everything that it unlocks", () => {
   expect(appAccess(app({ permissions: ["fs/*"] }))).toEqual({
     kind: "listed",
-    lines: ["filesWrite", "filesRead", "filesPath"],
+    lines: ["filesWrite", "filesRead", "filesPath", "media"],
     unknown: [],
   });
 });
@@ -23,7 +23,7 @@ it("reports requests that it cannot describe instead of hiding them", () => {
     appAccess(app({ permissions: ["fs/read", "fs/format", "robots/*"] })),
   ).toEqual({
     kind: "listed",
-    lines: ["filesRead"],
+    lines: ["filesRead", "media"],
     unknown: ["fs/format", "robots/*"],
   });
 });
@@ -38,7 +38,29 @@ it("includes what the app can get through user grants", () => {
         ],
       }),
     ),
-  ).toEqual({ kind: "listed", lines: ["power", "packages"], unknown: [] });
+  ).toEqual({
+    kind: "listed",
+    lines: ["power", "packages", "filesRead", "media"],
+    unknown: [],
+  });
+});
+
+it("names everything that a preset unlocks", () => {
+  expect(
+    appAccess(
+      app({ grants: [{ scope: "preset", preset: "shortcut/manage" }] }),
+    ),
+  ).toMatchObject({ lines: expect.arrayContaining(["shortcutsRead"]) });
+  expect(
+    appAccess(app({ grants: [{ scope: "preset", preset: "daemon/manage" }] })),
+  ).toMatchObject({ lines: expect.arrayContaining(["appsRead"]) });
+});
+
+it("tells what a window can do without any permission", () => {
+  expect(appAccess(app({}))).toMatchObject({ lines: ["filesRead", "media"] });
+  const remote = app({ frontend: { entry: "https://user@example.com/a" } });
+  expect(appAccess(remote)).toMatchObject({ lines: ["media"] });
+  expect(remoteHost(remote)).toBe("example.com");
 });
 
 it("never lists limits for an app that Eden does not limit", () => {

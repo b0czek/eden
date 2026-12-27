@@ -62,6 +62,70 @@ function isLocalizedText(value: unknown): boolean {
   );
 }
 
+/** Fields that Eden and its apps read before anything is installed. */
+function validateIdentityText(
+  manifest: Record<string, unknown>,
+  errors: string[],
+): void {
+  if (manifest.name && !isLocalizedText(manifest.name)) {
+    errors.push("name must be non-empty text or a locale map");
+  }
+  if (manifest.version && typeof manifest.version !== "string") {
+    errors.push("version must be text");
+  }
+  if (manifest.author !== undefined && typeof manifest.author !== "string") {
+    errors.push("author must be text");
+  }
+  const { description } = manifest;
+  if (description && !isLocalizedText(description)) {
+    errors.push("description must be text or a locale map");
+  }
+}
+
+/** Printable ASCII, so that a permission reads as what it is. */
+const PERMISSION = /^[\x21-\x7e]+$/;
+
+function validatePermissions(
+  value: unknown,
+  field: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push(`${field} must be an array`);
+    return;
+  }
+  for (const [index, permission] of value.entries()) {
+    if (typeof permission !== "string" || !PERMISSION.test(permission)) {
+      errors.push(`${field}[${index}] must be a permission such as "fs/read"`);
+    }
+  }
+}
+
+function validateGrants(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push("grants must be an array");
+    return;
+  }
+  for (const [index, candidate] of value.entries()) {
+    const field = `grants[${index}]`;
+    if (!candidate || typeof candidate !== "object") {
+      errors.push(`${field} must be an object`);
+      continue;
+    }
+    const grant = candidate as Record<string, unknown>;
+    if (grant.scope === "preset") {
+      validatePermissions([grant.preset], `${field}.preset`, errors);
+      continue;
+    }
+    if (typeof grant.id !== "string" || !grant.id.trim()) {
+      errors.push(`Missing required field: ${field}.id`);
+    }
+    validatePermissions(grant.permissions, `${field}.permissions`, errors);
+  }
+}
+
 /** A path inside the package, as Eden resolves manifest icons. */
 function isPackageRelativePath(value: unknown): boolean {
   if (typeof value !== "string" || !value.trim()) return false;
@@ -177,8 +241,9 @@ export function validateAppManifestObject(manifest: AppManifest): {
     errors.push("Missing required field: frontend.entry");
   } else if (
     manifest.frontend &&
-    !isRemoteEntry(manifest.frontend.entry) &&
-    manifest.frontend.entry.startsWith("http")
+    (isRemoteEntry(manifest.frontend.entry)
+      ? !URL.canParse(manifest.frontend.entry)
+      : manifest.frontend.entry.startsWith("http"))
   ) {
     errors.push("Invalid frontend.entry URL");
   }
@@ -190,6 +255,9 @@ export function validateAppManifestObject(manifest: AppManifest): {
   }
   validateFileHandlers(manifest.fileHandlers, "fileHandlers", errors);
   validateActions(manifest.actions, errors);
+  validateIdentityText({ ...manifest }, errors);
+  validatePermissions(manifest.permissions, "permissions", errors);
+  validateGrants(manifest.grants, errors);
   for (const [categoryIndex, category] of (manifest.settings ?? []).entries()) {
     for (const [settingIndex, setting] of category.settings.entries()) {
       if (setting.sharedWith === undefined) continue;
@@ -273,6 +341,7 @@ export function validateDlcManifestObject(manifest: DlcManifest): {
   if (manifest.id && manifest.id === manifest.hostAppId) {
     errors.push("A DLC id must differ from its hostAppId");
   }
+  validateIdentityText({ ...manifest }, errors);
   validateFileHandlers(manifest.fileHandlers, "fileHandlers", errors);
   for (const field of [
     "frontend",

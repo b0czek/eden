@@ -34,10 +34,14 @@ export function PackageHeader(props: {
       <div class="installer-identity">
         <h1>{localized(props.pkg.manifest.name)}</h1>
         <Show when={host()}>
-          {(app) => <p>{t("installer.addonFor", { app: app() })}</p>}
+          {(app) => (
+            <p class="installer-line">
+              {t("installer.addonFor", { app: app() })}
+            </p>
+          )}
         </Show>
         <p class="installer-facts">
-          <span class="installer-version">
+          <span class="installer-version installer-line">
             <Show
               when={props.from}
               fallback={t("installer.version", {
@@ -58,9 +62,10 @@ export function PackageHeader(props: {
             </Show>
           </span>
           <Show when={props.pkg.manifest.author}>
-            {(author) => <span>{author()}</span>}
+            {(author) => <span class="installer-line">{author()}</span>}
           </Show>
         </p>
+        <p class="installer-id">{props.pkg.manifest.id}</p>
       </div>
     </header>
   );

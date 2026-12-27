@@ -3,9 +3,8 @@ import type { Blocker } from "../blocker";
 import { localized, t } from "../i18n";
 import type { InspectedPackage } from "../inspection";
 import type { Installer } from "../installer";
-import { Details } from "./Details";
 import { Footer } from "./Footer";
-import { Notice } from "./Notice";
+import { Details, Notice } from "./Notice";
 
 /** Eden would refuse the installation: why, and what the user can do. */
 export function BlockedStep(props: {

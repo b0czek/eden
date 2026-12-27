@@ -3,8 +3,8 @@ import { Show } from "solid-js";
 import { failureReason } from "../failure";
 import { t } from "../i18n";
 import type { Installer, Screen } from "../installer";
-import { Details } from "./Details";
 import { Footer } from "./Footer";
+import { Details } from "./Notice";
 
 type At<K extends Screen["kind"]> = Extract<Screen, { kind: K }>;
 

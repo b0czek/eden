@@ -1,21 +1,22 @@
 import * as eden from "@edenapp/client";
 import { createOperation } from "@edenapp/solid-kit";
-import { filePicker } from "@edenapp/tablets";
-import type { FilesystemLocation } from "@edenapp/types";
+import { filePicker, notification } from "@edenapp/tablets";
+import type { FilesystemLocation, PackageManifest } from "@edenapp/types";
 import { createSignal } from "solid-js";
-import { t } from "./i18n";
+import { failureReason } from "./failure";
+import { localized, t } from "./i18n";
 import {
   type InspectedPackage,
   inspectPackage,
   sameSummary,
 } from "./inspection";
-import { announceResult } from "./result-notice";
 import { createWindowHold } from "./window-hold";
 
 export type Step =
   /** `changed`: the summary is not the one that the user confirmed. */
   | { kind: "ready"; changed: boolean }
-  | { kind: "installing" }
+  /** `refusedFile`: the user opened another file, which has to wait. */
+  | { kind: "installing"; refusedFile: boolean }
   | { kind: "installed"; canOpen: boolean; openError?: string }
   | { kind: "failed"; message: string };
 
@@ -34,10 +35,9 @@ const messageOf = (error: unknown) =>
 /** One package file at a time: read it, install it, and report the result. */
 export function createInstaller() {
   const [screen, setScreen] = createSignal<Screen>({ kind: "reading" });
-  const [next, setNext] = createSignal<FilesystemLocation>();
   const operation = createOperation();
   const hold = createWindowHold();
-  /** Counts the files opened, so that a late answer for one is dropped. */
+  /** Counts the files read, so that a late answer for an earlier one is dropped. */
   let turn = 0;
 
   const packageScreen = (): PackageScreen | undefined => {
@@ -76,14 +76,16 @@ export function createInstaller() {
     }
   }
 
-  /** Opens a file now, or after the installation that runs. */
+  /** A running installation keeps the window; its file is not replaced. */
   function open(location: FilesystemLocation) {
     hold.reopened();
-    if (packageScreen()?.step.kind === "installing") setNext(location);
+    if (packageScreen()?.step.kind === "installing")
+      setStep({ kind: "installing", refusedFile: true });
     else void read(location);
   }
 
   async function choose() {
+    const ours = turn;
     try {
       const location = await filePicker.openFile({
         title: t("installer.chooseFile"),
@@ -91,7 +93,8 @@ export function createInstaller() {
       });
       if (location) open(location);
     } catch (error) {
-      setScreen({ kind: "no-file", pickerError: messageOf(error) });
+      if (ours === turn)
+        setScreen({ kind: "no-file", pickerError: messageOf(error) });
     }
   }
 
@@ -105,17 +108,12 @@ export function createInstaller() {
   async function install() {
     const confirmed = packageScreen();
     if (!confirmed || confirmed.step.kind === "installing") return;
-    setStep({ kind: "installing" });
-    const step = await runInstallation(confirmed.pkg);
-    const waiting = next();
-    setNext(undefined);
-    // Without the window on this package, a notification tells the result.
-    if (waiting || hold.closeRequested())
-      await announceResult(confirmed.pkg.manifest, step);
-    // Closing the window also drops the file that waits.
-    if (hold.closeRequested()) await close();
-    else if (waiting) void read(waiting);
-    else setStep(step);
+    setStep({ kind: "installing", refusedFile: false });
+    const step = await hold.during(() => runInstallation(confirmed.pkg));
+    if (hold.closeRequested()) {
+      await announce(confirmed.pkg.manifest, step);
+      await close();
+    } else setStep(step);
   }
 
   async function runInstallation(
@@ -130,12 +128,11 @@ export function createInstaller() {
         );
         return { kind: "ready", changed: true };
       }
-      await hold.during(() =>
-        operation.run(() =>
-          eden.package.install(pkg.location, {
-            replace: pkg.preview.existingVersion !== undefined,
-          }),
-        ),
+      await operation.run(() =>
+        eden.package.install(pkg.location, {
+          replace: pkg.preview.existingVersion !== undefined,
+          digest: pkg.digest,
+        }),
       );
       return { kind: "installed", canOpen: await canOpen(pkg.manifest.id) };
     } catch (error) {
@@ -144,20 +141,21 @@ export function createInstaller() {
   }
 
   async function openApp() {
+    const ours = turn;
     const current = packageScreen();
     if (current?.step.kind !== "installed") return;
     try {
       const launch = await eden.process.launch(current.pkg.manifest.id);
       await launch.result();
-      await close();
+      if (ours === turn) await close();
     } catch (error) {
-      setStep({ ...current.step, openError: messageOf(error) });
+      if (ours === turn)
+        setStep({ ...current.step, openError: messageOf(error) });
     }
   }
 
   return {
     screen,
-    next,
     phase: () => operation.snapshot()?.phase,
     noFile: () => setScreen({ kind: "no-file" }),
     open,
@@ -184,4 +182,30 @@ async function canOpen(packageId: string) {
   } catch {
     return false; // The package is installed all the same.
   }
+}
+
+/** Tells the result of an installation whose window the user closed. */
+async function announce(
+  manifest: PackageManifest,
+  step: Exclude<Step, { kind: "installing" }>,
+) {
+  const name = localized(manifest.name);
+  if (step.kind === "installed") {
+    await notification.push(
+      name,
+      t("installer.installed", { version: manifest.version }),
+      { type: "success" },
+    );
+    return;
+  }
+  const reason =
+    step.kind === "ready"
+      ? t("installer.changed")
+      : t(`installer.failure.${failureReason(step.message)}`);
+  await notification.push(
+    name,
+    `${t("installer.failed")} ${reason}`,
+    // Stays until the user dismisses it.
+    { type: "danger", timeout: 0 },
+  );
 }

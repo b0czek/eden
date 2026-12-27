@@ -17,6 +17,8 @@ const packageArgs = v.object({ packageId: packageIdSchema });
 const installPackageArgs = v.object({
   source: filesystemLocationSchema,
   replace: packageInstallOptionsSchema.entries.replace,
+  /** Refuse any package but the one that `get-info` gave this digest for. */
+  digest: v.optional(v.string()),
 });
 const listAppsArgs = v.object({
   showHidden: v.optional(v.boolean()),
@@ -30,8 +32,8 @@ export function createPackageController(packages: Packages) {
         permission: "manage",
         mode: "operation",
         input: installPackageArgs,
-        handle: ({ source, replace }) =>
-          packages.prepareInstallPackage(source, replace === true),
+        handle: ({ source, replace, digest }) =>
+          packages.prepareInstallPackage(source, replace === true, digest),
       }),
       uninstall: operation({
         permission: "manage",

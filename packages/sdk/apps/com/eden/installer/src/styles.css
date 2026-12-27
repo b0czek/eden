@@ -17,7 +17,14 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  overflow: hidden;
   background: var(--eden-color-bg-primary);
+}
+
+/* The texts of a package can have any length; the buttons must stay in view. */
+.installer-header,
+.installer-footer {
+  flex-shrink: 0;
 }
 
 .installer :is(h1, h2, p, pre, ul) {
@@ -27,7 +34,6 @@ body {
 .installer h1 {
   font-size: var(--eden-font-size-2xl);
   line-height: var(--eden-font-line-height-tight);
-  overflow-wrap: anywhere;
 }
 
 .installer h2 {
@@ -50,6 +56,26 @@ body {
 .installer-identity {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.installer-identity h1,
+.installer-id {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.installer-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.installer-id {
+  color: var(--eden-color-text-tertiary);
+  font-size: var(--eden-font-size-base);
 }
 
 .installer-facts {
@@ -77,6 +103,7 @@ body {
   min-height: 0;
   padding: var(--eden-space-lg);
   overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 
 .installer-message {

@@ -23,6 +23,8 @@ export interface PackageInfo {
   success: boolean;
   manifest?: PackageManifest;
   preview?: PackageOperationPreview;
+  /** Identifies the package file; pass it to `package/install` to get this one. */
+  digest?: string;
   error?: string;
 }
 
