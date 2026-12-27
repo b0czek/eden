@@ -165,6 +165,26 @@ describe("DLC changes of a daemon host", () => {
     expect(backendPid()).toBe(pid);
   });
 
+  it.each([
+    ["while its DLCs change", "inactive"],
+    ["while it starts again", "starting"],
+  ])("leaves a host stopped that is stopped %s", async (_, state) => {
+    await start();
+    const source = await archive(dlc("com.example.bore"));
+    let stopped: Promise<void> | undefined;
+    eden.runtime.daemons.onChanged((status) => {
+      if (status.state === state)
+        stopped ??= eden.runtime.effects.run(
+          eden.runtime.daemons.stop(host.id),
+        );
+    });
+    await install(source);
+    expect(stopped).toBeDefined();
+    await stopped;
+    expect(installedDlcs()).toEqual(["com.example.bore@1.0.0"]);
+    expect(isRunning()).toBe(false);
+  });
+
   it("does not start a host that was stopped", async () => {
     await install(await archive(dlc("com.example.bore")));
     expect(installedDlcs()).toEqual(["com.example.bore@1.0.0"]);
