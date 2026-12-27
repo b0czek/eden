@@ -48,16 +48,25 @@ export function createPackageMutations({
     hostPath: string,
     replacementConfirmed: boolean = false,
     reporter?: OperationReporter,
+    expectedDigest?: string,
   ) {
     const edenitePath = path.resolve(hostPath);
     reporter?.update("reading-archive");
     const info = yield* readPackageInfo(edenitePath);
     const rawManifest = info.manifest;
+    if (expectedDigest && expectedDigest !== info.digest)
+      return yield* Effect.fail(
+        new PackageRejected({
+          reason: "invalid-archive",
+          message: "The package file changed since it was inspected",
+        }),
+      );
     yield* assertPackageIdAvailable(rawManifest.id);
     return yield* packageTransactions.runExclusive(
       installPackageExclusive(
         edenitePath,
         rawManifest,
+        info.digest,
         replacementConfirmed,
         reporter,
       ),
@@ -67,6 +76,7 @@ export function createPackageMutations({
   const installPackageExclusive = Effect.fn(function* (
     edenitePath: string,
     rawManifest: PackageManifest,
+    digest: string | undefined,
     replacementConfirmed: boolean,
     reporter?: OperationReporter,
   ) {
@@ -95,6 +105,7 @@ export function createPackageMutations({
         installDlc(
           edenitePath,
           rawManifest,
+          digest,
           host,
           existing,
           replacementConfirmed,
@@ -117,6 +128,7 @@ export function createPackageMutations({
       installApp(
         edenitePath,
         rawManifest,
+        digest,
         existing,
         replacementConfirmed,
         reporter,
@@ -126,6 +138,7 @@ export function createPackageMutations({
   const installApp = Effect.fn(function* (
     edenitePath: string,
     rawManifest: AppManifest,
+    digest: string | undefined,
     existing: RuntimeAppManifest | undefined,
     replacementConfirmed: boolean,
     reporter?: OperationReporter,
@@ -176,6 +189,7 @@ export function createPackageMutations({
                 edenitePath,
                 outputDirectory: stage,
                 verifyChecksum: true,
+                digest,
               }),
             );
             if (!result.success || result.manifest?.kind === "dlc") {
@@ -279,6 +293,7 @@ export function createPackageMutations({
   const installDlc = Effect.fn(function* (
     edenitePath: string,
     manifest: DlcManifest,
+    digest: string | undefined,
     host: RuntimeAppManifest,
     existing: RuntimeDlcManifest | undefined,
     replacementConfirmed: boolean = false,
@@ -327,6 +342,7 @@ export function createPackageMutations({
                 edenitePath,
                 outputDirectory: stage,
                 verifyChecksum: true,
+                digest,
               }),
             );
             if (!result.success || result.manifest?.kind !== "dlc") {
@@ -446,7 +462,7 @@ export function createPackageMutations({
         }),
       );
     }
-    return { manifest: info.manifest };
+    return { manifest: info.manifest, digest: info.digest };
   });
 
   return {

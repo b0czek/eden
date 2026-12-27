@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { PackageManifest } from "@edenapp/types";
 import * as tar from "tar";
-import { validatePackageManifestObject } from "./manifest";
+import { validateNewPackageManifest } from "./manifest";
 
 export const ARCHIVE_FORMAT_VERSION = 1;
 const MAX_METADATA_LENGTH = 1024 * 1024;
@@ -20,6 +20,8 @@ export interface ArchiveMetadata {
 
 export async function readArchiveMetadata(edenitePath: string): Promise<{
   metadata: ArchiveMetadata;
+  /** Identifies the package: it covers the manifest and the payload checksum. */
+  digest: string;
   payloadOffset: number;
 }> {
   const file = await fs.open(edenitePath, "r");
@@ -46,13 +48,17 @@ export async function readArchiveMetadata(edenitePath: string): Promise<{
         `Unsupported .edenite archive version: ${String(metadata.version)}`,
       );
     }
-    const validation = validatePackageManifestObject(metadata.manifest);
+    const validation = validateNewPackageManifest(metadata.manifest);
     if (!validation.valid) {
       throw new Error(
         `Invalid archive manifest: ${validation.errors.join("; ")}`,
       );
     }
-    return { metadata, payloadOffset: 4 + metadataLength };
+    return {
+      metadata,
+      digest: crypto.createHash("sha256").update(metadataBuffer).digest("hex"),
+      payloadOffset: 4 + metadataLength,
+    };
   } finally {
     await file.close();
   }
@@ -75,6 +81,8 @@ export async function extractArchivePayload(
   edenitePath: string,
   payloadOffset: number,
   outputDirectory: string,
+  /** Checked on the bytes that are unpacked, so the file cannot change between. */
+  expectedChecksum?: string,
 ): Promise<void> {
   const temporaryTar = path.join(
     outputDirectory,
@@ -107,15 +115,26 @@ export async function extractArchivePayload(
       }
     });
   });
+  const hash = crypto.createHash("sha256");
   try {
     await Promise.all([
       pipeline(
         createReadStream(edenitePath, { start: payloadOffset }),
+        async function* (source: AsyncIterable<Buffer>) {
+          for await (const chunk of source) {
+            hash.update(chunk);
+            yield chunk;
+          }
+        },
         zstd.stdin,
       ),
       pipeline(zstd.stdout, createWriteStream(temporaryTar)),
       zstdExit,
     ]);
+    if (expectedChecksum && hash.digest("hex") !== expectedChecksum) {
+      throw new Error("The package file changed while it was read");
+    }
+    await assertPlainTarFile(temporaryTar);
     let validationError: Error | undefined;
     await tar.list({
       file: temporaryTar,
@@ -139,6 +158,99 @@ export async function extractArchivePayload(
     });
   } finally {
     await fs.rm(temporaryTar, { force: true });
+  }
+}
+
+/** The tar library unpacks a compressed stream by itself, past every limit. */
+function assertPlainTar(start: Buffer): void {
+  const magic = start.toString("hex", 0, 4);
+  if (magic.startsWith("1f8b") || magic === "28b52ffd") {
+    throw new Error("Invalid payload: compressed more than once");
+  }
+}
+
+async function assertPlainTarFile(tarPath: string): Promise<void> {
+  const file = await fs.open(tarPath, "r");
+  try {
+    const start = Buffer.alloc(4);
+    await file.read(start, 0, start.length, 0);
+    assertPlainTar(start);
+  } finally {
+    await file.close();
+  }
+}
+
+/** An icon is small; these keep a hostile or huge archive from costing more. */
+const MAX_PAYLOAD_FILE_SIZE = 1024 * 1024;
+const MAX_PAYLOAD_SCAN_SIZE = 256 * 1024 * 1024;
+const MAX_PAYLOAD_SCAN_ENTRIES = 10_000;
+
+/**
+ * Reads one file of the payload into memory, without extracting the package.
+ * Undefined when the payload does not have it within the size limits.
+ */
+export async function readArchivePayloadFile(
+  edenitePath: string,
+  payloadOffset: number,
+  filePath: string,
+): Promise<Buffer | undefined> {
+  const wanted = path.posix.normalize(filePath.replace(/\\/g, "/"));
+  const source = createReadStream(edenitePath, { start: payloadOffset });
+  const zstd = spawn("zstd", ["-dc"], { stdio: ["pipe", "pipe", "ignore"] });
+  const parser = new tar.Parser();
+  try {
+    return await new Promise((resolve, reject) => {
+      let scanned = 0;
+      let entries = 0;
+      let start: Buffer | undefined = Buffer.alloc(0);
+      const count = () => {
+        if (++entries > MAX_PAYLOAD_SCAN_ENTRIES) resolve(undefined);
+      };
+      parser.on("meta", count);
+      parser.on("ignoredEntry", count);
+      parser.on("entry", (entry) => {
+        count();
+        if (
+          path.posix.normalize(entry.path) !== wanted ||
+          entry.type !== "File"
+        ) {
+          entry.resume();
+          return;
+        }
+        if (entry.size > MAX_PAYLOAD_FILE_SIZE) return resolve(undefined);
+        const chunks: Buffer[] = [];
+        entry.on("data", (chunk: Buffer) => chunks.push(chunk));
+        entry.on("end", () => resolve(Buffer.concat(chunks)));
+      });
+      parser.on("error", reject);
+      source.on("error", reject);
+      zstd.on("error", reject);
+      // Stopping early closes the pipe that the source still writes to.
+      zstd.stdin.on("error", () => source.destroy());
+      zstd.stdout.on("data", (chunk: Buffer) => {
+        scanned += chunk.length;
+        if (scanned > MAX_PAYLOAD_SCAN_SIZE) return resolve(undefined);
+        if (!start) {
+          parser.write(chunk);
+          return;
+        }
+        start = Buffer.concat([start, chunk]);
+        if (start.length < 4) return;
+        try {
+          assertPlainTar(start);
+        } catch (error) {
+          return reject(error);
+        }
+        parser.write(start);
+        start = undefined;
+      });
+      zstd.stdout.on("end", () => resolve(undefined));
+      source.pipe(zstd.stdin);
+    });
+  } finally {
+    source.destroy();
+    zstd.stdout.removeAllListeners("data");
+    zstd.kill();
   }
 }
 

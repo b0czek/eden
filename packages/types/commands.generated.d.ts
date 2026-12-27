@@ -710,6 +710,14 @@ export interface PackageCommands {
     args: { packageId: string; };
     response: import("./index").InstalledPackageInfo;
   };
+  /**
+   * Get the icon of a package file that is not installed.
+   */
+  "package/get-file-icon": {
+    mode: "result";
+    args: { location: { volume: string; path: string; }; };
+    response: { icon: string | undefined; };
+  };
   "package/get-icon": {
     mode: "result";
     args: { packageId: string; };
@@ -727,7 +735,7 @@ export interface PackageCommands {
   };
   "package/install": {
     mode: "operation";
-    args: { source: { volume: string; path: string; }; replace?: boolean | undefined; };
+    args: { source: { volume: string; path: string; }; replace?: boolean | undefined; digest?: string | undefined; };
     response: import("./index").OperationHandle<"package/install">;
     completion: import("./index").RuntimeAppManifest | import("./index").RuntimeDlcManifest;
   };

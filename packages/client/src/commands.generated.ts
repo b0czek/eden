@@ -435,14 +435,19 @@ export { operationCommands as operation };
 const packageCommands = {
   ["get"]: (packageId: CommandArgs<"package/get">["packageId"]): Promise<CommandResult<"package/get">> =>
     invoke("package/get", { ["packageId"]: packageId }),
+  /**
+   * Get the icon of a package file that is not installed.
+   */
+  ["getFileIcon"]: (location: CommandArgs<"package/get-file-icon">["location"]): Promise<CommandResult<"package/get-file-icon">> =>
+    invoke("package/get-file-icon", { ["location"]: location }),
   ["getIcon"]: (packageId: CommandArgs<"package/get-icon">["packageId"]): Promise<CommandResult<"package/get-icon">> =>
     invoke("package/get-icon", { ["packageId"]: packageId }),
   ["getInfo"]: (location: CommandArgs<"package/get-info">["location"]): Promise<CommandResult<"package/get-info">> =>
     invoke("package/get-info", { ["location"]: location }),
   ["getSize"]: (packageId: CommandArgs<"package/get-size">["packageId"]): Promise<CommandResult<"package/get-size">> =>
     invoke("package/get-size", { ["packageId"]: packageId }),
-  ["install"]: (source: CommandArgs<"package/install">["source"], options?: Pick<CommandArgs<"package/install">, "replace"> & { submission?: OperationSubmission }): Promise<CommandResult<"package/install">> =>
-    invoke("package/install", { ["source"]: source, ["replace"]: options?.["replace"] }, options?.submission),
+  ["install"]: (source: CommandArgs<"package/install">["source"], options?: Pick<CommandArgs<"package/install">, "replace" | "digest"> & { submission?: OperationSubmission }): Promise<CommandResult<"package/install">> =>
+    invoke("package/install", { ["source"]: source, ["replace"]: options?.["replace"], ["digest"]: options?.["digest"] }, options?.submission),
   ["isHotReloadEnabled"]: (packageId: CommandArgs<"package/is-hot-reload-enabled">["packageId"]): Promise<CommandResult<"package/is-hot-reload-enabled">> =>
     invoke("package/is-hot-reload-enabled", { ["packageId"]: packageId }),
   ["list"]: (options?: Pick<CommandArgs<"package/list">, "showHidden" | "showRestricted">): Promise<CommandResult<"package/list">> =>

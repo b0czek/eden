@@ -42,6 +42,7 @@ import {
   PackageInitializationError,
   PackageLocationError,
 } from "./errors";
+import { fileIconUrl } from "./file-icon";
 import { InstalledPackages } from "./installed";
 import { createPackageManifests } from "./manifests";
 import { createPackageMutations } from "./mutations";
@@ -68,6 +69,10 @@ export interface Packages {
   getPackageInfoFromHostPath: (
     hostPath: string,
   ) => Effect.Effect<PackageInspection, PackageArchiveError>;
+  /** The icon inside a package file as a data URL, if it is safe to show. */
+  getPackageFileIcon: (
+    location: FilesystemLocation,
+  ) => Effect.Effect<string | undefined>;
   listInstalledPackages: {
     (
       options: InstalledPackageListOptions & { kind: "app" },
@@ -90,6 +95,7 @@ export interface Packages {
   prepareInstallPackage: (
     location: FilesystemLocation,
     replacementConfirmed?: boolean,
+    expectedDigest?: string,
   ) => OperationTask<
     InstalledPackageManifest,
     PackageInstallError | VolumeUnavailable
@@ -98,6 +104,7 @@ export interface Packages {
     location: FilesystemLocation,
     replacementConfirmed?: boolean,
     reporter?: OperationReporter | undefined,
+    expectedDigest?: string,
   ) => Effect.Effect<
     RuntimeAppManifest | RuntimeDlcManifest,
     PackageInstallError
@@ -216,6 +223,20 @@ export const PackagesLive = Layer.effect(
     );
     const getPackageInfo = (location: FilesystemLocation) =>
       filesystem.withVolume(location, getPackageInfoFromHostPath);
+    const getPackageFileIcon = (location: FilesystemLocation) =>
+      filesystem
+        .withVolume(location, (hostPath) =>
+          fromPromise(() => genesisBundler.readIcon(hostPath)),
+        )
+        .pipe(
+          Effect.map((icon) => icon && fileIconUrl(icon)),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              log.warn(`Failed to read the icon of ${location.path}:`, error);
+              return undefined;
+            }),
+          ),
+        );
     const getPackageInfoFromHostPath = Effect.fn(function* (hostPath: string) {
       const resolvedPath = path.resolve(hostPath);
       const info = yield* fromPromise(
@@ -248,6 +269,7 @@ export const PackagesLive = Layer.effect(
         return {
           manifest,
           checksum: info.checksum,
+          digest: info.digest,
           preview: {
             kind: "dlc" as const,
             existingVersion: existing?.version,
@@ -265,6 +287,7 @@ export const PackagesLive = Layer.effect(
       return {
         manifest,
         checksum: info.checksum,
+        digest: info.digest,
         preview: {
           kind: "app" as const,
           existingVersion: existing?.version,
@@ -324,22 +347,34 @@ export const PackagesLive = Layer.effect(
     function prepareInstallPackage(
       location: FilesystemLocation,
       replacementConfirmed: boolean = false,
+      expectedDigest?: string,
     ): OperationTask<
       InstalledPackageManifest,
       PackageInstallError | VolumeUnavailable
     > {
       return filesystem.prepareVolumeOperation([location.volume], (reporter) =>
-        installPackage(location, replacementConfirmed, reporter),
+        installPackage(
+          location,
+          replacementConfirmed,
+          reporter,
+          expectedDigest,
+        ),
       );
     }
     const installPackage = Effect.fn(function* (
       location: FilesystemLocation,
       replacementConfirmed: boolean = false,
       reporter?: OperationReporter,
+      expectedDigest?: string,
     ) {
       return yield* filesystem
         .withVolume(location, (hostPath) =>
-          installPackageFromHostPath(hostPath, replacementConfirmed, reporter),
+          installPackageFromHostPath(
+            hostPath,
+            replacementConfirmed,
+            reporter,
+            expectedDigest,
+          ),
         )
         .pipe(
           Effect.catchTag(
@@ -361,6 +396,7 @@ export const PackagesLive = Layer.effect(
       initialize,
       getPackageInfo,
       getPackageInfoFromHostPath,
+      getPackageFileIcon,
       listInstalledPackages,
       getInstalledPackage,
       getAppForLaunch,

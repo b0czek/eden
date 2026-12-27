@@ -1,6 +1,8 @@
+import * as crypto from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+import { gzipSync } from "node:zlib";
 import type { AppManifest, DlcManifest } from "@edenapp/types";
 import * as tar from "tar";
 import * as bundler from "./bundler";
@@ -28,7 +30,6 @@ async function createArchiveWithLink(
   manifest: AppManifest,
 ): Promise<void> {
   const tarPath = path.join(directory, "hostile.tar");
-  const compressedPath = `${tarPath}.zst`;
   await fs.writeFile(
     path.join(directory, "manifest.json"),
     JSON.stringify(manifest),
@@ -38,10 +39,22 @@ async function createArchiveWithLink(
     "manifest.json",
     "escaping-link",
   ]);
+  await writeArchive(archive, manifest, await fs.readFile(tarPath));
+}
+
+/** Packs any payload, also one that the bundler would never write. */
+async function writeArchive(
+  archive: string,
+  manifest: AppManifest,
+  payload: Buffer,
+): Promise<void> {
+  const payloadPath = `${archive}.payload`;
+  const compressedPath = `${payloadPath}.zst`;
+  await fs.writeFile(payloadPath, payload);
   const compressor = new ZstdCodecCompressor();
   await compressor.initialize();
   const { checksum } = await compressor.compressFileStreaming(
-    tarPath,
+    payloadPath,
     compressedPath,
     1,
   );
@@ -339,6 +352,51 @@ describe("bundler module", () => {
       expect(
         bundler.validateManifestObject({ ...manifest, id: "keyboard" }).errors,
       ).toEqual(['The app ID "keyboard" is reserved for the keyboard source']);
+    });
+
+    it.each([
+      ["a permission that is not text", { permissions: [5] }],
+      ["permissions that are not a list", { permissions: "fs/write" }],
+      ["a permission that hides text", { permissions: ["fs/\u202eetirw"] }],
+      ["a preset grant without a preset", { grants: [{ scope: "preset" }] }],
+      [
+        "a grant with bad permissions",
+        { grants: [{ id: "a", permissions: [{}] }] },
+      ],
+      ["a description of objects", { description: { en: { x: 1 } } }],
+      ["a name of objects", { name: { en: { x: 1 } } }],
+      ["an author of objects", { author: { name: "A" } }],
+      ["an empty translation", { name: { en: "Fields", pl: "" } }],
+      ["permissions as an object", { permissions: {} }],
+      ["a grant without an ID", { grants: [{ permissions: ["fs/read"] }] }],
+      ["a version that is a number", { version: 7 }],
+      ["a remote entry without a host", { frontend: { entry: "https://" } }],
+    ])("rejects %s", (_name, fields) => {
+      const manifest = {
+        id: "com.example.fields",
+        name: "Fields",
+        version: "1.0.0",
+        frontend: { entry: "index.html" },
+        ...fields,
+      };
+      expect(bundler.validateNewPackageManifest(manifest).valid).toBe(false);
+    });
+
+    it("accepts localized descriptions, permissions, and grants", () => {
+      expect(
+        bundler.validateNewPackageManifest({
+          id: "com.example.fields",
+          name: { en: "Fields", pl: "Pola" },
+          version: "1.0.0",
+          description: { en: "Text", pl: "Tekst" },
+          frontend: { entry: "https://example.com/" },
+          permissions: ["*", "fs/*", "robots/drive"],
+          grants: [
+            { scope: "preset", preset: "package/manage" },
+            { id: "a", label: "A", permissions: ["fs/read"] },
+          ],
+        }).errors,
+      ).toEqual([]);
     });
 
     it("accepts legacy apps and valid DLC manifests", () => {
@@ -822,6 +880,84 @@ describe("bundler module", () => {
       });
       expect(result.success).toBe(false);
       expect(result.error).toContain("Unsupported archive entry type");
+    });
+  });
+
+  describe("readIcon", () => {
+    async function packIcon(icon: Buffer) {
+      const source = path.join(tempDir, "icon-app");
+      const archive = path.join(tempDir, "icon-app.edenite");
+      await fs.mkdir(path.join(source, "assets"), { recursive: true });
+      await fs.writeFile(
+        path.join(source, "manifest.json"),
+        JSON.stringify({
+          id: "com.example.icon",
+          name: "Icon",
+          version: "1.0.0",
+          icon: "./assets/icon.png",
+          frontend: { entry: "index.html" },
+        }),
+      );
+      await fs.writeFile(path.join(source, "index.html"), "x".repeat(300_000));
+      await fs.writeFile(path.join(source, "assets/icon.png"), icon);
+      const result = await bundler.bundle({
+        appDirectory: source,
+        outputPath: archive,
+      });
+      expect(result.error).toBeUndefined();
+      return archive;
+    }
+
+    it("reads the manifest's icon from the archive", async () => {
+      const content = crypto.randomBytes(100_000);
+      const icon = await bundler.readIcon(await packIcon(content));
+      expect(icon?.equals(content)).toBe(true);
+    });
+
+    it("does not load an icon that is too large", async () => {
+      const archive = await packIcon(Buffer.alloc(1024 * 1024 + 1));
+      await expect(bundler.readIcon(archive)).resolves.toBeUndefined();
+    });
+
+    it("refuses a payload that is compressed more than once", async () => {
+      const source = path.join(tempDir, "nested");
+      const archive = path.join(tempDir, "nested.edenite");
+      await fs.mkdir(source);
+      const manifest: AppManifest = {
+        id: "com.example.nested",
+        name: "Nested",
+        version: "1.0.0",
+        icon: "icon.png",
+        frontend: { entry: "index.html" },
+      };
+      await fs.writeFile(
+        path.join(source, "manifest.json"),
+        JSON.stringify(manifest),
+      );
+      await fs.writeFile(path.join(source, "icon.png"), "icon");
+      const tarPath = path.join(tempDir, "nested.tar");
+      await tar.create({ cwd: source, file: tarPath }, [
+        "manifest.json",
+        "icon.png",
+      ]);
+      await writeArchive(
+        archive,
+        manifest,
+        gzipSync(await fs.readFile(tarPath)),
+      );
+
+      await expect(bundler.readIcon(archive)).rejects.toThrow(
+        "compressed more than once",
+      );
+      await expect(
+        bundler.extract({
+          edenitePath: archive,
+          outputDirectory: path.join(tempDir, "nested-output"),
+        }),
+      ).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining("compressed more than once"),
+      });
     });
   });
 });

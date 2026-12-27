@@ -62,6 +62,69 @@ function isLocalizedText(value: unknown): boolean {
   );
 }
 
+function validateIdentityText(
+  manifest: Record<string, unknown>,
+  errors: string[],
+): void {
+  if (manifest.name && !isLocalizedText(manifest.name)) {
+    errors.push("name must be non-empty text or a locale map");
+  }
+  if (manifest.version && typeof manifest.version !== "string") {
+    errors.push("version must be text");
+  }
+  if (manifest.author !== undefined && typeof manifest.author !== "string") {
+    errors.push("author must be text");
+  }
+  const { description } = manifest;
+  if (description && !isLocalizedText(description)) {
+    errors.push("description must be text or a locale map");
+  }
+}
+
+/** Printable ASCII, so that a permission reads as what it is. */
+const PERMISSION = /^[\x21-\x7e]+$/;
+
+function validatePermissions(
+  value: unknown,
+  field: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push(`${field} must be an array`);
+    return;
+  }
+  for (const [index, permission] of value.entries()) {
+    if (typeof permission !== "string" || !PERMISSION.test(permission)) {
+      errors.push(`${field}[${index}] must be a permission such as "fs/read"`);
+    }
+  }
+}
+
+function validateGrants(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push("grants must be an array");
+    return;
+  }
+  for (const [index, candidate] of value.entries()) {
+    const field = `grants[${index}]`;
+    if (!candidate || typeof candidate !== "object") {
+      errors.push(`${field} must be an object`);
+      continue;
+    }
+    const grant = candidate as Record<string, unknown>;
+    if (grant.scope === "preset") {
+      validatePermissions([grant.preset], `${field}.preset`, errors);
+      continue;
+    }
+    if (typeof grant.id !== "string" || !grant.id.trim()) {
+      errors.push(`Missing required field: ${field}.id`);
+    }
+    validatePermissions(grant.permissions, `${field}.permissions`, errors);
+  }
+}
+
 /** A path inside the package, as Eden resolves manifest icons. */
 function isPackageRelativePath(value: unknown): boolean {
   if (typeof value !== "string" || !value.trim()) return false;
@@ -368,6 +431,33 @@ export function validatePackageManifestObject(manifest: unknown): {
   return validateAppManifestObject(manifest as AppManifest);
 }
 
+/**
+ * Malformed values in fields that Eden and its apps read. A package file with
+ * one is refused. Eden still loads installed packages from before this check.
+ */
+export function validatePackageFields(manifest: PackageManifest): string[] {
+  const errors: string[] = [];
+  validateIdentityText({ ...manifest }, errors);
+  if (manifest.kind === "dlc") return errors;
+  validatePermissions(manifest.permissions, "permissions", errors);
+  validateGrants(manifest.grants, errors);
+  const entry = manifest.frontend?.entry;
+  if (entry && isRemoteEntry(entry) && !URL.canParse(entry)) {
+    errors.push("Invalid frontend.entry URL");
+  }
+  return errors;
+}
+
+/** The checks for a package that is built, inspected, or installed. */
+export function validateNewPackageManifest(
+  manifest: unknown,
+): ReturnType<typeof validatePackageManifestObject> {
+  const validation = validatePackageManifestObject(manifest);
+  if (!validation.manifest) return validation;
+  const errors = validatePackageFields(validation.manifest);
+  return errors.length > 0 ? { valid: false, errors } : validation;
+}
+
 export async function validateManifest(
   manifestPath: string,
 ): Promise<{ valid: boolean; errors: string[]; manifest?: PackageManifest }> {
@@ -400,7 +490,7 @@ export async function validateManifest(
         };
       }
     }
-    return validatePackageManifestObject(manifest);
+    return validateNewPackageManifest(manifest);
   } catch (error) {
     return {
       valid: false,

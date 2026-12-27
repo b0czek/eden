@@ -77,7 +77,8 @@ const DlcDetail: Component<{
     </div>
     <div class="eden-card-body eden-flex-col eden-gap-lg">
       <p class="eden-text-sm eden-text-secondary">
-        {props.dlc.description || t("settings.apps.noDescription")}
+        {getLocalizedValue(props.dlc.description, locale()) ||
+          t("settings.apps.noDescription")}
       </p>
       <div class="eden-grid eden-grid-2 eden-gap-md app-detail-metadata">
         <div class="eden-flex eden-flex-col eden-gap-xs">
