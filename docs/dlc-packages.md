@@ -122,7 +122,8 @@ Replacing a host removes DLCs that no longer match its extension points.
 Removing a host removes all its DLCs.
 Built-in packages cannot be replaced or removed at runtime.
 A development manifest reload is rejected if it would invalidate installed DLCs.
-The Installer asks for confirmation before upgrades, same-version reinstalls, and downgrades.
+The Installer shows the version change and the DLCs that will be removed before you confirm.
+It calls DLCs add-ons.
 
 ## Recover a failed package change
 

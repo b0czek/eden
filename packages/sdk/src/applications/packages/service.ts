@@ -42,6 +42,7 @@ import {
   PackageInitializationError,
   PackageLocationError,
 } from "./errors";
+import { imageDataUrl } from "./image-data-url";
 import { InstalledPackages } from "./installed";
 import { createPackageManifests } from "./manifests";
 import { createPackageMutations } from "./mutations";
@@ -68,6 +69,10 @@ export interface Packages {
   getPackageInfoFromHostPath: (
     hostPath: string,
   ) => Effect.Effect<PackageInspection, PackageArchiveError>;
+  /** The icon inside a package file, as a data URL. */
+  getPackageFileIcon: (
+    location: FilesystemLocation,
+  ) => Effect.Effect<string | undefined>;
   listInstalledPackages: {
     (
       options: InstalledPackageListOptions & { kind: "app" },
@@ -216,6 +221,20 @@ export const PackagesLive = Layer.effect(
     );
     const getPackageInfo = (location: FilesystemLocation) =>
       filesystem.withVolume(location, getPackageInfoFromHostPath);
+    const getPackageFileIcon = (location: FilesystemLocation) =>
+      filesystem
+        .withVolume(location, (hostPath) =>
+          fromPromise(() => genesisBundler.readIcon(hostPath)),
+        )
+        .pipe(
+          Effect.map((icon) => icon && imageDataUrl(icon.path, icon.content)),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              log.warn(`Failed to read the icon of ${location.path}:`, error);
+              return undefined;
+            }),
+          ),
+        );
     const getPackageInfoFromHostPath = Effect.fn(function* (hostPath: string) {
       const resolvedPath = path.resolve(hostPath);
       const info = yield* fromPromise(
@@ -361,6 +380,7 @@ export const PackagesLive = Layer.effect(
       initialize,
       getPackageInfo,
       getPackageInfoFromHostPath,
+      getPackageFileIcon,
       listInstalledPackages,
       getInstalledPackage,
       getAppForLaunch,

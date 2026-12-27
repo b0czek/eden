@@ -1,3 +1,4 @@
+import * as crypto from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -822,6 +823,44 @@ describe("bundler module", () => {
       });
       expect(result.success).toBe(false);
       expect(result.error).toContain("Unsupported archive entry type");
+    });
+  });
+
+  describe("readIcon", () => {
+    async function packIcon(icon: Buffer) {
+      const source = path.join(tempDir, "icon-app");
+      const archive = path.join(tempDir, "icon-app.edenite");
+      await fs.mkdir(path.join(source, "assets"), { recursive: true });
+      await fs.writeFile(
+        path.join(source, "manifest.json"),
+        JSON.stringify({
+          id: "com.example.icon",
+          name: "Icon",
+          version: "1.0.0",
+          icon: "./assets/icon.png",
+          frontend: { entry: "index.html" },
+        }),
+      );
+      await fs.writeFile(path.join(source, "index.html"), "x".repeat(300_000));
+      await fs.writeFile(path.join(source, "assets/icon.png"), icon);
+      const result = await bundler.bundle({
+        appDirectory: source,
+        outputPath: archive,
+      });
+      expect(result.error).toBeUndefined();
+      return archive;
+    }
+
+    it("reads the manifest's icon from the archive", async () => {
+      const content = crypto.randomBytes(100_000);
+      const icon = await bundler.readIcon(await packIcon(content));
+      expect(icon?.path).toBe("./assets/icon.png");
+      expect(icon?.content.equals(content)).toBe(true);
+    });
+
+    it("does not load an icon that is too large", async () => {
+      const archive = await packIcon(Buffer.alloc(1024 * 1024 + 1));
+      await expect(bundler.readIcon(archive)).resolves.toBeUndefined();
     });
   });
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import * as path from "node:path";
+import type { PackageManifest } from "@edenapp/types";
 import chalk from "chalk";
 import { Command } from "commander";
 import * as bundler from "./bundler";
@@ -91,6 +92,15 @@ program
     }
   });
 
+/** The CLI speaks English, so it prints the English text of a locale map. */
+function describe({ description }: PackageManifest): string {
+  const text =
+    typeof description === "object"
+      ? (description.en ?? Object.values(description)[0])
+      : description;
+  return text || "N/A";
+}
+
 // Validate command
 program
   .command("validate")
@@ -111,9 +121,7 @@ program
       console.log(chalk.gray(`  ID:          ${result.manifest.id}`));
       console.log(chalk.gray(`  Name:        ${result.manifest.name}`));
       console.log(chalk.gray(`  Version:     ${result.manifest.version}`));
-      console.log(
-        chalk.gray(`  Description: ${result.manifest.description || "N/A"}`),
-      );
+      console.log(chalk.gray(`  Description: ${describe(result.manifest)}`));
       console.log(
         chalk.gray(`  Author:      ${result.manifest.author || "N/A"}`),
       );
@@ -176,9 +184,7 @@ program
       console.log(chalk.gray(`  ID:          ${result.manifest.id}`));
       console.log(chalk.gray(`  Name:        ${result.manifest.name}`));
       console.log(chalk.gray(`  Version:     ${result.manifest.version}`));
-      console.log(
-        chalk.gray(`  Description: ${result.manifest.description || "N/A"}`),
-      );
+      console.log(chalk.gray(`  Description: ${describe(result.manifest)}`));
       console.log(
         chalk.gray(`  Author:      ${result.manifest.author || "N/A"}`),
       );

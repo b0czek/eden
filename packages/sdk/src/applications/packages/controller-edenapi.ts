@@ -94,6 +94,15 @@ export function createPackageController(packages: Packages) {
         handle: ({ packageId }) =>
           Effect.map(packages.getPackageIcon(packageId), (icon) => ({ icon })),
       }),
+      /** Get the icon of a package file that is not installed. */
+      "get-file-icon": command({
+        permission: "read",
+        input: filesystemLocationArgsSchema,
+        handle: ({ location }) =>
+          Effect.map(packages.getPackageFileIcon(location), (icon) => ({
+            icon,
+          })),
+      }),
       "get-info": command({
         permission: "read",
         input: filesystemLocationArgsSchema,

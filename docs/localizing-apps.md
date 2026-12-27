@@ -92,11 +92,12 @@ If your locale files define a `common` key, your text replaces the shared label.
 
 ## Translate manifest names
 
-Manifest names and setting labels accept locale maps:
+Manifest names, descriptions, and setting labels accept locale maps:
 
 ```json
 {
-  "name": { "en": "Notes", "pl": "Notatki" }
+  "name": { "en": "Notes", "pl": "Notatki" },
+  "description": { "en": "Keeps your notes", "pl": "Przechowuje notatki" }
 }
 ```
 

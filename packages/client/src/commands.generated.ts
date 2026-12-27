@@ -435,6 +435,11 @@ export { operationCommands as operation };
 const packageCommands = {
   ["get"]: (packageId: CommandArgs<"package/get">["packageId"]): Promise<CommandResult<"package/get">> =>
     invoke("package/get", { ["packageId"]: packageId }),
+  /**
+   * Get the icon of a package file that is not installed.
+   */
+  ["getFileIcon"]: (location: CommandArgs<"package/get-file-icon">["location"]): Promise<CommandResult<"package/get-file-icon">> =>
+    invoke("package/get-file-icon", { ["location"]: location }),
   ["getIcon"]: (packageId: CommandArgs<"package/get-icon">["packageId"]): Promise<CommandResult<"package/get-icon">> =>
     invoke("package/get-icon", { ["packageId"]: packageId }),
   ["getInfo"]: (location: CommandArgs<"package/get-info">["location"]): Promise<CommandResult<"package/get-info">> =>

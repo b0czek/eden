@@ -6,6 +6,7 @@ import {
   calculateFileChecksum,
   extractArchivePayload,
   readArchiveMetadata,
+  readArchivePayloadFile,
 } from "./archive";
 import { executeBuild } from "./build";
 import { DEFAULT_COMPRESSOR } from "./compression";
@@ -143,6 +144,24 @@ export async function getInfo(edenitePath: string): Promise<{
       error: `Failed to read archive: ${errorMessage(error)}`,
     };
   }
+}
+
+/**
+ * Reads the icon that a package's manifest names, without extracting the
+ * package. Undefined when it has none, or one that is too large to read.
+ */
+export async function readIcon(
+  edenitePath: string,
+): Promise<{ path: string; content: Buffer } | undefined> {
+  const { metadata, payloadOffset } = await readArchiveMetadata(edenitePath);
+  const { icon } = metadata.manifest;
+  if (!icon) return undefined;
+  const content = await readArchivePayloadFile(
+    edenitePath,
+    payloadOffset,
+    icon,
+  );
+  return content && { path: icon, content };
 }
 
 export async function extract(options: ExtractOptions): Promise<{

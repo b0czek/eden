@@ -100,6 +100,7 @@ export const COMMAND_NAMES: readonly string[] = [
   "operation/get",
   "operation/list",
   "package/get",
+  "package/get-file-icon",
   "package/get-icon",
   "package/get-info",
   "package/get-size",

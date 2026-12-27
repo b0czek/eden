@@ -142,6 +142,59 @@ export async function extractArchivePayload(
   }
 }
 
+/** An icon is small; these keep a hostile or huge archive from costing more. */
+const MAX_PAYLOAD_FILE_SIZE = 1024 * 1024;
+const MAX_PAYLOAD_SCAN_SIZE = 256 * 1024 * 1024;
+
+/**
+ * Reads one file of the payload into memory, without extracting the package.
+ * Undefined when the payload does not have it within the size limits.
+ */
+export async function readArchivePayloadFile(
+  edenitePath: string,
+  payloadOffset: number,
+  filePath: string,
+): Promise<Buffer | undefined> {
+  const wanted = path.posix.normalize(filePath.replace(/\\/g, "/"));
+  const source = createReadStream(edenitePath, { start: payloadOffset });
+  const zstd = spawn("zstd", ["-dc"], { stdio: ["pipe", "pipe", "ignore"] });
+  const parser = new tar.Parser();
+  try {
+    return await new Promise((resolve, reject) => {
+      let scanned = 0;
+      parser.on("entry", (entry) => {
+        if (
+          path.posix.normalize(entry.path) !== wanted ||
+          entry.type !== "File"
+        ) {
+          entry.resume();
+          return;
+        }
+        if (entry.size > MAX_PAYLOAD_FILE_SIZE) return resolve(undefined);
+        const chunks: Buffer[] = [];
+        entry.on("data", (chunk: Buffer) => chunks.push(chunk));
+        entry.on("end", () => resolve(Buffer.concat(chunks)));
+      });
+      parser.on("error", reject);
+      source.on("error", reject);
+      zstd.on("error", reject);
+      // Stopping early closes the pipe that the source still writes to.
+      zstd.stdin.on("error", () => source.destroy());
+      zstd.stdout.on("data", (chunk: Buffer) => {
+        scanned += chunk.length;
+        if (scanned > MAX_PAYLOAD_SCAN_SIZE) resolve(undefined);
+        else parser.write(chunk);
+      });
+      zstd.stdout.on("end", () => resolve(undefined));
+      source.pipe(zstd.stdin);
+    });
+  } finally {
+    source.destroy();
+    zstd.stdout.removeAllListeners("data");
+    zstd.kill();
+  }
+}
+
 function validateArchiveEntry(entryPath: string, entryType: string): void {
   const normalized = entryPath.replace(/\\/g, "/");
   if (

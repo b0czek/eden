@@ -4,7 +4,10 @@
     "en": "Package Installer",
     "pl": "Instalator pakietów"
   },
-  "description": "Install Eden packages",
+  "description": {
+    "en": "Installs packages from files",
+    "pl": "Instaluje pakiety z plików"
+  },
   "build": {
     "command": "npm run build"
   },
@@ -13,7 +16,7 @@
     "entry": "dist/index.html"
   },
   "window": {
-    "mode": "window",
+    "mode": "floating",
     "defaultSize": {
       "width": 600,
       "height": 500
@@ -24,7 +27,7 @@
       "css": "full"
     }
   },
-  "permissions": ["package/read", "fs/read"],
+  "permissions": ["package/read", "fs/read", "process/manage", "user/grants"],
   "fileHandlers": [
     {
       "name": "Eden Packages",

@@ -5,6 +5,7 @@ export {
   extract,
   getInfo,
   isDlcCompatible,
+  readIcon,
   validateAppManifest,
   validateAppManifestObject,
   validateDlcManifestObject,

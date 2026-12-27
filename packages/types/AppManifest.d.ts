@@ -288,8 +288,8 @@ export interface PackageManifestBase {
   /** Version string (semver recommended) */
   version: string;
 
-  /** Package description. */
-  description?: string;
+  /** Package description: a string or a map of locales, like the name. */
+  description?: string | Record<string, string>;
 
   /** Package author information. */
   author?: string;
