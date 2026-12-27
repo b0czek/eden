@@ -226,6 +226,8 @@ export {
   validateDlcManifestObject,
   validateManifest,
   validateManifestObject,
+  validateNewPackageManifest,
+  validatePackageFields,
   validatePackageManifestObject,
   verifyFiles,
 } from "./manifest";

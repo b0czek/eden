@@ -56,7 +56,7 @@ it("names everything that a preset unlocks", () => {
   ).toMatchObject({ lines: expect.arrayContaining(["appsRead"]) });
 });
 
-it("tells what a window can do without any permission", () => {
+it("lists the window lines for local and remote apps", () => {
   expect(appAccess(app({}))).toMatchObject({ lines: ["filesRead", "media"] });
   const remote = app({ frontend: { entry: "https://user@example.com/a" } });
   expect(appAccess(remote)).toMatchObject({ lines: ["media"] });

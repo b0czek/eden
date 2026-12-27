@@ -21,6 +21,16 @@ it("shows ordinary icons, by content", () => {
   ).toMatch(/^data:image\/svg\+xml;/);
 });
 
+it("shows an icon that clips its drawing", () => {
+  expect(
+    fileIconUrl(
+      svg(
+        '<clipPath id="c"><rect width="9" height="9"/></clipPath><g clip-path="url(#c)"><path d="M0 0h9"/></g>',
+      ),
+    ),
+  ).toMatch(/^data:image\/svg\+xml;/);
+});
+
 it.each([
   ["a PNG that unpacks to a gigabyte", png(16_000, 16_000)],
   ["a PNG that is wide only", png(100_000, 1)],
@@ -29,6 +39,20 @@ it.each([
   [
     "an embedded document",
     svg('<path fill="url(&#100;ata:image/svg+xml,x)"/>'),
+  ],
+  [
+    "a reference to another file",
+    svg('<g clip-path="url(https://example.com/a.svg#c)"/>'),
+  ],
+  [
+    "clips that multiply each other",
+    svg(
+      Array.from(
+        { length: 20 },
+        (_, i) =>
+          `<clipPath id="c${i + 1}">${`<path clip-path="url(#c${i})"/>`.repeat(9)}</clipPath>`,
+      ).join(""),
+    ),
   ],
   ["another format", Buffer.from("GIF89a")],
 ])("refuses %s", (_name, content) => {

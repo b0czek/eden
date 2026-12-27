@@ -11,6 +11,7 @@ export {
   validateDlcManifestObject,
   validateManifest,
   validateManifestObject,
+  validatePackageFields,
   validatePackageManifestObject,
   verifyFiles,
 } from "./bundler";

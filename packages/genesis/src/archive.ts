@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { PackageManifest } from "@edenapp/types";
 import * as tar from "tar";
-import { validatePackageManifestObject } from "./manifest";
+import { validateNewPackageManifest } from "./manifest";
 
 export const ARCHIVE_FORMAT_VERSION = 1;
 const MAX_METADATA_LENGTH = 1024 * 1024;
@@ -48,7 +48,7 @@ export async function readArchiveMetadata(edenitePath: string): Promise<{
         `Unsupported .edenite archive version: ${String(metadata.version)}`,
       );
     }
-    const validation = validatePackageManifestObject(metadata.manifest);
+    const validation = validateNewPackageManifest(metadata.manifest);
     if (!validation.valid) {
       throw new Error(
         `Invalid archive manifest: ${validation.errors.join("; ")}`,

@@ -366,6 +366,9 @@ describe("bundler module", () => {
       ["a description of objects", { description: { en: { x: 1 } } }],
       ["a name of objects", { name: { en: { x: 1 } } }],
       ["an author of objects", { author: { name: "A" } }],
+      ["an empty translation", { name: { en: "Fields", pl: "" } }],
+      ["permissions as an object", { permissions: {} }],
+      ["a grant without an ID", { grants: [{ permissions: ["fs/read"] }] }],
       ["a version that is a number", { version: 7 }],
       ["a remote entry without a host", { frontend: { entry: "https://" } }],
     ])("rejects %s", (_name, fields) => {
@@ -376,12 +379,12 @@ describe("bundler module", () => {
         frontend: { entry: "index.html" },
         ...fields,
       };
-      expect(bundler.validatePackageManifestObject(manifest).valid).toBe(false);
+      expect(bundler.validateNewPackageManifest(manifest).valid).toBe(false);
     });
 
     it("accepts localized descriptions, permissions, and grants", () => {
       expect(
-        bundler.validatePackageManifestObject({
+        bundler.validateNewPackageManifest({
           id: "com.example.fields",
           name: { en: "Fields", pl: "Pola" },
           version: "1.0.0",

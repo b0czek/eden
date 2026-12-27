@@ -66,11 +66,8 @@ export function remoteHost(manifest: PackageManifest): string | undefined {
   return entry && /^https?:/i.test(entry) ? new URL(entry).host : undefined;
 }
 
-/**
- * What every window can do without asking: permissions govern Eden's commands,
- * not the web platform. A window from the package has the reach of local pages.
- */
-const unasked = (manifest: AppManifest): AccessLine[] =>
+/** Lines that the summary shows for every app with a window. */
+const windowLines = (manifest: AppManifest): AccessLine[] =>
   remoteHost(manifest) ? ["media"] : ["filesRead", "media"];
 
 function requestedPermissions(manifest: AppManifest): string[] {
@@ -93,7 +90,7 @@ export function appAccess(manifest: AppManifest): AppAccess {
     kind: "listed",
     lines: lines.filter(
       (line) =>
-        unasked(manifest).includes(line) ||
+        windowLines(manifest).includes(line) ||
         requested.some((pattern) => describes(line, pattern)),
     ),
     unknown: requested.filter(

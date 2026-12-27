@@ -62,7 +62,6 @@ function isLocalizedText(value: unknown): boolean {
   );
 }
 
-/** Fields that Eden and its apps read before anything is installed. */
 function validateIdentityText(
   manifest: Record<string, unknown>,
   errors: string[],
@@ -241,9 +240,8 @@ export function validateAppManifestObject(manifest: AppManifest): {
     errors.push("Missing required field: frontend.entry");
   } else if (
     manifest.frontend &&
-    (isRemoteEntry(manifest.frontend.entry)
-      ? !URL.canParse(manifest.frontend.entry)
-      : manifest.frontend.entry.startsWith("http"))
+    !isRemoteEntry(manifest.frontend.entry) &&
+    manifest.frontend.entry.startsWith("http")
   ) {
     errors.push("Invalid frontend.entry URL");
   }
@@ -255,9 +253,6 @@ export function validateAppManifestObject(manifest: AppManifest): {
   }
   validateFileHandlers(manifest.fileHandlers, "fileHandlers", errors);
   validateActions(manifest.actions, errors);
-  validateIdentityText({ ...manifest }, errors);
-  validatePermissions(manifest.permissions, "permissions", errors);
-  validateGrants(manifest.grants, errors);
   for (const [categoryIndex, category] of (manifest.settings ?? []).entries()) {
     for (const [settingIndex, setting] of category.settings.entries()) {
       if (setting.sharedWith === undefined) continue;
@@ -341,7 +336,6 @@ export function validateDlcManifestObject(manifest: DlcManifest): {
   if (manifest.id && manifest.id === manifest.hostAppId) {
     errors.push("A DLC id must differ from its hostAppId");
   }
-  validateIdentityText({ ...manifest }, errors);
   validateFileHandlers(manifest.fileHandlers, "fileHandlers", errors);
   for (const field of [
     "frontend",
@@ -437,6 +431,33 @@ export function validatePackageManifestObject(manifest: unknown): {
   return validateAppManifestObject(manifest as AppManifest);
 }
 
+/**
+ * Malformed values in fields that Eden and its apps read. A package file with
+ * one is refused. Eden still loads installed packages from before this check.
+ */
+export function validatePackageFields(manifest: PackageManifest): string[] {
+  const errors: string[] = [];
+  validateIdentityText({ ...manifest }, errors);
+  if (manifest.kind === "dlc") return errors;
+  validatePermissions(manifest.permissions, "permissions", errors);
+  validateGrants(manifest.grants, errors);
+  const entry = manifest.frontend?.entry;
+  if (entry && isRemoteEntry(entry) && !URL.canParse(entry)) {
+    errors.push("Invalid frontend.entry URL");
+  }
+  return errors;
+}
+
+/** The checks for a package that is built, inspected, or installed. */
+export function validateNewPackageManifest(
+  manifest: unknown,
+): ReturnType<typeof validatePackageManifestObject> {
+  const validation = validatePackageManifestObject(manifest);
+  if (!validation.manifest) return validation;
+  const errors = validatePackageFields(validation.manifest);
+  return errors.length > 0 ? { valid: false, errors } : validation;
+}
+
 export async function validateManifest(
   manifestPath: string,
 ): Promise<{ valid: boolean; errors: string[]; manifest?: PackageManifest }> {
@@ -469,7 +490,7 @@ export async function validateManifest(
         };
       }
     }
-    return validatePackageManifestObject(manifest);
+    return validateNewPackageManifest(manifest);
   } catch (error) {
     return {
       valid: false,
