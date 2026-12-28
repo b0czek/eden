@@ -21,6 +21,7 @@ import type {
 import { callViewNative } from "./errors";
 import type { FloatingWindows } from "./floating-windows";
 import { createView as createPlatformView } from "./lifecycle";
+import { restrictNavigation } from "./navigation";
 import type { Tiling } from "./tiling";
 import { type ViewInfo, type ViewMode, type ViewType, Z_LAYERS } from "./types";
 export const createViewRendering = Effect.fn(function* (
@@ -287,6 +288,11 @@ export const createViewRendering = Effect.fn(function* (
         log.info(`Loading remote frontend for ${appId}: ${frontendEntry}`);
       yield* Effect.fromResult(
         callViewNative("create", { id: viewId, appId }, () => {
+          restrictNavigation(
+            view.webContents,
+            appId,
+            remote ? frontendEntry : undefined,
+          );
           if (remote) view.webContents.loadURL(frontendEntry);
           else frontends.load(view.webContents, appId, frontendEntry);
         }),

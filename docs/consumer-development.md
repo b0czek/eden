@@ -160,6 +160,7 @@ It does not replace the build configuration.
 
 Eden answers all browser permission requests in Electron's default session.
 Only app views get permissions. See [frontend access](app-development.md#know-what-the-frontend-can-access).
+Do not set permission handlers on the default session: they and the handlers of Eden replace each other.
 If your own window needs the camera or another permission, give that window its own session.
 
 ## Build and run

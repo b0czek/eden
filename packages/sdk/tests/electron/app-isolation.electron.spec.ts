@@ -11,6 +11,29 @@ const ISOLATED_ID = "com.eden.integration.isolated";
 // Without care, a URL parser reads a host that ends in a number as an IP address.
 const NEIGHBOUR_ID = "com.eden.integration.neighbour.2";
 const ADDON_ID = "com.eden.integration.isolated.addon";
+/** Serve another web site to `visit`, which receives its address and visitor count. */
+async function withWebsite(
+  visit: (url: string, visits: () => number) => Promise<void>,
+) {
+  let count = 0;
+  const server = http.createServer((_request, response) => {
+    count += 1;
+    response.writeHead(200, {
+      "Content-Type": "text/html",
+      "Access-Control-Allow-Origin": "*",
+    });
+    response.end("<!doctype html><title>Website</title>");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await visit(`http://127.0.0.1:${port}/`, () => count);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
 const OUTSIDE = "globalThis.outside = 1;";
 
 /** Try to read or load a URL in every way that a page has, without leaving it. */
@@ -219,6 +242,49 @@ test.describe
       expect(page.url()).toBe(address);
     });
 
+    for (const kind of ["local", "remote"] as const)
+      test(`keeps the window of a ${kind} app at its own address`, async () => {
+        const target =
+          kind === "local"
+            ? page
+            : await getHost().launchApp(REMOTE_APP_ID, getHost().remoteUrl);
+        const start = target.url();
+        await withWebsite(async (website, visits) => {
+          await target.evaluate((url) => {
+            location.href = url;
+          }, website);
+          await target.waitForTimeout(500);
+          await target.evaluate((url) => {
+            const link = document.createElement("a");
+            link.href = url;
+            document.body.append(link);
+            link.click();
+          }, website);
+          await target.waitForTimeout(500);
+          if (kind === "remote") {
+            await target.evaluate((url) => {
+              location.href = `/redirect?to=${encodeURIComponent(url)}`;
+            }, website);
+            await target.waitForTimeout(500);
+          }
+          expect(target.url()).toBe(start);
+          expect(visits()).toBe(0);
+        });
+
+        // Pages at the app's own address still open.
+        await target.evaluate(() => {
+          location.href = `${location.pathname}?next`;
+        });
+        await expect.poll(() => target.url()).toBe(`${start}?next`);
+        await target.evaluate(() => history.back());
+        await expect.poll(() => target.url()).toBe(start);
+        expect(await target.evaluate("typeof window.edenAPI")).toBe("object");
+        if (kind === "remote")
+          await getHost().executeHostCommand("process/stop", {
+            appId: REMOTE_APP_ID,
+          });
+      });
+
     test("keeps one app's package from another app", async () => {
       const guesses = await page.evaluate(
         ({ other, host }) => ({
@@ -272,7 +338,7 @@ test.describe
     });
 
     for (const kind of ["local", "remote"] as const)
-      test(`refuses device access and permits copying in a ${kind} app`, async () => {
+      test(`refuses device access and permits copying, fullscreen, and the network in a ${kind} app`, async () => {
         const target =
           kind === "local"
             ? page
@@ -304,6 +370,25 @@ test.describe
           clipboardRead: "NotAllowedError",
           notifications: "denied",
           clipboardWrite: "allowed",
+        });
+
+        const fullscreen = await target.evaluate(async () => {
+          await document.documentElement.requestFullscreen();
+          const shown = document.fullscreenElement !== null;
+          await document.exitFullscreen();
+          return shown;
+        });
+        expect(fullscreen).toBe(true);
+        await withWebsite(async (website) => {
+          const fromPage = await target.evaluate(
+            async (url) => (await fetch(url)).status,
+            website,
+          );
+          expect(fromPage).toBe(200);
+          if (kind === "local")
+            expect(await readFromWorker(target, { website })).toContain(
+              "fetch website",
+            );
         });
       });
   });

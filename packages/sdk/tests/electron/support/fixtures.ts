@@ -74,11 +74,18 @@ export async function prepareRemoteDlcFixture(profile: ElectronProfile) {
     ".dlcs",
     REMOTE_DLC_ID,
   );
-  const server = http.createServer((_request, response) => {
+  let remoteUrl = "";
+  const server = http.createServer((request, response) => {
+    const { pathname, searchParams } = new URL(request.url ?? "/", remoteUrl);
+    if (pathname === "/redirect") {
+      response.writeHead(302, { Location: searchParams.get("to") ?? "/" });
+      response.end();
+      return;
+    }
     response.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy":
-        "default-src 'self'; script-src 'self' eden-dlc:; connect-src 'self' eden-dlc: eden-file:",
+        "default-src 'self'; script-src 'self' eden-dlc:; connect-src 'self' http://127.0.0.1:* eden-dlc: eden-file:",
     });
     response.end("<!doctype html><title>Remote DLC Fixture</title>");
   });
@@ -88,7 +95,7 @@ export async function prepareRemoteDlcFixture(profile: ElectronProfile) {
     server.listen(0, "127.0.0.1", resolve);
   });
   const address = server.address() as AddressInfo;
-  const remoteUrl = `http://127.0.0.1:${address.port}/`;
+  remoteUrl = `http://127.0.0.1:${address.port}/`;
   profile.remoteUrl = remoteUrl;
   await fs.mkdir(remoteFixtureDirectory, { recursive: true });
   await fs.mkdir(path.join(remoteDlcDirectory, "dist"), { recursive: true });
