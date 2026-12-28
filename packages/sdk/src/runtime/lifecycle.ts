@@ -2,7 +2,10 @@ import * as Effect from "effect/Effect";
 import { AppAssociations } from "../applications/app-associations/service";
 import { Autostart } from "../applications/autostart/service";
 import { Daemons } from "../applications/daemon/service";
+import { AppFrontends } from "../applications/packages/app-frontends";
+import { PackageCatalog } from "../applications/packages/catalog";
 import { Packages } from "../applications/packages/service";
+import { carryOverAppStorage } from "../applications/packages/storage-carry-over";
 import { Processes } from "../applications/processes/service";
 import { logCleanupFailure } from "../core/effects/failure-policy";
 import { Operations } from "../core/operations/service";
@@ -12,7 +15,9 @@ import { Appearance } from "../desktop/appearance/service";
 import { Sessions } from "../desktop/session/service";
 import { ShortcutBindings } from "../desktop/shortcuts/service";
 import { Filesystem } from "../platform/filesystem/service";
+import { RuntimeEnvironment } from "./environment";
 import type { FoundationWindow } from "./foundation-window";
+import { SystemDirectory } from "./inputs";
 
 /** Capture lifecycle dependencies once; returned operations are fully provided. */
 export const acquireDesktopLifecycle = Effect.fn(function* (
@@ -31,6 +36,15 @@ export const acquireDesktopLifecycle = Effect.fn(function* (
   const processes = yield* Processes;
   const shortcuts = yield* ShortcutBindings;
 
+  const { platform, paths } = yield* RuntimeEnvironment;
+  const carryOver = carryOverAppStorage({
+    catalog: yield* PackageCatalog,
+    frontends: yield* AppFrontends,
+    windows: platform.windows,
+    systemDirectory: yield* SystemDirectory,
+    distPath: paths.distPath,
+  });
+
   const initialize = Effect.fn(function* () {
     yield* users.initialize();
     yield* packages.initialize();
@@ -40,6 +54,7 @@ export const acquireDesktopLifecycle = Effect.fn(function* (
     yield* sessions.initialize();
     yield* appearance.initialize();
     yield* associations.initialize();
+    yield* carryOver;
     yield* foundation.open();
   });
   const shutdown = Effect.uninterruptible(

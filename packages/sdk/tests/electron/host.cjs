@@ -6,6 +6,7 @@ const { createEdenHost } = require("../../dist/host.js");
 const {
   createElectronPlatform,
 } = require("../../dist/platform/electron/platform.js");
+const { EDEN_SCHEMES } = require("../../dist/platform/resources/schemes.js");
 const { createEdenRuntime } = require("../../dist/runtime/runtime.js");
 const {
   defineController,
@@ -13,8 +14,12 @@ const {
 } = require("../../dist/core/controllers/controller.js");
 
 const platform = createElectronPlatform();
-platform.resources.registerSchemes(["eden-dlc", "eden-file"]);
+platform.resources.registerSchemes(EDEN_SCHEMES);
 platform.application.appendCommandLineSwitch("enable-features", "V8CodeCache");
+// Without a device, Chromium does not reach its permission decision.
+platform.application.appendCommandLineSwitch(
+  "use-fake-device-for-media-stream",
+);
 const config = {
   dataDirectory: process.env.EDEN_TEST_DATA_DIRECTORY,
   seedPath: process.env.EDEN_TEST_SEED_PATH,

@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isPathWithin } from "../../platform/filesystem/lexical-path";
 import { syncIo } from "../../platform/filesystem/native-sync";
+import { packageContentType } from "../../platform/resources/content-types";
 
 export interface BackendDlcBinding {
   capability: string;
@@ -113,7 +114,7 @@ export function installDlcModuleResolver(serializedBinding?: string): void {
     const response = new Response(body, {
       status: 200,
       headers: {
-        "Content-Type": mimeType(filePath),
+        "Content-Type": packageContentType(filePath),
         "X-Content-Type-Options": "nosniff",
       },
     });
@@ -134,30 +135,4 @@ export function installDlcModuleResolver(serializedBinding?: string): void {
       return { ...nextLoad(translated, context), shortCircuit: true };
     },
   });
-}
-
-function mimeType(filePath: string): string {
-  const types: Record<string, string> = {
-    ".js": "text/javascript; charset=utf-8",
-    ".mjs": "text/javascript; charset=utf-8",
-    ".cjs": "text/javascript; charset=utf-8",
-    ".json": "application/json; charset=utf-8",
-    ".wasm": "application/wasm",
-    ".css": "text/css; charset=utf-8",
-    ".txt": "text/plain; charset=utf-8",
-    ".html": "text/html; charset=utf-8",
-    ".svg": "image/svg+xml",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".webp": "image/webp",
-    ".gif": "image/gif",
-    ".woff": "font/woff",
-    ".woff2": "font/woff2",
-    ".ttf": "font/ttf",
-    ".otf": "font/otf",
-  };
-  return (
-    types[path.extname(filePath).toLowerCase()] ?? "application/octet-stream"
-  );
 }

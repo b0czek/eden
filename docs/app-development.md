@@ -177,6 +177,30 @@ Add `@edenapp/types/global` to the frontend's TypeScript `types` array when conf
 The generated project already includes it.
 For Solid helpers, see [Solid Kit](../packages/solid-kit/README.md).
 
+## Know what the frontend can access
+
+Eden gives each local app its own web origin, such as `eden-app://com.example.notes`.
+This address serves only the files in the app's package folder.
+The frontend cannot read `file:` URLs, other files on the device, or the packages of other apps.
+Use the [filesystem commands](filesystem.md) for user files, and [DLC resources](dlc-packages.md) for add-ons.
+
+Obey these rules when you load package files:
+
+- Use relative URLs, such as `./assets/icon.svg`, `import.meta.url`, or `document.baseURI`.
+  A path that starts with `/` does not work. For Vite, set `base: "./"`.
+- Do not store or compare the full URL. A part of its path is different at each launch.
+- Do not include links that lead out of the package folder. Eden does not follow them.
+- Do not open package pages with `window.open()`. The address works only in the app's own view.
+- For a Content Security Policy, `'self'` includes the package files. Allow `eden-dlc:` and `eden-file:` separately.
+
+Web storage, such as `localStorage` and IndexedDB, belongs to one app and stays between launches.
+Prefer database commands, because Eden also separates their data by app.
+
+An app view can use the network, copy to the clipboard after a user action, and show fullscreen content.
+Eden refuses all other browser permissions, such as the camera, the microphone, location, screen capture,
+web notifications, and reading the clipboard. A user can still paste.
+These permissions also apply to HTTP frontends and development apps.
+
 ## Show a button in the shell tray
 
 An app with the `tray/register` permission can show buttons in the shell dock:

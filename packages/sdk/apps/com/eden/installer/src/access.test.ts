@@ -13,7 +13,7 @@ const app = (more: Partial<AppManifest>): AppManifest => ({
 it("describes a namespace wildcard with everything that it unlocks", () => {
   expect(appAccess(app({ permissions: ["fs/*"] }))).toEqual({
     kind: "listed",
-    lines: ["filesWrite", "filesRead", "filesPath", "media"],
+    lines: ["filesWrite", "filesRead", "filesPath", "network"],
     unknown: [],
   });
 });
@@ -23,7 +23,7 @@ it("reports requests that it cannot describe instead of hiding them", () => {
     appAccess(app({ permissions: ["fs/read", "fs/format", "robots/*"] })),
   ).toEqual({
     kind: "listed",
-    lines: ["filesRead", "media"],
+    lines: ["filesRead", "network"],
     unknown: ["fs/format", "robots/*"],
   });
 });
@@ -40,7 +40,7 @@ it("includes what the app can get through user grants", () => {
     ),
   ).toEqual({
     kind: "listed",
-    lines: ["power", "packages", "filesRead", "media"],
+    lines: ["power", "packages", "network"],
     unknown: [],
   });
 });
@@ -56,10 +56,10 @@ it("names everything that a preset unlocks", () => {
   ).toMatchObject({ lines: expect.arrayContaining(["appsRead"]) });
 });
 
-it("lists the window lines for local and remote apps", () => {
-  expect(appAccess(app({}))).toMatchObject({ lines: ["filesRead", "media"] });
+it("lists only the network for local and remote apps that ask for nothing", () => {
+  expect(appAccess(app({}))).toMatchObject({ lines: ["network"] });
   const remote = app({ frontend: { entry: "https://user@example.com/a" } });
-  expect(appAccess(remote)).toMatchObject({ lines: ["media"] });
+  expect(appAccess(remote)).toMatchObject({ lines: ["network"] });
   expect(remoteHost(remote)).toBe("example.com");
 });
 

@@ -5,6 +5,7 @@ import { createSdkContext } from "../api/sdk-context";
 import { AppAssociations } from "../applications/app-associations/service";
 import { Autostart } from "../applications/autostart/service";
 import { Daemons } from "../applications/daemon/service";
+import { AppFrontends } from "../applications/packages/app-frontends";
 import { Packages } from "../applications/packages/service";
 import { ExecutionContext } from "../core/execution/context";
 import { I18n } from "../core/i18n/service";
@@ -43,6 +44,7 @@ export const assembleDesktop = Effect.fn(function* () {
     ipc: yield* IpcTransport,
     keyboard: yield* Keyboard,
     autostart: yield* Autostart,
+    frontends: yield* AppFrontends,
   });
 
   yield* connectRuntimeLifecycle();

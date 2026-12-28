@@ -51,6 +51,21 @@ export interface ResourceProtocolPort {
   unhandle(scheme: string): void;
 }
 
+export interface PlatformWebPermissionRequest {
+  /** The Electron permission name. */
+  permission: string;
+  /** Undefined when Electron does not report the requesting contents. */
+  webContentsId?: number;
+}
+
+export interface WebPermissionPort {
+  /**
+   * Decide each browser permission request and check. All permissions are
+   * denied after the returned function runs.
+   */
+  decide(allow: (request: PlatformWebPermissionRequest) => boolean): () => void;
+}
+
 export interface PlatformWebContents {
   readonly id: number;
   on<TListener extends PlatformListener>(
@@ -75,7 +90,6 @@ export interface PlatformWebContents {
     ports?: PlatformMessagePort[],
   ): void;
   loadURL(url: string): Promise<void>;
-  loadFile(filePath: string): Promise<void>;
   insertCSS(css: string): Promise<string>;
   executeJavaScript<T = unknown>(code: string): Promise<T>;
   getZoomFactor(): number;
@@ -111,7 +125,6 @@ export interface PlatformWindow {
     event: string,
     listener: TListener,
   ): this;
-  loadFile(filePath: string): Promise<void>;
   isDestroyed(): boolean;
   destroy(): void;
   close(): void;
@@ -362,4 +375,5 @@ export interface EdenPlatform {
   keyboardInput: KeyboardInputPort;
   theme: ThemeStatePort;
   resources: ResourceProtocolPort;
+  webPermissions: WebPermissionPort;
 }

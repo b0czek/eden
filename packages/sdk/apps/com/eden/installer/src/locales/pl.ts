@@ -48,7 +48,7 @@ export const pl = {
       filesWrite: "Zmieniać i usuwać pliki",
       filesRead: "Odczytywać pliki",
       filesPath: "Sprawdzać, gdzie na dysku są pliki",
-      media: "Korzystać z sieci, kamery i mikrofonu",
+      network: "Korzystać z sieci",
       drivesEject: "Wysuwać dyski",
       drivesRead: "Widzieć podłączone dyski",
       windows: "Przesuwać, pokazywać i ukrywać okna innych aplikacji",

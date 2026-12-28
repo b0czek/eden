@@ -8,10 +8,15 @@ import * as Layer from "effect/Layer";
 import { listen } from "../../core/events/scoped";
 import type { PlatformProtocolRequest } from "../ports/types";
 import { byteRangeResponse, selectByteRange } from "../resources/byte-ranges";
+import {
+  mediaContentTypes,
+  UNKNOWN_CONTENT_TYPE,
+} from "../resources/content-types";
 import type {
   ResourceProtocols,
   ResourceResponse,
 } from "../resources/protocols";
+import { FILE_STREAM_SCHEME } from "../resources/schemes";
 import { FilesystemHandleRejected } from "./errors";
 import { createMimeDetector, MIME_DETECTION_BYTES } from "./mime-detection";
 import { FilesystemViews } from "./ports";
@@ -38,7 +43,6 @@ export const FileStreamProtocols = Context.Service<
   FileStreamProtocols
 >("eden/FileStreamProtocols");
 
-export const FILE_STREAM_SCHEME = "eden-file";
 const AUTHORITY = "stream";
 /** Upper bound for one body chunk read from the descriptor. */
 const CHUNK_BYTES = 256 * 1024;
@@ -55,41 +59,10 @@ interface Binding {
   contentType: string | undefined;
 }
 
-const contentTypes: Record<string, string> = {
-  ".apng": "image/apng",
-  ".avif": "image/avif",
-  ".bmp": "image/bmp",
-  ".gif": "image/gif",
-  ".ico": "image/x-icon",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".webp": "image/webp",
-  ".m4v": "video/mp4",
-  ".mkv": "video/x-matroska",
-  ".mov": "video/quicktime",
-  ".mp4": "video/mp4",
-  ".ogv": "video/ogg",
-  ".webm": "video/webm",
-  ".aac": "audio/aac",
-  ".flac": "audio/flac",
-  ".m4a": "audio/mp4",
-  ".mp3": "audio/mpeg",
-  ".oga": "audio/ogg",
-  ".ogg": "audio/ogg",
-  ".opus": "audio/ogg",
-  ".wav": "audio/wav",
-  ".weba": "audio/webm",
-  ".vtt": "text/vtt; charset=utf-8",
-};
-
-const UNKNOWN_CONTENT_TYPE = "application/octet-stream";
-
 /** Content type for a file name, from its extension. */
 export function streamContentType(fileName: string): string {
   return (
-    contentTypes[path.posix.extname(fileName).toLowerCase()] ??
+    mediaContentTypes[path.posix.extname(fileName).toLowerCase()] ??
     UNKNOWN_CONTENT_TYPE
   );
 }

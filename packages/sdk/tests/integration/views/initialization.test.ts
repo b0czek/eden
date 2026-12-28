@@ -29,12 +29,7 @@ it("restores interface scale before creating views and keeps settings updates wi
         },
       });
       const id = await eden.runtime.effects.run(
-        views.createView(
-          manifest.id,
-          manifest,
-          eden.paths.appsDirectory,
-          bounds,
-        ),
+        views.createView(manifest.id, manifest, bounds),
       );
       const info = views.getViewInfo(id);
       assert(info, "Created view is missing");

@@ -517,7 +517,6 @@ describe("DLC package lifecycle", () => {
           version: "1.0.0",
           frontend: { entry: "index.html" },
         },
-        root,
         undefined,
       ),
     );

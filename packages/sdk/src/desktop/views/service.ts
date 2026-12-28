@@ -9,6 +9,7 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { AppFrontends } from "../../applications/packages/app-frontends";
 import type { TargetedNotification } from "../../core/controllers/events";
 import type { Event } from "../../core/events/event";
 import { scopedEvent } from "../../core/events/scoped";
@@ -56,7 +57,6 @@ export interface Views {
   createView: (
     appId: string,
     manifest: AppManifest,
-    installPath: string,
     bounds: Bounds | undefined,
     launchArgs?: string[],
     launchFile?: FilesystemLocation,
@@ -142,6 +142,7 @@ export const ViewsLive = Layer.effect(
       tiling,
       floatingWindows,
       windows,
+      yield* AppFrontends,
     );
     const nativeViews = createViewRegistry(
       windows,

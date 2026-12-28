@@ -40,6 +40,7 @@ import type {
   ResourceProtocolPort,
   ThemeStatePort,
   UtilityProcessPort,
+  WebPermissionPort,
   WindowingPort,
 } from "../ports/types";
 import { byteRangeResponse, selectByteRange } from "../resources/byte-ranges";
@@ -413,6 +414,25 @@ function createElectronResourceProtocols(): ResourceProtocolPort {
   };
 }
 
+function createElectronWebPermissions(): WebPermissionPort {
+  return {
+    decide(allow) {
+      let current = allow;
+      const ses = session.defaultSession;
+      ses.setPermissionCheckHandler((contents, permission) =>
+        current({ permission, webContentsId: contents?.id }),
+      );
+      ses.setPermissionRequestHandler((contents, permission, callback) =>
+        callback(current({ permission, webContentsId: contents.id })),
+      );
+      ses.setDevicePermissionHandler(() => false);
+      return () => {
+        current = () => false;
+      };
+    },
+  };
+}
+
 export function createElectronPlatform(): EdenPlatform {
   const windows = createElectronWindowing();
   return {
@@ -426,5 +446,6 @@ export function createElectronPlatform(): EdenPlatform {
     keyboardInput: createElectronKeyboardInput(),
     theme: createElectronThemeState(),
     resources: createElectronResourceProtocols(),
+    webPermissions: createElectronWebPermissions(),
   };
 }

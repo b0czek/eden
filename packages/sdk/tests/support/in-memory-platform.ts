@@ -15,6 +15,7 @@ import type {
   PlatformView,
   PlatformViewOptions,
   PlatformWebContents,
+  PlatformWebPermissionRequest,
   PlatformWindow,
   PlatformWindowOptions,
   RendererIpcEvent,
@@ -22,13 +23,13 @@ import type {
   ResourceProtocolPort,
   ThemeStatePort,
   UtilityProcessPort,
+  WebPermissionPort,
   WindowingPort,
 } from "../../src/platform/ports/types";
 
 type RecordedEffect =
   | { type: "window-created"; options: PlatformWindowOptions }
   | { type: "view-created"; options: PlatformViewOptions }
-  | { type: "file-loaded"; webContentsId: number; filePath: string }
   | { type: "url-loaded"; webContentsId: number; url: string }
   | {
       type: "message-sent";
@@ -99,6 +100,7 @@ class InMemoryWebContents extends EventEmitter implements PlatformWebContents {
   close(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.emit("destroyed");
     this.removeAllListeners();
     this.onDestroy();
   }
@@ -121,15 +123,6 @@ class InMemoryWebContents extends EventEmitter implements PlatformWebContents {
 
   async loadURL(url: string): Promise<void> {
     this.effects.push({ type: "url-loaded", webContentsId: this.id, url });
-    queueMicrotask(() => this.emit("did-finish-load"));
-  }
-
-  async loadFile(filePath: string): Promise<void> {
-    this.effects.push({
-      type: "file-loaded",
-      webContentsId: this.id,
-      filePath,
-    });
     queueMicrotask(() => this.emit("did-finish-load"));
   }
 
@@ -204,6 +197,7 @@ class InMemoryWindow extends EventEmitter implements PlatformWindow {
       height: options.height ?? 600,
     };
     this.visible = options.show ?? true;
+    webContents.once("did-finish-load", () => this.emit("ready-to-show"));
   }
 
   override on<TListener extends PlatformListener>(
@@ -231,11 +225,6 @@ class InMemoryWindow extends EventEmitter implements PlatformWindow {
       event,
       listener as unknown as (...args: unknown[]) => void,
     );
-  }
-
-  async loadFile(filePath: string): Promise<void> {
-    await this.webContents.loadFile(filePath);
-    queueMicrotask(() => this.emit("ready-to-show"));
   }
 
   isDestroyed(): boolean {
@@ -616,6 +605,18 @@ class InMemoryResourceProtocols implements ResourceProtocolPort {
   }
 }
 
+class InMemoryWebPermissions implements WebPermissionPort {
+  /** Whether Eden grants a browser permission. Denied until Eden decides. */
+  allows: (request: PlatformWebPermissionRequest) => boolean = () => false;
+
+  decide(allow: (request: PlatformWebPermissionRequest) => boolean) {
+    this.allows = allow;
+    return () => {
+      this.allows = () => false;
+    };
+  }
+}
+
 export class InMemoryPlatform implements EdenPlatform {
   public readonly effects: RecordedEffect[] = [];
   public readonly application: InMemoryApplication;
@@ -633,6 +634,7 @@ export class InMemoryPlatform implements EdenPlatform {
   public readonly keyboardInput = new InMemoryKeyboardInput();
   public readonly theme = new InMemoryTheme();
   public readonly resources = new InMemoryResourceProtocols();
+  public readonly webPermissions = new InMemoryWebPermissions();
 
   constructor(root: string, options: InMemoryPlatformOptions = {}) {
     this.application = new InMemoryApplication(this.effects, root, root);
