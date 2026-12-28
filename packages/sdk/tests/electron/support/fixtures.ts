@@ -8,6 +8,8 @@ import type { ElectronProfile } from "./profile";
 export const APP_ID = "com.eden.integration.fixture";
 export const DLC_ID = "com.eden.integration.fixture.module";
 export const REMOTE_APP_ID = "com.eden.integration.remote";
+/** A remote app whose server redirects its entry to another origin. */
+export const REDIRECTED_APP_ID = "com.eden.integration.redirected";
 export const REMOTE_DLC_ID = "com.eden.integration.remote.module";
 
 const electronDirectory = path.join(__dirname, "..");
@@ -97,9 +99,25 @@ export async function prepareRemoteDlcFixture(profile: ElectronProfile) {
   const address = server.address() as AddressInfo;
   remoteUrl = `http://127.0.0.1:${address.port}/`;
   profile.remoteUrl = remoteUrl;
+  const redirectedFixtureDirectory = path.join(
+    path.dirname(remoteFixtureDirectory),
+    REDIRECTED_APP_ID,
+  );
   await fs.mkdir(remoteFixtureDirectory, { recursive: true });
+  await fs.mkdir(redirectedFixtureDirectory, { recursive: true });
   await fs.mkdir(path.join(remoteDlcDirectory, "dist"), { recursive: true });
   await Promise.all([
+    fs.writeFile(
+      path.join(redirectedFixtureDirectory, "manifest.json"),
+      JSON.stringify({
+        id: REDIRECTED_APP_ID,
+        name: "Redirected Electron Integration Fixture",
+        version: "1.0.0",
+        frontend: {
+          entry: `${remoteUrl}redirect?to=${encodeURIComponent(`http://localhost:${address.port}/`)}`,
+        },
+      }),
+    ),
     fs.writeFile(
       path.join(remoteFixtureDirectory, "manifest.json"),
       JSON.stringify({

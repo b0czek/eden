@@ -6,6 +6,6 @@
 
 App windows cannot use the camera, the microphone, location, clipboard reading, and other browser permissions. They can still use the network, copy to the clipboard, and show fullscreen content. These rules apply to the whole default session of Electron: a host product's own windows in that session lose browser permissions too, and permission handlers that the product sets there and those of Eden replace each other.
 
-An app window stays at its own address: a local app at its `eden-app://` address, and an app with an HTTP frontend at the origin of its entry. Eden refuses links and redirects to other addresses in the window, and writes them to the log.
+An app window stays at its own address: a local app at its `eden-app://` address, and an app with an HTTP frontend at the origin that its first load reaches. Eden refuses links, downloads by link, and redirects to other addresses in the window, and writes them to the log.
 
 Web storage now belongs to one app. At the first start, Eden copies the `localStorage` values whose key starts with the app's ID. Other `localStorage` values, IndexedDB databases, and caches that apps kept in the shared storage do not move.

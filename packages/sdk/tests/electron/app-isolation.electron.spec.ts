@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
-import { REMOTE_APP_ID } from "./support/fixtures";
+import { REDIRECTED_APP_ID, REMOTE_APP_ID } from "./support/fixtures";
 import { type ElectronPage, useElectronHost } from "./support/host";
 
 const ISOLATED_ID = "com.eden.integration.isolated";
@@ -284,6 +284,29 @@ test.describe
             appId: REMOTE_APP_ID,
           });
       });
+
+    test("keeps a remote app at the origin that its first load reaches", async () => {
+      const host = getHost();
+      const reached = `http://localhost:${new URL(host.remoteUrl ?? "").port}/`;
+      const target = await host.launchApp(REDIRECTED_APP_ID, reached);
+      // The frame has the button that closes the window.
+      await expect
+        .poll(() => target.evaluate("typeof window.edenFrame?.close"))
+        .toBe("function");
+      await withWebsite(async (website, visits) => {
+        for (const address of [
+          website,
+          `${reached}redirect?to=${encodeURIComponent(website)}`,
+        ]) {
+          await target.evaluate((url) => {
+            location.href = url;
+          }, address);
+          await target.waitForTimeout(500);
+        }
+        expect(target.url()).toBe(reached);
+        expect(visits()).toBe(0);
+      });
+    });
 
     test("keeps one app's package from another app", async () => {
       const guesses = await page.evaluate(

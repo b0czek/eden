@@ -11,14 +11,15 @@ interface NavigationEvent {
 
 /**
  * Keep an app view on the address of its app: a page there has the app's
- * access to Eden. A frontend on an HTTP server keeps the origin of its entry.
+ * access to Eden. A frontend on an HTTP server keeps the origin that its first
+ * load reaches, because a server may redirect its entry, such as to HTTPS.
  */
 export function restrictNavigation(
-  contents: Pick<PlatformWebContents, "on">,
+  contents: Pick<PlatformWebContents, "on" | "once">,
   appId: string,
   remoteEntry?: string,
 ): void {
-  const { protocol, host } = new URL(
+  let { protocol, host } = new URL(
     remoteEntry ?? `${APP_SCHEME}://${appHostname(appId)}`,
   );
   const check = (event: NavigationEvent) => {
@@ -31,5 +32,12 @@ export function restrictNavigation(
     );
   };
   contents.on("will-navigate", check);
-  contents.on("will-redirect", check);
+  if (remoteEntry === undefined) {
+    contents.on("will-redirect", check);
+    return;
+  }
+  contents.once("did-navigate", (_event: unknown, url: string) => {
+    ({ protocol, host } = new URL(url));
+    contents.on("will-redirect", check);
+  });
 }

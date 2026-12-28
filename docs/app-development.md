@@ -193,9 +193,10 @@ Obey these rules when you load package files:
 - Do not open package pages with `window.open()`. The address works only in the app's own view.
 - For a Content Security Policy, `'self'` includes the package files. Allow `eden-dlc:` and `eden-file:` separately.
 
-The app's window stays at the app's address. A frontend with an HTTP entry stays at the origin of that entry.
+The app's window stays at the app's address. A frontend with an HTTP entry stays at the origin that its first load reaches, after any redirects.
 Eden refuses links, forms, and redirects that lead the window to another address, and writes a warning to the log.
 A remote app that signs in at another origin must do so without leaving its own origin.
+Download links to other origins are refused too: fetch the file, and offer it with a `blob:` URL.
 
 Web storage, such as `localStorage` and IndexedDB, belongs to one app and stays between launches.
 Prefer database commands, because Eden also separates their data by app.
