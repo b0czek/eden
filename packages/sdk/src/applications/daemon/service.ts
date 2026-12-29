@@ -58,6 +58,17 @@ export interface Daemons {
   restart: (
     appId: string,
   ) => Effect.Effect<void, DaemonLaunchError | DaemonStopError>;
+  /** Whether the daemon runs, or is about to, under Eden's supervision. */
+  canSuspend: (appId: string) => boolean;
+  /** Stop a daemon that can start again as it is configured now. The result
+   * starts it under its restart policy, unless `stop` was called since. It
+   * ends without an error when another stop or start takes over. */
+  suspend: (
+    appId: string,
+  ) => Effect.Effect<
+    Effect.Effect<void, DaemonLaunchError>,
+    DaemonValidationError | DaemonStopError
+  >;
   shutdown: () => Effect.Effect<void>;
   changed: Event<{ status: DaemonStatus }>;
   /** Capture the current launch attempt synchronously; return queued exit handling. */
@@ -101,6 +112,8 @@ export const DaemonsLive = Layer.effect(
     const loaded = new Map<string, DaemonDefinition>();
     const runtimes = new Map<string, DaemonRuntime>();
     const fibers = yield* FiberMap.make<string, void, never>();
+    /** Daemons that `suspend` stopped and that still have to start again. */
+    const suspended = new Set<string>();
     let shuttingDown = false;
     const isCurrent = (appId: string, runtime: DaemonRuntime) =>
       runtimes.get(appId) === runtime && !shuttingDown;
@@ -373,7 +386,7 @@ export const DaemonsLive = Layer.effect(
       );
     });
     const start = (appId: string) => startAttempt(appId, false);
-    const stop = Effect.fn(function* (appId: string) {
+    const stopAttempt = Effect.fn(function* (appId: string) {
       yield* requireDaemon(appId);
       const runtime = replaceRuntime(appId);
       yield* cancelSupervisor(appId, runtime);
@@ -405,9 +418,41 @@ export const DaemonsLive = Layer.effect(
       if (!isCurrent(appId, runtime)) return;
       yield* setRuntime(appId, { state: "inactive", restartCount: 0 }, runtime);
     });
+    const stop = (appId: string) =>
+      Effect.suspend(() => {
+        suspended.delete(appId);
+        return stopAttempt(appId);
+      });
     const restart = Effect.fn(function* (appId: string) {
       if (processes.getAppInstance(appId)) yield* stop(appId);
       yield* start(appId);
+    });
+    function canSuspend(appId: string) {
+      if (!isDaemon(appId) || shuttingDown) return false;
+      const instance = processes.getAppInstance(appId);
+      if (instance) return instance.owner.kind === "system";
+      const { state } = getRuntime(appId);
+      return state === "starting" || state === "backoff";
+    }
+    const suspend = Effect.fn(function* (appId: string) {
+      yield* validateDefinition(
+        loaded.get(appId) ?? defaultDefinition(appId),
+        true,
+      );
+      const resume = Effect.suspend(() =>
+        suspended.delete(appId) ? startAttempt(appId, true) : Effect.void,
+      ).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : Effect.failCause(cause),
+        ),
+      );
+      suspended.add(appId);
+      yield* stopAttempt(appId).pipe(
+        Effect.tapError(() => Effect.ignore(resume)),
+      );
+      return resume;
     });
     function processTerminated(appId: string, code: number) {
       return runtimes.get(appId)?.supervisor?.terminated(code) ?? Effect.void;
@@ -497,6 +542,8 @@ export const DaemonsLive = Layer.effect(
       start,
       stop,
       restart,
+      canSuspend,
+      suspend,
       shutdown: () => shutdown,
       changed,
       processExited,

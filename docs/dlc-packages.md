@@ -115,8 +115,13 @@ npx genesis build ./night-theme -o ./night-theme.edenite
 ```
 
 Install through the same Installer or package commands used for apps.
-Stop the host before installing, replacing, or removing one of its DLCs.
+Stop a host with a window before you install, replace, or remove one of its DLCs.
 Reopen the host so it can discover the updated resources.
+
+Eden does this for a running [daemon](processes-and-daemons.md) host.
+It stops the daemon, changes the DLC, and starts the daemon again, also when the change fails.
+A daemon that was stopped stays stopped.
+`package/get-info` reports `hostRestarts` when a DLC change will restart its host.
 
 Replacing a host removes DLCs that no longer match its extension points.
 Removing a host removes all its DLCs.

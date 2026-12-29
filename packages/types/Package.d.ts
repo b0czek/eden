@@ -43,5 +43,7 @@ export type PackageOperationPreview =
       host?: RuntimeAppManifest;
       compatibilityErrors: string[];
       hostRunning: boolean;
+      /** Whether Eden stops the running host for the change and starts it again. */
+      hostRestarts: boolean;
       replaceable: boolean;
     };
