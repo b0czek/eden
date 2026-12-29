@@ -1,5 +1,13 @@
 # com.eden.process-manager
 
+## 0.23.0
+
+### Patch Changes
+
+- Updated dependencies [562b360]
+  - @edenapp/client@0.23.0
+  - @edenapp/babel@0.23.0
+
 ## 0.22.0
 
 ### Patch Changes
