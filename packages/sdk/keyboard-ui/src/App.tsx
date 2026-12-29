@@ -95,7 +95,7 @@ export default function App() {
         keyboardState().placementMode,
       ),
       layoutName: getLayoutName(shiftState(), keyboardLayer()),
-      display: getDisplay(),
+      display: getDisplay(keyboardState().layout),
       buttonTheme: getButtonTheme(shiftState(), keyboardLayer()),
       theme: "hg-theme-default eden-osk-theme",
       physicalKeyboardHighlight: false,
@@ -141,7 +141,7 @@ export default function App() {
         state.placementMode,
       ),
       layoutName: getLayoutName(nextShiftState, nextKeyboardLayer),
-      display: getDisplay(),
+      display: getDisplay(state.layout),
       buttonTheme: getButtonTheme(nextShiftState, nextKeyboardLayer),
     });
   });
