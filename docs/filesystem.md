@@ -354,6 +354,24 @@ Apps with `volume/read` use `volume.list()` and `volume.subscribe("changed", cal
 They receive volume metadata without host mount paths.
 Hosts use `eden.volumes.list()` and `eden.volumes.onChanged(callback)`.
 
+Set `hidden: true` for a volume that only certain apps use, such as media that one app plays:
+
+```ts
+await eden.runPromise(eden.volumes.register({
+  id: "help-videos",
+  label: "Help videos",
+  kind: "local",
+  rootPath: "/var/lib/example/help-videos",
+  readOnly: true,
+  hidden: true,
+}));
+```
+
+A hidden volume is not in the volume lists and does not cause their change events, for apps or for the host.
+Files and file pickers do not offer it. In all other respects it is a usual volume.
+**`hidden` reduces clutter. It does not protect the files:** each app with `fs/read` that knows the ID can read them.
+Do not use a hidden volume as a location in a file picker.
+
 Use `fs.resolve(location)` only when an external integration needs a host path.
 It requires `fs/resolve` and returns `{ realPath }`.
 

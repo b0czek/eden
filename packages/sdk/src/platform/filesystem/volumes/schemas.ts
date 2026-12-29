@@ -27,6 +27,7 @@ export const volumeRegistrationSchema = v.object({
   ),
   readOnly: v.optional(v.boolean()),
   supportsWatch: v.optional(v.boolean()),
+  hidden: v.optional(v.boolean()),
 });
 
 // Host options can own callback state; only copy their declared data fields.
