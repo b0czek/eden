@@ -6,13 +6,14 @@ import type { EdenConfig } from "./api/config";
 import { createElectronPlatform } from "./platform/electron/platform";
 import { log } from "./platform/logging/logger";
 import type { ApplicationLifecyclePort } from "./platform/ports/types";
+import { EDEN_SCHEMES } from "./platform/resources/schemes";
 import { createEdenRuntime, type EdenRuntime } from "./runtime/runtime";
 
 /** Create and start an isolated Eden desktop in the Electron main process. */
 export function createEden(config: EdenConfig = {}) {
   const platform = createElectronPlatform();
   // Electron requires privileged schemes before application readiness.
-  platform.resources.registerSchemes(["eden-dlc", "eden-file"]);
+  platform.resources.registerSchemes(EDEN_SCHEMES);
   const application = platform.application;
   application.appendCommandLineSwitch("enable-features", "V8CodeCache");
 

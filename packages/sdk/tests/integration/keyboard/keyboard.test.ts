@@ -32,6 +32,7 @@ import {
   WindowingPort,
 } from "../../../src/platform/ports/types";
 import { SystemDirectory } from "../../../src/runtime/inputs";
+import { directAppFrontends } from "../../support/app-frontends";
 import { testApp } from "../../support/apps";
 import { createTestExecutionContext } from "../../support/callers";
 import {
@@ -96,7 +97,10 @@ async function createScenario(
   beforeWindow?.(platform);
   const keyboard = await runtime.acquire(
     buildService(Keyboard, KeyboardLive).pipe(
-      Effect.provideService(KeyboardAssets, createKeyboardAssets(directory)),
+      Effect.provideService(
+        KeyboardAssets,
+        createKeyboardAssets(directAppFrontends, directory),
+      ),
       Effect.provideService(Settings, settings),
       Effect.provideService(
         KeyboardViews,
@@ -368,11 +372,12 @@ describe("keyboard settings and native lifetime", () => {
       platform.windows.createWindow = (options) => {
         const window = createWindow(options);
         if (options.parent) {
-          const loadFile = window.loadFile.bind(window);
-          window.loadFile = async (file) => {
+          const { webContents } = window;
+          const loadURL = webContents.loadURL.bind(webContents);
+          webContents.loadURL = async (url) => {
             entered();
             await loaded;
-            await loadFile(file);
+            await loadURL(url);
           };
         }
         return window;

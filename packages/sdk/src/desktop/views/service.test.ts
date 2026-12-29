@@ -4,12 +4,14 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import { directAppFrontends } from "../../../tests/support/app-frontends";
 import { testApp } from "../../../tests/support/apps";
 import {
   buildService,
   createEffectRuntime,
 } from "../../../tests/support/effect-runtime";
 import { InMemoryPlatform } from "../../../tests/support/in-memory-platform";
+import { AppFrontends } from "../../applications/packages/app-frontends";
 import { createEvent } from "../../core/events/event";
 import { Settings } from "../../core/settings/service";
 import {
@@ -49,6 +51,7 @@ async function createViewsFixture(tiling: TilingConfig): Promise<Views> {
   cleanups.unshift(() => effects.dispose());
   const views = await effects.acquire(
     buildService(Views, ViewsLive).pipe(
+      Effect.provideService(AppFrontends, directAppFrontends),
       Effect.provideService(RuntimeConfig, { tiling } as EdenConfig),
       Effect.provideService(DistPath, "/tmp"),
       Effect.provide(
@@ -67,7 +70,7 @@ async function createViewsFixture(tiling: TilingConfig): Promise<Views> {
             isDestroyed: () => false,
             setZoomFactor: jest.fn(),
             on: jest.fn(),
-            loadFile: jest.fn(),
+            loadURL: jest.fn(),
             isDevToolsOpened: () => false,
             close: jest.fn(),
           },
@@ -101,9 +104,7 @@ function addView(
     overlay: options.viewType === "overlay",
     window: { mode, scaling: options.scaling },
   } as AppManifest;
-  const id = Effect.runSync(
-    views.createView(manifest.id, manifest, "/apps/example", bounds),
-  );
+  const id = Effect.runSync(views.createView(manifest.id, manifest, bounds));
   const info = views.getViewInfo(id);
   assert(info, "Created view is missing");
   return { info, setBounds: info.view.setBounds as jest.Mock };
@@ -231,6 +232,7 @@ describe("web contents lookup lifecycle", () => {
     platform = new InMemoryPlatform("/tmp");
     views = await effects.acquire(
       buildService(Views, ViewsLive).pipe(
+        Effect.provideService(AppFrontends, directAppFrontends),
         Effect.provideService(RuntimeConfig, {
           tiling: { mode: "none", gap: 0, padding: 0 },
         }),
@@ -261,9 +263,7 @@ describe("web contents lookup lifecycle", () => {
         injections: { css: "none", appFrame: false },
       },
     });
-    const viewId = Effect.runSync(
-      views.createView(appId, manifest, "/apps/example", undefined),
-    );
+    const viewId = Effect.runSync(views.createView(appId, manifest, undefined));
     const info = views.getViewInfo(viewId);
     assert(info, "Created view is missing");
     return { viewId, contents: info.view.webContents };
@@ -271,12 +271,7 @@ describe("web contents lookup lifecycle", () => {
 
   it("defers native view creation and removal until their Effects execute", async () => {
     const manifest = testApp("app.lazy");
-    const creation = views.createView(
-      manifest.id,
-      manifest,
-      "/apps/example",
-      undefined,
-    );
+    const creation = views.createView(manifest.id, manifest, undefined);
     expect(views.getAllViews()).toEqual([]);
     expect(platform.windows.views).toHaveLength(0);
     const id = await effects.run(creation);

@@ -19,11 +19,12 @@ import { Appearance } from "../desktop/appearance/service";
 import { Notifications } from "../desktop/notification/service";
 import { Sessions } from "../desktop/session/service";
 import { Views } from "../desktop/views/service";
+import { restrictWebPermissions } from "../desktop/views/web-permissions";
 import { Filesystem } from "../platform/filesystem/service";
 import { RuntimeEnvironment } from "./environment";
 
 export const connectRuntimeLifecycle = Effect.fn(function* () {
-  const { config } = yield* RuntimeEnvironment;
+  const { config, platform } = yield* RuntimeEnvironment;
   const appearance = yield* Appearance;
   const daemons = yield* Daemons;
   const filesystem = yield* Filesystem;
@@ -39,6 +40,7 @@ export const connectRuntimeLifecycle = Effect.fn(function* () {
   const views = yield* Views;
   const streams = yield* Streams;
   const notifications = yield* Notifications;
+  yield* restrictWebPermissions(views, platform.webPermissions);
   yield* connectDaemonLifecycle(daemons, processes, packages);
   yield* connectSettingsLifecycle(
     settingsPanels,

@@ -12,7 +12,7 @@ const PERMISSIONS = {
   filesWrite: ["fs/write"],
   filesRead: ["fs/read"],
   filesPath: ["fs/resolve"],
-  media: [],
+  network: [],
   drivesEject: ["volume/eject"],
   drivesRead: ["volume/read"],
   windows: ["view/manage"],
@@ -66,9 +66,8 @@ export function remoteHost(manifest: PackageManifest): string | undefined {
   return entry && /^https?:/i.test(entry) ? new URL(entry).host : undefined;
 }
 
-/** Lines that the summary shows for every app with a window. */
-const windowLines = (manifest: AppManifest): AccessLine[] =>
-  remoteHost(manifest) ? ["media"] : ["filesRead", "media"];
+/** Lines that the summary shows for every app: Eden does not limit the network. */
+const UNASKED: readonly AccessLine[] = ["network"];
 
 function requestedPermissions(manifest: AppManifest): string[] {
   const fromGrants = (manifest.grants ?? []).flatMap((grant) =>
@@ -90,7 +89,7 @@ export function appAccess(manifest: AppManifest): AppAccess {
     kind: "listed",
     lines: lines.filter(
       (line) =>
-        windowLines(manifest).includes(line) ||
+        UNASKED.includes(line) ||
         requested.some((pattern) => describes(line, pattern)),
     ),
     unknown: requested.filter(

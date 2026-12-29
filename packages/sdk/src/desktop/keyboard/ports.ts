@@ -2,6 +2,7 @@ import type { ViewBounds } from "@edenapp/types";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type { Event } from "../../core/events/event";
+import type { PlatformWebContents } from "../../platform/ports/types";
 
 export interface KeyboardViews {
   resolve(webContentsId: number): { appId: string; viewId: number } | undefined;
@@ -19,7 +20,8 @@ export const KeyboardViews = Context.Service<
 >("eden/KeyboardViews");
 
 export interface KeyboardAssets {
-  readonly frontendPath: string;
+  /** Load the keyboard page into the overlay. */
+  load(contents: PlatformWebContents): Promise<void>;
   readonly preloadPath: string;
   readonly available: Effect.Effect<boolean>;
 }

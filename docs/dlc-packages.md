@@ -83,7 +83,7 @@ Use `fetch()` for opaque resources so the DLC works in both runtimes.
 Frontend resource URLs support single byte-range requests, so media elements can seek in DLC audio and video.
 Do not persist resource roots across launches.
 
-For an HTTP development frontend with CSP headers, allow `eden-dlc:` in script and connection policies.
+If the host app has a CSP, allow `eden-dlc:` in script and connection policies.
 Eden respects the page's CSP.
 
 Package-management apps with `package/read` can inspect other packages through `package/get`.

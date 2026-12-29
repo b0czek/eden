@@ -90,6 +90,7 @@ export function createSettingsPanelHarness(
     getPath: unexpectedCatalogAccess,
     getImage: unexpectedCatalogAccess,
     getSize: unexpectedCatalogAccess,
+    resolveContainedPath: unexpectedCatalogAccess,
     resolveContainedDlcPath: unexpectedCatalogAccess,
     allApps: jest.fn<RuntimeAppManifest[], []>(() => []),
     getIcon: jest.fn<Effect.Effect<string | undefined>, [string]>(() =>

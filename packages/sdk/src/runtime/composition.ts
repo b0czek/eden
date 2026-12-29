@@ -15,10 +15,12 @@ import { AppChannelsLive } from "../applications/appbus/service";
 import { AutostartLive } from "../applications/autostart/service";
 import { registerDaemonsApi } from "../applications/daemon/runtime";
 import { DaemonsLive } from "../applications/daemon/service";
+import { AppFrontendsLive } from "../applications/packages/app-frontends";
 import { PackageCatalogLive } from "../applications/packages/catalog";
 import { DlcResourcesLive } from "../applications/packages/dlc-resources";
 import { InstalledPackagesLive } from "../applications/packages/installed";
 import {
+  AppFrontendsPortsLive,
   DlcResourcesPortsLive,
   registerPackagesApi,
 } from "../applications/packages/runtime";
@@ -162,7 +164,11 @@ const CoreServicesLive = Layer.mergeAll(
       Layer.provide([SettingsCatalogLive, SqliteSettingsStorageLive]),
     ),
   ),
-  Layer.provideMerge([RuntimeContextsLive, PackageCatalogLive]),
+  Layer.provideMerge([
+    RuntimeContextsLive,
+    AppFrontendsLive.pipe(Layer.provide(AppFrontendsPortsLive)),
+  ]),
+  Layer.provideMerge(PackageCatalogLive),
 );
 
 /** Files and domain adapters support operations, backends, and app commands. */

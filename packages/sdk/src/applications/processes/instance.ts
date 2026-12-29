@@ -53,14 +53,7 @@ export const acquireAppInstance = Effect.fn(function* (
     : undefined;
   const viewId = manifest.frontend?.entry
     ? yield* Effect.acquireRelease(
-        views.createView(
-          appId,
-          manifest,
-          installPath,
-          bounds,
-          launchArgs,
-          launchFile,
-        ),
+        views.createView(appId, manifest, bounds, launchArgs, launchFile),
         (viewId) =>
           Effect.suspend(() =>
             views.getViewInfo(viewId) ? views.removeView(viewId) : Effect.void,

@@ -47,7 +47,7 @@ export const en = {
       filesWrite: "Change and delete files",
       filesRead: "Read files",
       filesPath: "See where files are on the disk",
-      media: "Use the network, camera, and microphone",
+      network: "Use the network",
       drivesEject: "Eject drives",
       drivesRead: "See connected drives",
       windows: "Move, show, and hide windows of other apps",

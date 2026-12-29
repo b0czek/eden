@@ -35,7 +35,7 @@ export function createKeyboardOverlay({
     let keyboardWindow: PlatformWindow | null = null;
     let mainListeners: (() => void) | undefined;
     let overlayListeners: (() => void) | undefined;
-    const { frontendPath, preloadPath } = assets;
+    const { preloadPath } = assets;
     const loaded = yield* scopedEvent<void>();
     const moved = yield* scopedEvent<void>();
     const closed = yield* scopedEvent<void>();
@@ -136,7 +136,7 @@ export function createKeyboardOverlay({
           };
           schedule(
             Effect.tryPromise({
-              try: () => window.loadFile(frontendPath),
+              try: () => assets.load(webContents),
               catch: (cause) =>
                 new KeyboardNativeFailure({
                   operation: "load-frontend",

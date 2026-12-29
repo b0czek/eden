@@ -24,16 +24,18 @@ export interface ElectronHost extends ElectronProfile {
   utilityPids: number[];
   executeHostCommand<TResult>(command: string, args: unknown): Promise<TResult>;
   evaluateApp(appId: string, script: string): Promise<unknown>;
-  launchApp(appId: string): Promise<ElectronPage>;
+  /** Launch an app; `address` identifies its page when the URL has no app ID. */
+  launchApp(appId: string, address?: string): Promise<ElectronPage>;
   launchFixture(): Promise<void>;
   dispose(testInfo: TestInfo): Promise<void>;
 }
 
 export async function createElectronHost(
   options: ElectronProfileOptions = {},
+  existingProfile?: ElectronProfile,
 ): Promise<ElectronHost> {
-  const profile = await createElectronProfile(options);
-  const { root, dataDirectory, seedPath } = profile;
+  const profile = existingProfile ?? (await createElectronProfile(options));
+  const { root, browserDirectory, dataDirectory, seedPath } = profile;
   const logs: string[] = [];
   let electronApp: ElectronApplication | undefined;
   let foundation: ElectronPage;
@@ -44,6 +46,7 @@ export async function createElectronHost(
       executablePath,
       args: [
         ...(process.platform === "linux" ? ["--ozone-platform=x11"] : []),
+        `--user-data-dir=${browserDirectory}`,
         path.join(__dirname, "../host.cjs"),
       ],
       cwd: root,
@@ -61,17 +64,17 @@ export async function createElectronHost(
       );
       logs.push(values.map(String).join(" "));
     });
+    let foundationPage: ElectronPage | undefined;
     await expect
       .poll(async () => {
-        const titles = await Promise.all(
-          electronApp?.windows().map((page) => page.title()) ?? [],
-        );
-        return titles.includes("Eden Electron Integration");
+        for (const page of electronApp?.windows() ?? []) {
+          // Eden closes the page that reads old storage while it starts.
+          const title = await page.title().catch(() => undefined);
+          if (title === "Eden Electron Integration") foundationPage = page;
+        }
+        return foundationPage !== undefined;
       })
       .toBe(true);
-    const windows = electronApp.windows();
-    const titles = await Promise.all(windows.map((page) => page.title()));
-    const foundationPage = windows[titles.indexOf("Eden Electron Integration")];
     if (!foundationPage) throw new Error("Foundation window is unavailable");
     foundation = foundationPage;
     await expect
@@ -133,7 +136,7 @@ export async function createElectronHost(
         .poll(() => host.evaluateApp(APP_ID, "typeof window.edenClient"))
         .toBe("object");
     },
-    async launchApp(appId) {
+    async launchApp(appId, address = appId) {
       if (!host.electronApp) throw new Error("Electron app is not running");
       await host.executeHostCommand("process/launch", { appId });
       await expect
@@ -141,13 +144,13 @@ export async function createElectronHost(
           host.electronApp
             ?.context()
             .pages()
-            .some((page) => page.url().includes(appId)),
+            .some((page) => page.url().includes(address)),
         )
         .toBe(true);
       const page = host.electronApp
         .context()
         .pages()
-        .find((page) => page.url().includes(appId));
+        .find((page) => page.url().includes(address));
       if (!page) throw new Error(`App page unavailable: ${appId}`);
       await page.waitForLoadState("domcontentloaded");
       return page;
