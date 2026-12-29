@@ -159,6 +159,81 @@ describe("consumer-managed filesystem volumes", () => {
     expect(changes).toHaveLength(1);
   });
 
+  it("leaves a hidden volume out of the lists and keeps its files available", async () => {
+    eden.runtime.services.installedPackages.register(testApp(appId));
+    await eden.complete("process/launch", { appId });
+    const { webContents } = eden.getAppView(appId).view;
+    await invoke(appId, "event/subscribe", { eventName: "volume/changed" });
+    await invoke(appId, "event/subscribe", { eventName: "fs/changed" });
+    const received = (type: string) =>
+      eden.platform.effects.flatMap((effect) =>
+        effect.type === "message-sent" &&
+        effect.webContentsId === webContents.id
+          ? effect.args.filter(
+              (message) => (message as { type?: string }).type === type,
+            )
+          : [],
+      );
+    const hostChanges: FilesystemVolume[][] = [];
+    eden.runtime.volumes.onChanged((volumes) => hostChanges.push(volumes));
+    const visible = ["home", "usb"];
+    const listed = async () =>
+      (await execute<FilesystemVolume[]>("volume/list")).map(({ id }) => id);
+
+    const root = await registerTestVolume(eden, {
+      id: "videos",
+      label: "Videos",
+      kind: "local",
+      readOnly: true,
+      hidden: true,
+    });
+    await fs.writeFile(path.join(root, "intro.txt"), "contents");
+    expect(await listed()).toEqual(visible);
+    expect(eden.runtime.volumes.list().map(({ id }) => id)).toEqual(visible);
+    expect(hostChanges).toEqual([]);
+    expect(received("volume/changed")).toEqual([]);
+
+    const location = { volume: "videos", path: "/intro.txt" };
+    const directory = { volume: "videos", path: "/" };
+    expect(await execute("fs/readdir", { location: directory })).toEqual([
+      "intro.txt",
+    ]);
+    const handle = await execute("fs/open", { location, mode: "read" });
+    expect(await execute("fs/read", { location: handle })).toBe("contents");
+    await execute("fs/close", { handle });
+    await expect(
+      execute("fs/write", { location, content: "changed" }),
+    ).rejects.toThrow("read-only");
+
+    // A change of another volume must not end a watch on the hidden one.
+    const watch = (await invoke(appId, "fs/watch", {
+      location: directory,
+    })) as { watchId: string };
+    eden.runtime.volumes.unregister("usb");
+    expect(hostChanges.map((volumes) => volumes.map(({ id }) => id))).toEqual([
+      ["home"],
+    ]);
+    expect(received("volume/changed")).toEqual([
+      {
+        type: "volume/changed",
+        payload: { volumes: [expect.objectContaining({ id: "home" })] },
+      },
+    ]);
+    expect(received("fs/changed")).toEqual([]);
+
+    eden.runtime.volumes.unregister("videos");
+    expect(received("fs/changed")).toEqual([
+      {
+        type: "fs/changed",
+        payload: { watchId: watch.watchId, kind: "volume-removed" },
+      },
+    ]);
+    expect(hostChanges).toHaveLength(1);
+    await expect(execute("fs/read", { location })).rejects.toThrow(
+      "unavailable",
+    );
+  });
+
   it("authorizes volume discovery independently of file access", async () => {
     const permissions = eden.runtime.services.permissions;
     permissions.registerApp(appId, ["fs/*"]);

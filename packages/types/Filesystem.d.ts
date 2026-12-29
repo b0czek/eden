@@ -39,6 +39,11 @@ export interface FilesystemVolumeRegistration {
   rootPath: string;
   readOnly?: boolean;
   supportsWatch?: boolean;
+  /**
+   * Leave the volume out of volume lists and their change events. Apps that
+   * know its ID can still use it: this does not restrict access.
+   */
+  hidden?: boolean;
 }
 
 /** A Home item held in Trash, visible to callers that can access its original folder. */

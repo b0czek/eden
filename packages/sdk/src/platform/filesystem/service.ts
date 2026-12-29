@@ -393,14 +393,8 @@ export const FilesystemLive = Layer.effect(
           ),
       );
     });
-    yield* listen(volumes.changed, ({ volumes: inventory }) =>
-      watcher.removeUnavailableVolumes(
-        new Set(
-          inventory
-            .filter((volume) => volume.state === "ready")
-            .map((volume) => volume.id),
-        ),
-      ),
+    yield* listen(volumes.readinessChanged, ({ ready }) =>
+      watcher.removeUnavailableVolumes(ready),
     );
 
     const resolvePath = (location: FilesystemLocation) =>
