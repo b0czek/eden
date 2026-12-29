@@ -346,5 +346,6 @@ button,
 .keyboard-shell[data-layout="number"]
   .eden-osk-theme
   .hg-button.hg-standardBtn {
-  font-size: 24px;
+  font-size: 20px;
+  font-weight: 400;
 }
