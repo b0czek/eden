@@ -342,3 +342,9 @@ button,
   width: var(--keyboard-standard-key-width);
   max-width: none;
 }
+
+.keyboard-shell[data-layout="number"]
+  .eden-osk-theme
+  .hg-button[data-skbtn="-"] {
+  font-size: 24px;
+}

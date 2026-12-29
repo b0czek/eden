@@ -81,13 +81,13 @@ export const buildLayout = (
         "1 2 3 {bksp}",
         "4 5 6 {close}",
         "7 8 9 {enter}",
-        `. 0 - ${trailing}`,
+        `- 0 . ${trailing}`,
       ],
       shift: [
         "1 2 3 {bksp}",
         "4 5 6 {close}",
         "7 8 9 {enter}",
-        `. 0 - ${trailing}`,
+        `- 0 . ${trailing}`,
       ],
     };
   }
@@ -95,7 +95,7 @@ export const buildLayout = (
   return buildTextLayout(showNumberRow);
 };
 
-export const getDisplay = () => ({
+export const getDisplay = (layout: EdenKeyboardLayout) => ({
   "{bksp}": BACKSPACE_ICON,
   "{close}": "×",
   "{drag}": DRAG_ICON,
@@ -104,6 +104,8 @@ export const getDisplay = () => ({
   "{shift}": SHIFT_ICON,
   "{space}": "<span class='keyboard-space-label' aria-hidden='true'></span>",
   "{symbols}": "?123",
+  // The hyphen glyph is too narrow to tell apart from the decimal point.
+  ...(layout === "number" ? { "-": "−" } : {}),
 });
 
 export const getLayoutName = (
