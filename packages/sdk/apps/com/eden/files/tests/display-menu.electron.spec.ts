@@ -17,7 +17,7 @@ test.describe("Files display menu", () => {
     const root = path.join(host.homeDirectory, "Scenarios");
     await fs.rm(root, { recursive: true, force: true });
     await fs.mkdir(root);
-    for (const name of ["a.txt", "b.txt"])
+    for (const name of ["part 2.txt", "part 10.txt"])
       await fs.writeFile(path.join(root, name), name);
     const menu = await attachContextMenu(host);
     const page = await host.launchApp(appId);
@@ -26,7 +26,7 @@ test.describe("Files display menu", () => {
       .filter({ hasText: "Scenarios" })
       .dblclick();
     const names = page.locator(".file-list .file-name");
-    await expect(names).toHaveText(["a.txt", "b.txt"]);
+    await expect(names).toHaveText(["part 2.txt", "part 10.txt"]);
     const openMenu = () =>
       page
         .getByRole("button", { name: "Display Options", exact: true })
@@ -45,7 +45,7 @@ test.describe("Files display menu", () => {
     await openMenu();
     await expect(menu.item("List")).toHaveAttribute("aria-checked", "true");
     await menu.choose("Descending");
-    await expect(names).toHaveText(["b.txt", "a.txt"]);
+    await expect(names).toHaveText(["part 10.txt", "part 2.txt"]);
 
     await host.executeHostCommand("process/stop", { appId });
   });

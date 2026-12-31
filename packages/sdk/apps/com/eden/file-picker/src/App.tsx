@@ -1,6 +1,7 @@
 import * as eden from "@edenapp/client";
 import {
   buildBreadcrumbs,
+  compareNames,
   createDisplayMenu,
   type DisplayPreferences,
   FILES_APP_ID,
@@ -192,7 +193,7 @@ const App: Component = () => {
       let comparison = 0;
       switch (prefs.sortBy) {
         case "name":
-          comparison = left.name.localeCompare(right.name);
+          comparison = compareNames(left.name, right.name);
           break;
         case "size":
           comparison = left.size - right.size;
