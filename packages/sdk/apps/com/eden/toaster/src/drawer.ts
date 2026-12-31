@@ -8,15 +8,13 @@
 
 import * as eden from "@edenapp/client";
 import type { NotificationHistoryEntry } from "@edenapp/types";
+import { locale, t } from "./i18n";
 import bellIcon from "./icons/bell.svg?raw";
 import closeIcon from "./icons/x.svg?raw";
 import { severityIcon } from "./severity-icon";
 import { type UnseenBadge, unseenBadge } from "./unseen-badge";
 
 const TRAY_ID = "notifications";
-const LABEL = "Notifications";
-
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
 export interface Drawer {
   isOpen(): boolean;
@@ -24,6 +22,8 @@ export interface Drawer {
   subscribe(): Promise<void>;
   /** Load the history and show the tray button, after the registration. */
   start(): Promise<void>;
+  /** Show the texts in the current system language. */
+  updateLanguage(): void;
 }
 
 /** `onOpenChange` runs after the panel opens or closes. */
@@ -34,6 +34,7 @@ export function createDrawer(onOpenChange: (open: boolean) => void): Drawer {
   const errorNotice = element("drawer-error");
   const errorText = element("drawer-error-text");
   element("drawer-error-icon").innerHTML = severityIcon("danger");
+  const title = element("drawer-title");
   const clearButton = element("drawer-clear") as HTMLButtonElement;
   const closeButton = element("drawer-close");
   closeButton.innerHTML = closeIcon;
@@ -99,20 +100,25 @@ export function createDrawer(onOpenChange: (open: boolean) => void): Drawer {
   }
 
   function render(): void {
-    list.replaceChildren(...(entries ?? []).map(renderEntry));
+    const timeFormat = new Intl.DateTimeFormat(locale(), {
+      timeStyle: "short",
+    });
+    list.replaceChildren(
+      ...(entries ?? []).map((entry) => renderEntry(entry, timeFormat)),
+    );
     empty.textContent = entries
-      ? "No notifications"
+      ? t("toaster.empty")
       : loadFailed
-        ? "Could not load the notifications."
+        ? t("toaster.loadFailed")
         : "";
     empty.hidden = entries ? entries.length > 0 : !loadFailed;
     clearButton.disabled = !entries?.length;
   }
 
-  function renderEntry({
-    notification,
-    endedAt,
-  }: NotificationHistoryEntry): HTMLElement {
+  function renderEntry(
+    { notification, endedAt }: NotificationHistoryEntry,
+    timeFormat: Intl.DateTimeFormat,
+  ): HTMLElement {
     const item = document.createElement("li");
     const type = notification.type ?? "info";
     item.className = "drawer-entry";
@@ -142,13 +148,15 @@ export function createDrawer(onOpenChange: (open: boolean) => void): Drawer {
     remove.type = "button";
     remove.className =
       "eden-btn eden-btn-ghost eden-btn-square drawer-entry-remove";
-    remove.ariaLabel = `Remove ${notification.title}`;
+    remove.ariaLabel = t("toaster.remove", {
+      title: notification.title,
+    });
     remove.innerHTML = closeIcon;
     remove.addEventListener("click", () => {
       showError(null);
       eden.notification.historyRemove(notification.id).catch((error) => {
         console.error("Failed to remove a notification:", error);
-        showError("Could not remove the notification. Try again.");
+        showError(t("toaster.removeFailed"));
       });
     });
 
@@ -160,7 +168,7 @@ export function createDrawer(onOpenChange: (open: boolean) => void): Drawer {
     showError(null);
     eden.notification.historyClear().catch((error) => {
       console.error("Failed to clear the notifications:", error);
-      showError("Could not clear the notifications. Try again.");
+      showError(t("toaster.clearFailed"));
     });
   });
   closeButton.addEventListener("click", () => setOpen(false));
@@ -199,18 +207,42 @@ export function createDrawer(onOpenChange: (open: boolean) => void): Drawer {
     }
   }
 
+  function applyTexts(): void {
+    const label = t("toaster.notifications");
+    panel.ariaLabel = label;
+    title.textContent = label;
+    clearButton.textContent = t("toaster.clearAll");
+    closeButton.ariaLabel = t("common.close");
+    render();
+  }
+
+  function updateLanguage(): void {
+    applyTexts();
+    if (!trayRegistered) return;
+    const label = t("toaster.notifications");
+    void eden.tray.update(TRAY_ID, { label }).catch((error) => {
+      console.error("Failed to update the notifications tray label:", error);
+    });
+  }
+
   async function start(): Promise<void> {
+    applyTexts();
     await loadHistory();
 
     const badge = unseenBadge(entries ?? [], seen);
-    await eden.tray.register(TRAY_ID, bellIcon, LABEL, badge);
+    await eden.tray.register(
+      TRAY_ID,
+      bellIcon,
+      t("toaster.notifications"),
+      badge,
+    );
     trayRegistered = true;
     sentBadge = badge;
     // The history can change while the registration is pending.
     syncBadge();
   }
 
-  return { isOpen: () => open, subscribe, start };
+  return { isOpen: () => open, subscribe, start, updateLanguage };
 }
 
 function element(id: string): HTMLElement {
