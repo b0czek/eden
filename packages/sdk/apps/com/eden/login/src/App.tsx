@@ -39,6 +39,7 @@ const App = () => {
   const [loading, setLoading] = createSignal(true);
   const operation = createOperation();
   const submitting = operation.pending;
+  let passwordInput: HTMLInputElement | undefined;
   const [powerAction, setPowerAction] = createSignal<"poweroff" | "reboot">();
   const [branding, setBranding] = createSignal<EdenBrandingInfo>({
     name: "Eden",
@@ -123,6 +124,14 @@ const App = () => {
     setSelectedUsername(first);
   });
 
+  const selectUser = (username: string) => {
+    if (submitting()) return;
+    if (username !== selectedUsername()) setPassword("");
+    setSelectedUsername(username);
+    setError(null);
+    passwordInput?.focus();
+  };
+
   const handleLogin = async () => {
     const username = selectedUsername();
     if (!username || !password() || submitting()) return;
@@ -134,9 +143,10 @@ const App = () => {
       );
       if (!result.success) {
         setError(result.error ?? t("login.loginFailed"));
-      } else {
-        setPassword("");
+        // The field lost its focus while it was disabled.
+        passwordInput?.focus();
       }
+      setPassword("");
     } catch (err) {
       console.error("Login failed:", err);
       setError(t("login.loginFailed"));
@@ -239,17 +249,11 @@ const App = () => {
                             "eden-list-item-active":
                               selectedUsername() === user.username,
                           }}
-                          onClick={() => {
-                            if (submitting()) return;
-                            setSelectedUsername(user.username);
-                            setError(null);
-                          }}
+                          onClick={() => selectUser(user.username)}
                           onKeyDown={(event) => {
-                            if (submitting()) return;
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
-                              setSelectedUsername(user.username);
-                              setError(null);
+                              selectUser(user.username);
                             }
                           }}
                         >
@@ -273,6 +277,7 @@ const App = () => {
                     {t("common.password")}
                   </label>
                   <input
+                    ref={passwordInput}
                     id="password"
                     class="eden-input"
                     type="password"
