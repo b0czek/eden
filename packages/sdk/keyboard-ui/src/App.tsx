@@ -1,6 +1,13 @@
 import type { EdenKeyboardState } from "@edenapp/types";
 import Keyboard from "simple-keyboard";
-import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
 import {
   buildLayout,
   getButtonTheme,
@@ -14,6 +21,10 @@ import {
   type KeyboardLayer,
   type ShiftState,
 } from "./keyboard-state";
+import {
+  createLetterVariantPointerDownHandler,
+  type LetterVariants,
+} from "./letter-variants";
 
 export default function App() {
   let keyboard: Keyboard | undefined;
@@ -23,6 +34,9 @@ export default function App() {
   const [keyboardState, setKeyboardState] = createSignal<EdenKeyboardState>(
     DEFAULT_KEYBOARD_STATE,
   );
+
+  const [letterVariants, setLetterVariants] =
+    createSignal<LetterVariants | null>(null);
 
   const toggleShift = () => {
     if (!supportsShift(keyboardState().layout)) {
@@ -47,6 +61,11 @@ export default function App() {
       type: "insertText",
       text,
     });
+  };
+
+  const replaceLetter = async (variant: string) => {
+    await window.edenKeyboard.sendAction({ type: "backspace" });
+    await sendText(variant);
   };
 
   const handleKeyPress = async (button: string) => {
@@ -87,6 +106,11 @@ export default function App() {
 
   onMount(() => {
     const handleDragPointerDown = createKeyboardDragPointerDownHandler();
+    const handleLetterPointerDown = createLetterVariantPointerDownHandler({
+      onPress: (letter) => void handleKeyPress(letter),
+      onChoose: (variant) => void replaceLetter(variant),
+      onChange: setLetterVariants,
+    });
 
     keyboard = new Keyboard(".simple-keyboard", {
       layout: buildLayout(
@@ -106,6 +130,7 @@ export default function App() {
     });
 
     document.addEventListener("pointerdown", handleDragPointerDown, true);
+    document.addEventListener("pointerdown", handleLetterPointerDown, true);
 
     const unsubscribe = window.edenKeyboard.onStateChanged?.((state) => {
       setKeyboardState(state);
@@ -117,6 +142,11 @@ export default function App() {
 
     onCleanup(() => {
       document.removeEventListener("pointerdown", handleDragPointerDown, true);
+      document.removeEventListener(
+        "pointerdown",
+        handleLetterPointerDown,
+        true,
+      );
       unsubscribe?.();
     });
   });
@@ -155,6 +185,35 @@ export default function App() {
       <div class="keyboard-body">
         <div class="simple-keyboard" />
       </div>
+      <Show when={letterVariants()}>
+        {(variants) => (
+          <div
+            class="keyboard-variants"
+            style={{
+              left: `${variants().left}px`,
+              top: `${variants().top}px`,
+            }}
+          >
+            <For each={variants().letters}>
+              {(letter, index) => (
+                <span
+                  class="keyboard-variant"
+                  classList={{
+                    "keyboard-variant-selected":
+                      variants().selected === index(),
+                  }}
+                  style={{
+                    width: `${variants().width}px`,
+                    height: `${variants().height}px`,
+                  }}
+                >
+                  {letter}
+                </span>
+              )}
+            </For>
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

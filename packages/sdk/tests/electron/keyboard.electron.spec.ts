@@ -309,6 +309,66 @@ test.describe
       await leave();
       expect(await changeEvents()).toEqual(["startab"]);
     });
+
+    test("types Polish letters when a finger holds a letter", async () => {
+      const host = getHost();
+      const context = host.electronApp?.context();
+      const pages = context?.pages() ?? [];
+      const page = pages.find((candidate) => candidate.url().includes(APP_ID));
+      const keyboard = pages.find((candidate) =>
+        candidate.url().includes("keyboard-ui/index.html"),
+      );
+      if (!context || !page || !keyboard)
+        throw new Error("Keyboard or target view unavailable");
+      const touch = await context.newCDPSession(keyboard);
+      const forms = keyboard.locator(".keyboard-variants");
+      const press = async (
+        name: string,
+        { hold = false, slideKeys = 0 } = {},
+      ) => {
+        const box = await keyboard
+          .locator(`[data-skbtn="${name}"]`)
+          .boundingBox();
+        if (!box) throw new Error(`Key ${name} is not visible`);
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y }],
+        });
+        if (hold) await expect(forms).toBeVisible();
+        // A finger moves in small steps; the browser must not take it as a pan.
+        for (let step = 1; step <= 8 && slideKeys; step += 1)
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: x + (box.width * slideKeys * step) / 8, y }],
+          });
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+        await expect(forms).toHaveCount(0);
+      };
+      const input = page.locator("#change-input");
+      await input.evaluate((element: HTMLInputElement) => {
+        element.value = "";
+        element.focus();
+      });
+      await expect(keyboard.locator('[data-skbtn="z"]')).toBeVisible();
+
+      await press("z");
+      await expect(input).toHaveValue("z");
+      await press("z", { hold: true });
+      await expect(input).toHaveValue("zż");
+      await press("z", { hold: true, slideKeys: 1 });
+      await expect(input).toHaveValue("zżź");
+      await press("{shift}");
+      await press("L", { hold: true });
+      await expect(input).toHaveValue("zżźŁ");
+      // Sliding off the forms keeps the letter that the press typed.
+      await press("o", { hold: true, slideKeys: -1 });
+      await expect(input).toHaveValue("zżźŁo");
+    });
   });
 
 test.describe("keyboard with an interface scale set at startup", () => {
