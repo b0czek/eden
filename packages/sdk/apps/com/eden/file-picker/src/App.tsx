@@ -224,6 +224,7 @@ const App: Component = () => {
     goForward,
     goUp,
     refresh,
+    leftFolder,
   } = useExplorerNavigation({
     active: () => activeRequest() !== null,
     allowedVolumes: () => activeRequest()?.allowedVolumes,
@@ -766,6 +767,7 @@ const App: Component = () => {
               selectedItem={selectedItem()}
               selectedItems={selectedPaths()}
               scrollToSelected={scrollToSelected()}
+              revealedItem={leftFolder()}
               viewStyle={displayPreferences().viewStyle}
               itemSize={displayPreferences().itemSize}
               onItemClick={handleItemClick}

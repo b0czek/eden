@@ -23,6 +23,8 @@ export interface FileListProps {
   selectedPaths?: readonly string[];
   selectionMode?: boolean;
   scrollToSelected?: boolean;
+  /** The item to bring into view once a folder has loaded. */
+  revealedItem?: string;
   viewStyle: ViewStyle;
   itemSize: ItemSize;
   onItemClick: (item: FileItem, event?: MouseEvent | KeyboardEvent) => void;
@@ -111,6 +113,14 @@ const FileList: Component<FileListProps> = (props) => {
         }
       });
     }
+  });
+
+  createEffect(() => {
+    const revealed = props.revealedItem;
+    if (props.loading || !revealed) return;
+    requestAnimationFrame(() => {
+      fileRefs.get(revealed)?.scrollIntoView({ block: "center" });
+    });
   });
 
   // Handle keyboard navigation locally to support grid geometry

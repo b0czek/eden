@@ -95,6 +95,7 @@ const App: Component = () => {
     setItems,
     loading,
     refresh,
+    leftFolder,
   } = navigation;
 
   const usesTrash = (location: FilesystemLocation) =>
@@ -358,6 +359,7 @@ const App: Component = () => {
             }
             selectionMode={selection.selectionMode()}
             scrollToSelected={scrollToSelected()}
+            revealedItem={leftFolder()}
             viewStyle={displayPreferences().viewStyle}
             itemSize={displayPreferences().itemSize}
             onItemClick={handleExplorerItemClick}

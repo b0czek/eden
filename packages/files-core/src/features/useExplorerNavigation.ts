@@ -71,6 +71,7 @@ export const useExplorerNavigation = (
     NavigationEntry[]
   >([initialLocation]);
   const [historyIndex, setHistoryIndex] = createSignal(0);
+  const [leftFolder, setLeftFolder] = createSignal<string>();
   let watchId: string | undefined;
   let watchedLocation: FilesystemLocation | undefined;
   let requestSequence = 0;
@@ -388,6 +389,14 @@ export const useExplorerNavigation = (
   ) => {
     navigationSequence += 1;
     requestSequence += 1;
+    const left = currentLocation();
+    setLeftFolder(
+      left.volume === location.volume &&
+        left.path !== location.path &&
+        getParentPath(left.path) === location.path
+        ? left.path
+        : undefined,
+    );
     setCurrentPage(location.page);
     setCurrentLocation({ volume: location.volume, path: location.path });
     setItems([]);
@@ -555,6 +564,8 @@ export const useExplorerNavigation = (
     loading,
     navigationHistory,
     historyIndex,
+    /** The folder the user came out of, when the current one contains it. */
+    leftFolder,
     loadDirectory,
     navigateTo,
     resetNavigation,
