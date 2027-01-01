@@ -1,5 +1,27 @@
 # @edenapp/sdk
 
+## 0.24.0
+
+### Minor Changes
+
+- 045fdcc: Type accented letters of European languages on the on-screen keyboard: hold a letter, slide to the form you want, and lift the finger.
+- c734f7d: Apps can show Settings on a panel with `settings.openPanel(panelId)`. Eden launches or focuses Settings on that panel when the session user can see it, and answers `panel-unavailable` or `display-unavailable` otherwise.
+- a02ca81: Add `@edenapp/solid-kit/page-storage`, which keeps the scroll position, search text, and filters of a view while it is unmounted and can open a list at its current row. Files and the file picker use it to return to the same place in a folder after going back or up.
+
+### Patch Changes
+
+- 628e4e3: List the apps in All Apps by name.
+- 29b15a7: Show the dates in the file list of Files and the file picker in the system language.
+- 29723a4: Sort file names by the numbers in them, so "part 2" comes before "part 10" in Files and the file picker.
+- a811b40: Accept spaces and national letters in the names of new and renamed files and folders.
+- db1b1ca: In the file picker, open a new folder after creating it, and show why a folder cannot be created in the New Folder dialog.
+- b9b02ea: Keep the file extension when a file is saved under "All supported files" with a name typed without one.
+- e44cf8f: Put the cursor in the password field when a user is chosen on the sign-in screen, and empty the field after a wrong password so that the next attempt starts clean.
+- dfaa94e: Make the numeric on-screen keyboard easier to read with larger characters and a clearer minus sign, and swap the minus and decimal point keys.
+- 52c521a: Show the notification drawer and the notification buttons in the system language.
+  - @edenapp/types@0.24.0
+  - @edenapp/genesis@0.24.0
+
 ## 0.23.0
 
 ### Minor Changes

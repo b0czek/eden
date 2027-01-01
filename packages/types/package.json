@@ -1,6 +1,6 @@
 {
   "name": "@edenapp/types",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "TypeScript type definitions for the Eden platform",
   "types": "index.d.ts",
   "author": "Dariusz Majnert",

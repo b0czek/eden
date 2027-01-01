@@ -1,5 +1,13 @@
 # com.eden.pdf-viewer
 
+## 0.24.0
+
+### Patch Changes
+
+- @edenapp/babel@0.24.0
+- @edenapp/tablets@0.24.0
+- @edenapp/client@0.24.0
+
 ## 0.23.0
 
 ### Patch Changes
