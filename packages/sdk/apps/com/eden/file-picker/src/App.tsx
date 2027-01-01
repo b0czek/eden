@@ -456,12 +456,25 @@ const App: Component = () => {
 
   const cancelPicker = () => resolvePicker({ reason: "cancel" });
 
+  /** The suggested name's extension if the chosen type allows it, else the type's first. */
   const appendDefaultExtension = (name: string) => {
     const option = selectedFilterOption();
-    if (option?.kind !== "filter") return name;
-    if (getExtension(name)) return name;
-    const extension = option.filter.extensions?.[0];
-    return extension ? `${name}.${normalizeExtension(extension)}` : name;
+    if (!option || option.kind === "all-files" || getExtension(name))
+      return name;
+    const filters = option.kind === "filter" ? [option.filter] : option.filters;
+    const extensions = filters.flatMap(
+      (filter) => filter.extensions?.map(normalizeExtension) ?? [],
+    );
+    const request = activeRequest();
+    const suggested = getExtension(
+      request?.suggestedName ??
+        getFileName(request?.initialLocation?.path ?? "") ??
+        "",
+    );
+    const extension = extensions.includes(suggested)
+      ? suggested
+      : extensions[0];
+    return extension ? `${name}.${extension}` : name;
   };
 
   const confirmSave = async (replaceExisting = false) => {
