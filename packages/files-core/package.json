@@ -35,6 +35,7 @@
     "solid-icons": "catalog:",
     "@edenapp/babel": "workspace:*",
     "@edenapp/client": "workspace:*",
+    "@edenapp/solid-kit": "workspace:*",
     "@edenapp/tablets": "workspace:*"
   },
   "devDependencies": {

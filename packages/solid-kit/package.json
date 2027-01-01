@@ -31,6 +31,11 @@
       "import": "./src/notices.ts",
       "default": "./src/notices.ts"
     },
+    "./page-storage": {
+      "types": "./src/page-storage.ts",
+      "import": "./src/page-storage.ts",
+      "default": "./src/page-storage.ts"
+    },
     "./sidebar": {
       "types": "./src/sidebar.tsx",
       "import": "./src/sidebar.tsx",
