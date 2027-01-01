@@ -64,6 +64,9 @@ Seed interactive startup apps in the `com.eden` settings namespace:
 Session autostart ignores backend-only apps.
 Configure those as daemons when they should start at boot.
 Daemon startup happens before the first interactive session is committed.
+Enabled daemons start at the same time, in no fixed order.
+The session waits until each one is ready or its first start has failed.
+A daemon that uses another daemon must handle its absence.
 
 ## Configure a daemon from the host
 
