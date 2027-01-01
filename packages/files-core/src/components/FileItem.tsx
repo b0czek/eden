@@ -1,3 +1,4 @@
+import { appI18n } from "@edenapp/babel/solid";
 import { type Component, type JSX, Show } from "solid-js";
 import type {
   FileExplorerLabels,
@@ -37,7 +38,7 @@ const FileItemComponent: Component<FileItemComponentProps> = (props) => {
   let pointerType: string | undefined;
 
   const formatDate = (date: Date) => {
-    return new Intl.DateTimeFormat("en-US", {
+    return new Intl.DateTimeFormat(appI18n()?.locale() ?? "en", {
       month: "short",
       day: "numeric",
       year: "numeric",
