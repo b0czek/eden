@@ -5,4 +5,5 @@ export * from "./notices.js";
 export * from "./OperationStatus.js";
 export * from "./operation.js";
 export * from "./overlayLayout.js";
+export * from "./page-storage.js";
 export * from "./sidebar.js";

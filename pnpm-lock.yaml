@@ -157,6 +157,9 @@ importers:
       '@edenapp/client':
         specifier: workspace:*
         version: link:../client
+      '@edenapp/solid-kit':
+        specifier: workspace:*
+        version: link:../solid-kit
       '@edenapp/tablets':
         specifier: workspace:*
         version: link:../tablets

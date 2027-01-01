@@ -2,6 +2,7 @@ import * as eden from "@edenapp/client";
 import {
   type FileItem,
   FileList,
+  folderKey,
   useFileActivationPreference,
   useVolumeEject,
 } from "@edenapp/files-core";
@@ -349,6 +350,7 @@ const App: Component = () => {
           )}
 
           <FileList
+            positionKey={folderKey(currentLocation())}
             labels={getExplorerLabels(usesTrash(currentLocation()))}
             loading={loading()}
             items={items()}

@@ -1,3 +1,4 @@
+import { rememberScroll } from "@edenapp/solid-kit/page-storage";
 import type { Component, JSX } from "solid-js";
 import { createEffect, For, onCleanup, Show } from "solid-js";
 import { fileIcons } from "../fileIcons";
@@ -11,6 +12,11 @@ import FileGraphic from "./FileGraphic";
 import FileItemComponent from "./FileItem";
 
 export interface FileListProps {
+  /**
+   * Names what the list shows, such as a folder. The list returns to the scroll
+   * position it had under the same key. Needs a `PageStorage` above it.
+   */
+  positionKey: string;
   labels: FileExplorerLabels;
   emptyIcon?: JSX.Element;
   showEmpty?: boolean;
@@ -242,6 +248,7 @@ const FileList: Component<FileListProps> = (props) => {
   return (
     <main
       class="explorer-content"
+      ref={rememberScroll(() => props.positionKey)}
       onContextMenu={props.onBackgroundContextMenu}
     >
       <Show when={props.loading}>

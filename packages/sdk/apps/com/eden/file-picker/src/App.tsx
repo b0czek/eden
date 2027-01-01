@@ -8,6 +8,7 @@ import {
   type FileExplorerLabels,
   type FileItem,
   FileList,
+  folderKey,
   getParentPath,
   isValidName,
   joinPath,
@@ -16,6 +17,7 @@ import {
   useFileActivationPreference,
 } from "@edenapp/files-core";
 import { createInterfaceScale } from "@edenapp/solid-kit";
+import { PageStorage } from "@edenapp/solid-kit/page-storage";
 import { notification, waitForEdenFrame } from "@edenapp/tablets";
 import type {
   FilePickerFilter,
@@ -207,6 +209,7 @@ const App: Component = () => {
   };
 
   const {
+    currentLocation,
     currentPath,
     currentVolume,
     volumes,
@@ -758,22 +761,25 @@ const App: Component = () => {
               }
             />
 
-            <FileList
-              disabled={!selectedVolumeReady()}
-              labels={getExplorerLabels()}
-              loading={loading()}
-              items={visibleItems()}
-              selectedItem={selectedItem()}
-              selectedItems={selectedPaths()}
-              scrollToSelected={scrollToSelected()}
-              viewStyle={displayPreferences().viewStyle}
-              itemSize={displayPreferences().itemSize}
-              onItemClick={handleItemClick}
-              onItemActivate={handleItemActivate}
-              activateOnSingleClick={openWithSingleClick()}
-              canActivateOnClick={(item) => item.isDirectory}
-              onBack={goBack}
-            />
+            <PageStorage>
+              <FileList
+                positionKey={folderKey(currentLocation())}
+                disabled={!selectedVolumeReady()}
+                labels={getExplorerLabels()}
+                loading={loading()}
+                items={visibleItems()}
+                selectedItem={selectedItem()}
+                selectedItems={selectedPaths()}
+                scrollToSelected={scrollToSelected()}
+                viewStyle={displayPreferences().viewStyle}
+                itemSize={displayPreferences().itemSize}
+                onItemClick={handleItemClick}
+                onItemActivate={handleItemActivate}
+                activateOnSingleClick={openWithSingleClick()}
+                canActivateOnClick={(item) => item.isDirectory}
+                onBack={goBack}
+              />
+            </PageStorage>
           </div>
 
           <div class="file-picker-footer">

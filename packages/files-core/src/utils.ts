@@ -1,9 +1,14 @@
+import type { FilesystemLocation } from "@edenapp/types";
 import { fileIcons } from "./fileIcons";
 import type { FileItem } from "./types";
 
 export const joinPath = (...parts: string[]) => {
   return parts.join("/").replace(/\/+/g, "/").replace(/\/$/, "") || "/";
 };
+
+/** Identifies a folder across volumes. */
+export const folderKey = ({ volume, path }: FilesystemLocation) =>
+  `${volume}:${path}`;
 
 export const getParentPath = (path: string) => {
   if (path === "/") return "/";
