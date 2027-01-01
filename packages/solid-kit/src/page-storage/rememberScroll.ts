@@ -1,4 +1,4 @@
-import { createEffect, on, onCleanup, untrack } from "solid-js";
+import { createComputed, createEffect, on, onCleanup, untrack } from "solid-js";
 import {
   type PageStorageId,
   type PageStorageKey,
@@ -23,7 +23,7 @@ const CURRENT_ROW =
   '[aria-current]:not([aria-current="false"]), [aria-selected="true"]';
 const USER_INPUT = ["pointerdown", "wheel", "keydown", "input"] as const;
 
-/** Whether the current row is another one than when the position was saved. */
+/** Whether the current row is another one than at the saved position. */
 const currentChanged = (
   saved: SavedScroll | undefined,
   current: PageStorageId | undefined,
@@ -42,7 +42,7 @@ const topShowing = (list: HTMLElement, row: Element, top: number) => {
     list.clientTop +
     list.scrollTop;
   const end = start + rowBox.height;
-  return start >= top && end <= top + list.clientHeight
+  return end > top && start < top + list.clientHeight
     ? top
     : (start + end - list.clientHeight) / 2;
 };
@@ -59,8 +59,9 @@ export function rememberScroll(
 
   const attach = (list: HTMLElement, entryKey: string) => {
     const saved = bucket.read(entryKey) as SavedScroll | undefined;
+    /** The current row when the list was placed or last scrolled. */
     let current = untrack(() => options.current?.());
-    /** Ends the wait for content; set while the list is not in place yet. */
+    /** Ends the wait for rows; set while the list is not in place yet. */
     let stopWaiting: (() => void) | undefined;
     /** Where the last placement left the list. */
     let placedTop: number | undefined;
@@ -73,44 +74,44 @@ export function rememberScroll(
       placedTop !== undefined &&
       Math.abs(list.scrollTop - Math.min(placedTop, maxScrollTop())) > 1;
 
-    const place = () => {
-      if (!stopWaiting || list.clientHeight === 0) return;
-      // Rows can change before the scroll event that explains why.
-      if (movedAway()) return stopWaiting();
-      const savedTop = saved?.top ?? 0;
-      const row = currentChanged(saved, current)
-        ? list.querySelector(CURRENT_ROW)
-        : undefined;
-      if (row) scrollTo(list, topShowing(list, row, savedTop));
-      // Content that is still too short shows its end until more arrives.
-      else if (saved) scrollTo(list, savedTop);
-      placedTop = list.scrollTop;
-      const missingRow = options.current && current === undefined;
-      if (
-        row ||
-        (row === undefined && !missingRow && maxScrollTop() >= savedTop - 1)
-      )
-        stopWaiting();
+    const save = () => {
+      // A hidden list, or one without its rows, has no position to save.
+      if (list.clientHeight > 0 && maxScrollTop() > 0)
+        bucket.write(entryKey, { top: list.scrollTop, current });
     };
-
     const handleScroll = () => {
-      // A hidden list, or one without its rows, has no position to record.
-      if (list.clientHeight === 0 || maxScrollTop() <= 0) return;
       if (stopWaiting) {
         if (!movedAway()) return;
         stopWaiting();
       }
-      bucket.write(entryKey, { top: list.scrollTop, current });
+      current = untrack(() => options.current?.());
+      save();
     };
     list.addEventListener("scroll", handleScroll, { passive: true });
 
     if (saved || options.current) {
+      let settled = 0;
+      const place = () => {
+        if (!stopWaiting || list.clientHeight === 0) return;
+        // Rows can change before the scroll event that explains why.
+        if (movedAway()) return stopWaiting();
+        const row = currentChanged(saved, current)
+          ? list.querySelector(CURRENT_ROW)
+          : undefined;
+        if (row) scrollTo(list, topShowing(list, row, saved?.top ?? 0));
+        else if (saved) scrollTo(list, saved.top);
+        placedTop = list.scrollTop;
+        // Rows that fill the list and stay the same for a frame have loaded.
+        cancelAnimationFrame(settled);
+        if (maxScrollTop() > 0) settled = requestAnimationFrame(stop);
+      };
       // Both observers report before the browser paints, so the list does not
       // flash at the top. The first resize report comes when it is laid out.
       const resize = new ResizeObserver(place);
       const content = new MutationObserver(place);
       const stop = () => {
         stopWaiting = undefined;
+        cancelAnimationFrame(settled);
         resize.disconnect();
         content.disconnect();
         for (const type of USER_INPUT)
@@ -121,31 +122,30 @@ export function rememberScroll(
       content.observe(list, { childList: true, subtree: true });
       for (const type of USER_INPUT)
         document.addEventListener(type, stop, { capture: true, passive: true });
+      createEffect(
+        on(
+          () => options.current?.(),
+          (next) => {
+            if (!stopWaiting) return;
+            current = next;
+            place();
+          },
+          { defer: true },
+        ),
+      );
     }
-
-    createEffect(
-      on(
-        () => options.current?.(),
-        (next) => {
-          current = next;
-          place();
-        },
-        { defer: true },
-      ),
-    );
 
     onCleanup(() => {
       list.removeEventListener("scroll", handleScroll);
-      if (stopWaiting) return stopWaiting();
-      // The user saw the row that is current now, so it did not change since.
-      const last = bucket.read(entryKey) as SavedScroll | undefined;
-      if (last && last.current !== current)
-        bucket.write(entryKey, { ...last, current });
+      if (stopWaiting) stopWaiting();
+      // Not every move reports a scroll: rows that go away and come back do not.
+      else save();
     });
   };
 
   return (list) =>
-    createEffect(
+    // Computed runs before the DOM updates, while the old rows are still there.
+    createComputed(
       on(fullKey, (entryKey, previousKey) => {
         // Another key is another list: start it from the top.
         if (previousKey !== undefined) scrollTo(list, 0);

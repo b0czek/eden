@@ -248,7 +248,10 @@ const FileList: Component<FileListProps> = (props) => {
   return (
     <main
       class="explorer-content"
-      ref={rememberScroll(() => props.positionKey)}
+      ref={rememberScroll(
+        // Each layout has other row heights, so it has its own position.
+        () => `${props.viewStyle}:${props.itemSize}:${props.positionKey}`,
+      )}
       onContextMenu={props.onBackgroundContextMenu}
     >
       <Show when={props.loading}>

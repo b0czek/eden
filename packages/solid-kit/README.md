@@ -116,11 +116,14 @@ Set `rememberScroll` as the `ref` of the element that scrolls:
 </div>
 ```
 
-The list opens at its saved vertical position. When rows load later, it moves
-there as they arrive. It stops when the user touches the screen, turns the
-wheel, or types. When one mounted list shows different content, pass
-the key as a function, such as `rememberScroll(() => folder().path)`, and change
-the key before the rows.
+The list opens at its saved vertical position, or at its end when it is now
+shorter. When rows load later, it waits until they fill the list and do not
+change for one frame. Rows that are added after that do not move it. The wait
+also ends when the user touches the screen, turns the wheel, or types.
+
+When one mounted list shows different content, pass the key as a function, such
+as `rememberScroll(() => folder().path)`. Change the key before the rows, or in
+the same `batch`.
 
 ### Open at the current row
 
@@ -132,9 +135,9 @@ Pass the ID of the current row as `current`, and mark the row with
 ```
 
 The list opens at its saved position. If nothing is saved, or another row
-became current since, the list shows the current row. It moves only when that
-row is out of view, and then puts the row in the centre. A change of the current
-row does not move a list that is already open.
+became current after the user last scrolled, the list shows the current row. It
+moves only when that row is out of view, and then puts the row in the centre.
+Set `current` before the rows load. A later change does not move an open list.
 
 ### Virtualized lists
 
@@ -143,7 +146,9 @@ A virtualized list needs its offset before it has rows. Read it with
 
 ```tsx
 const virtualizer = createVirtualizer({
-  count: lines().length,
+  get count() {
+    return lines().length;
+  },
   estimateSize: () => ROW_HEIGHT,
   getScrollElement: () => list,
   initialOffset:

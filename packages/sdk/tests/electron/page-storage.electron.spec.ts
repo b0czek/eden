@@ -107,22 +107,73 @@ test.describe("solid-kit page storage", () => {
     await scrollTo(1000);
     await reopen(() => control("setCount", 0));
     expect(await scrollTop()).toBe(0);
-    await control("setCount", 10);
-    await scrollTop();
+    await control("setCount", 3);
+    expect(await scrollTop()).toBe(0);
     await control("setCount", 100);
     expect(await scrollTop()).toBe(1000);
   });
 
-  test("leaves the list alone once the user scrolled before the rows arrived", async () => {
+  test("leaves the list alone once the user touched it before the rows arrived", async () => {
+    await scrollTo(1000);
+    await reopen(() => control("setCount", 3));
+    await page.locator("#list").click();
+    await control("setCount", 100);
+    expect(await scrollTop()).toBe(0);
+  });
+
+  test("does not move an open list when its rows or current row change", async () => {
+    await control("setCurrent", 70);
+    expect(await scrollTop()).toBe(0);
+    await control("setCurrent", undefined);
+
     await scrollTo(1000);
     await reopen(() => control("setCount", 10));
     expect(await scrollTop()).toBe(200);
-    await page.locator("#list").hover();
-    await page.mouse.wheel(0, -100);
-    await expect.poll(scrollTop).toBeLessThan(200);
-    const chosen = await scrollTop();
     await control("setCount", 100);
-    expect(await scrollTop()).toBe(chosen);
+    expect(await scrollTop()).toBe(200);
+  });
+
+  test("saves where the list is when it closes", async () => {
+    // Emptying the list moves it to the top without a scroll to record.
+    await scrollTo(1000);
+    await control("setCount", 0);
+    await scrollTop();
+    await control("setCount", 100);
+    expect(await scrollTop()).toBe(0);
+    await reopen();
+    expect(await scrollTop()).toBe(0);
+
+    // Scrolling and leaving in one task reports no scroll either.
+    const scrollAndLeave = (top: number, name: Control, value: unknown) =>
+      page.evaluate(
+        ([top, name, value]) => {
+          const list = document.querySelector("#list");
+          if (list) list.scrollTop = top as number;
+          (
+            window as unknown as {
+              controls: Record<string, (value: unknown) => unknown>;
+            }
+          ).controls[name as string](value);
+        },
+        [top, name, value],
+      );
+    await scrollAndLeave(2000, "setShown", false);
+    await control("setShown", true);
+    expect(await scrollTop()).toBe(2000);
+    await scrollAndLeave(1500, "setProject", "b");
+    expect(await scrollTop()).toBe(0);
+    await control("setProject", "a");
+    expect(await scrollTop()).toBe(1500);
+  });
+
+  test("keeps the current row of each list apart", async () => {
+    await control("setCurrent", 50);
+    await scrollTo(400);
+    await control("setCurrent", 80);
+    await control("setProject", "b");
+    await control("setCurrent", 50);
+    await control("setProject", "a");
+    expect(await scrollTop()).toBe(400);
   });
 
   test("keeps the saved position when the list is hidden", async () => {
