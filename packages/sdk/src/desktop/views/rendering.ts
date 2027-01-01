@@ -7,6 +7,7 @@ import type {
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FiberSet from "effect/FiberSet";
+import type { AppFrontends } from "../../applications/packages/app-frontends";
 import { logBackgroundFailure } from "../../core/effects/failure-policy";
 import { fromPromise } from "../../core/effects/io";
 import { encodeLaunchContext } from "../../core/utils/app-launch-context";
@@ -20,6 +21,7 @@ import type {
 import { callViewNative } from "./errors";
 import type { FloatingWindows } from "./floating-windows";
 import { createView as createPlatformView } from "./lifecycle";
+import { restrictNavigation } from "./navigation";
 import type { Tiling } from "./tiling";
 import { type ViewInfo, type ViewMode, type ViewType, Z_LAYERS } from "./types";
 export const createViewRendering = Effect.fn(function* (
@@ -27,6 +29,7 @@ export const createViewRendering = Effect.fn(function* (
   tilingController: Tiling,
   floatingWindows: FloatingWindows,
   windows: WindowingPort,
+  frontends: AppFrontends,
 ) {
   const forkInjection = yield* FiberSet.makeRuntime<never, void, never>();
   let _nextOverlayZIndex = Z_LAYERS.OVERLAY_MIN;
@@ -216,7 +219,6 @@ export const createViewRendering = Effect.fn(function* (
   const createView = Effect.fn(function* (
     appId: string,
     manifest: AppManifest,
-    installPath: string,
     bounds: Bounds | undefined,
     existingViews: Iterable<ViewInfo>,
     launchArgs?: string[],
@@ -282,15 +284,17 @@ export const createViewRendering = Effect.fn(function* (
       );
 
       const remote = isRemoteEntry(frontendEntry);
-      const target = remote
-        ? frontendEntry
-        : path.join(installPath, frontendEntry);
       if (remote)
         log.info(`Loading remote frontend for ${appId}: ${frontendEntry}`);
       yield* Effect.fromResult(
         callViewNative("create", { id: viewId, appId }, () => {
-          if (remote) view.webContents.loadURL(target);
-          else view.webContents.loadFile(target);
+          restrictNavigation(
+            view.webContents,
+            appId,
+            remote ? frontendEntry : undefined,
+          );
+          if (remote) view.webContents.loadURL(frontendEntry);
+          else frontends.load(view.webContents, appId, frontendEntry);
         }),
       );
 

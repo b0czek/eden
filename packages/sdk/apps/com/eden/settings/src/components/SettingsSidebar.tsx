@@ -8,6 +8,7 @@ import type { SettingsPanelSummary } from "@edenapp/types";
 import { BiSolidKeyboard } from "solid-icons/bi";
 import {
   FiCode,
+  FiCommand,
   FiCpu,
   FiImage,
   FiMonitor,
@@ -67,6 +68,8 @@ const SettingsSidebar: Component<SettingsSidebarProps> = (props) => {
         return <FiPackage />;
       case "cpu":
         return <FiCpu />;
+      case "command":
+        return <FiCommand />;
       case "monitor":
         return <FiMonitor />;
       default:

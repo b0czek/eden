@@ -75,6 +75,100 @@ window resizes. Set `collapseBelow={0}` to disable the responsive default or
 (240px), and `wide` (320px); all fold to a 72px icon rail. Standard DOM attributes,
 event handlers, `class`, and `classList` remain available.
 
+## Remember the state of a view
+
+`@edenapp/solid-kit/page-storage` keeps the scroll position, search text, and
+filters of a view while the view is unmounted. Put `PageStorage` once above the
+code that switches the views:
+
+```tsx
+import { PageStorage } from "@edenapp/solid-kit/page-storage";
+
+<PageStorage>
+  <App />
+</PageStorage>
+```
+
+The state stays in memory and is gone when `PageStorage` unmounts or the app
+closes. The helpers below throw an error outside `PageStorage`.
+
+A key names each remembered item. `PageStorageScope` adds an ID to all keys
+below it. Use it when the same view shows different things. Another ID starts
+fresh, and the earlier ID gets its state back:
+
+```tsx
+<PageStorageScope id={project().id}>
+  <ToolsView />
+</PageStorageScope>
+```
+
+Two mounted lists must not use the same key in the same scope. In development,
+this logs a warning. A list and a signal can share a key. `PageStorage` keeps
+the 200 entries that changed last, and always the entries in use.
+
+### Scroll position
+
+Set `rememberScroll` as the `ref` of the element that scrolls:
+
+```tsx
+<div class="tools" ref={rememberScroll("tools")}>
+  <For each={tools()}>{(tool) => <ToolRow tool={tool} />}</For>
+</div>
+```
+
+The list opens at its saved vertical position, or at its end when it is now
+shorter. When rows load later, it waits until they fill the list and do not
+change for one frame. Rows that are added after that do not move it. The wait
+also ends when the user touches the screen, turns the wheel, or types.
+
+When one mounted list shows different content, pass the key as a function, such
+as `rememberScroll(() => folder().path)`. Change the key before the rows, or in
+the same `batch`.
+
+### Open at the current row
+
+Pass the ID of the current row as `current`, and mark the row with
+`aria-current` or `aria-selected="true"`:
+
+```tsx
+<div ref={rememberScroll("offsets", { current: () => activeOffset()?.id })}>
+```
+
+The list opens at its saved position. If nothing is saved, or another row
+became current after the user last scrolled, the list shows the current row. It
+moves only when that row is out of view, and then puts the row in the centre.
+Set `current` before the rows load. A later change does not move an open list.
+
+### Virtualized lists
+
+A virtualized list needs its offset before it has rows. Read it with
+`savedScrollTop`, with the same key and options as `rememberScroll`:
+
+```tsx
+const virtualizer = createVirtualizer({
+  get count() {
+    return lines().length;
+  },
+  estimateSize: () => ROW_HEIGHT,
+  getScrollElement: () => list,
+  initialOffset:
+    savedScrollTop("lines", { current: activeLine }) ??
+    (activeLine() ?? 0) * ROW_HEIGHT,
+});
+const remember = rememberScroll("lines", { current: activeLine });
+
+<div ref={(element) => { list = element; remember(element); }}>
+```
+
+### Search text and filters
+
+`createRememberedSignal` is a signal that keeps its value. It takes its type
+from the initial value:
+
+```tsx
+const [search, setSearch] = createRememberedSignal("search", "");
+```
+
 ## Operation progress
 
 Create an observer in your component, submit work through `run`, and render its
@@ -163,6 +257,13 @@ notices.condition(() => !connected(), {
   severity: "warning",
   title: t("connection.lost"),
 });
+
+// A notice with one action button.
+notices.condition(fileChanged, {
+  severity: "info",
+  title: t("program.changedOnDisk"),
+  action: { label: t("program.reload"), run: reload, disabled: busy },
+});
 ```
 
 Severities match notification types: `danger`, `warning`, `info`, and
@@ -171,7 +272,12 @@ and success notices hide after four seconds. A report with the `key` of a shown
 notice replaces it in place and shows a count. Notices are listed most severe first;
 within a severity, condition notices come first. Condition notices have no
 dismiss button and clear when their condition is false or their owner is
-disposed. Three notices are visible at a time; a button shows the others.
+disposed. Event reports and condition notices can have an `action`, which
+shows a button with its label. The button is disabled while `disabled` is true
+and while the promise that `run` returns is pending. When `run` fails, the
+error is logged and reported as a danger notice titled `failureTitle` (the
+label when it is not set); a repeated failure updates that notice. Three notices are visible
+at a time; a button shows the others.
 Screen readers announce danger notices immediately and other notices politely.
 
 ## Date and time fields

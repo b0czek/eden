@@ -26,7 +26,6 @@ import {
   generateEventsCode,
   groupEventsByNamespace,
 } from "./events";
-import { generateI18nTypes } from "./i18n";
 import { generateRuntimeCode } from "./runtime";
 
 /**
@@ -145,7 +144,4 @@ export function generateAll(): void {
   const clientOutputPath = path.join(clientDir, "commands.generated.ts");
   fs.writeFileSync(clientOutputPath, clientCode);
   console.log(`✅ Generated ${path.relative(projectRoot, clientOutputPath)}`);
-
-  // Generate i18n types
-  generateI18nTypes(projectRoot);
 }

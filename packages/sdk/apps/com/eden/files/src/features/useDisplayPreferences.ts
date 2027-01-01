@@ -1,5 +1,9 @@
 import * as eden from "@edenapp/client";
-import type { DisplayPreferences, FileItem } from "@edenapp/files-core";
+import {
+  compareNames,
+  type DisplayPreferences,
+  type FileItem,
+} from "@edenapp/files-core";
 import { createMemo, createSignal } from "solid-js";
 
 export function useDisplayPreferences(options: { onChange: () => void }) {
@@ -29,7 +33,7 @@ export function useDisplayPreferences(options: { onChange: () => void }) {
       let comparison = 0;
       switch (prefs.sortBy) {
         case "name":
-          comparison = a.name.localeCompare(b.name);
+          comparison = compareNames(a.name, b.name);
           break;
         case "size":
           comparison = a.size - b.size;

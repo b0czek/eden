@@ -250,6 +250,140 @@ test.describe
       await key("1");
       await expect(decimal).toHaveValue(/^(175|715|751)$/);
     });
+
+    test("fires change when the user leaves a field the on-screen keyboard edited", async () => {
+      const host = getHost();
+      const pages = host.electronApp?.context().pages() ?? [];
+      const page = pages.find((candidate) => candidate.url().includes(APP_ID));
+      const keyboard = pages.find((candidate) =>
+        candidate.url().includes("keyboard-ui/index.html"),
+      );
+      if (!page || !keyboard)
+        throw new Error("Keyboard or target view unavailable");
+      const key = (name: string) =>
+        keyboard.locator(`[data-skbtn="${name}"]`).click();
+      const input = page.locator("#change-input");
+      const changeEvents = () =>
+        page.evaluate(
+          () => (window as unknown as { changeEvents: string[] }).changeEvents,
+        );
+      const focusAtEnd = async () => {
+        await input.evaluate((element: HTMLInputElement) => {
+          element.value = "start";
+          (window as unknown as { changeEvents: string[] }).changeEvents = [];
+          element.focus();
+          element.setSelectionRange(5, 5);
+        });
+        await expect(keyboard.locator('[data-skbtn="x"]')).toBeVisible();
+      };
+      const leave = () =>
+        input.evaluate((element: HTMLInputElement) => element.blur());
+
+      await focusAtEnd();
+      await key("x");
+      await key("y");
+      await expect(input).toHaveValue("startxy");
+      expect(await changeEvents()).toEqual([]);
+      await leave();
+      expect(await changeEvents()).toEqual(["startxy"]);
+
+      await focusAtEnd();
+      await key("x");
+      await key("{bksp}");
+      await expect(input).toHaveValue("start");
+      await leave();
+      expect(await changeEvents()).toEqual([]);
+
+      await focusAtEnd();
+      await key("q");
+      await key("{enter}");
+      expect(await changeEvents()).toEqual(["startq"]);
+      await leave();
+      expect(await changeEvents()).toEqual(["startq"]);
+
+      // Physical typing makes the browser fire its own change on leave.
+      await focusAtEnd();
+      await key("a");
+      await page.keyboard.type("b");
+      await expect(input).toHaveValue("startab");
+      await leave();
+      expect(await changeEvents()).toEqual(["startab"]);
+    });
+
+    test("types accented letters when a finger holds a letter", async () => {
+      const host = getHost();
+      const context = host.electronApp?.context();
+      const pages = context?.pages() ?? [];
+      const page = pages.find((candidate) => candidate.url().includes(APP_ID));
+      const keyboard = pages.find((candidate) =>
+        candidate.url().includes("keyboard-ui/index.html"),
+      );
+      if (!context || !page || !keyboard)
+        throw new Error("Keyboard or target view unavailable");
+      const touch = await context.newCDPSession(keyboard);
+      const forms = keyboard.locator(".keyboard-variants");
+      const press = async (
+        name: string,
+        { hold = false, slideKeys = 0 } = {},
+      ) => {
+        const box = await keyboard
+          .locator(`[data-skbtn="${name}"]`)
+          .boundingBox();
+        if (!box) throw new Error(`Key ${name} is not visible`);
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y }],
+        });
+        if (hold) {
+          await expect(forms).toBeVisible();
+          const row = await forms.boundingBox();
+          const pageWidth = await keyboard.evaluate(() => window.innerWidth);
+          if (!row) throw new Error(`The forms of ${name} are not visible`);
+          expect(row.x).toBeGreaterThanOrEqual(0);
+          expect(row.x + row.width).toBeLessThanOrEqual(pageWidth);
+        }
+        // A finger moves in small steps; the browser must not take it as a pan.
+        for (let step = 1; step <= 8 && slideKeys; step += 1)
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: x + (box.width * slideKeys * step) / 8, y }],
+          });
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+        await expect(forms).toHaveCount(0);
+      };
+      const input = page.locator("#change-input");
+      await input.evaluate((element: HTMLInputElement) => {
+        element.value = "";
+        element.focus();
+      });
+      await expect(keyboard.locator('[data-skbtn="z"]')).toBeVisible();
+
+      await press("z");
+      await expect(input).toHaveValue("z");
+      await press("z", { hold: true });
+      await expect(input).toHaveValue("zż");
+      await press("z", { hold: true, slideKeys: 1 });
+      await expect(input).toHaveValue("zżź");
+      await press("{shift}");
+      await press("L", { hold: true });
+      await expect(input).toHaveValue("zżźŁ");
+      // Near the right edge the forms go to the left.
+      await press("o", { hold: true, slideKeys: -1 });
+      await expect(input).toHaveValue("zżźŁö");
+      // Sliding off the forms keeps the letter that the press typed.
+      await press("o", { hold: true, slideKeys: 1 });
+      await expect(input).toHaveValue("zżźŁöo");
+      await press("a", { hold: true, slideKeys: 8 });
+      await expect(input).toHaveValue("zżźŁöoă");
+      await press("{shift}");
+      await press("S", { hold: true, slideKeys: 2 });
+      await expect(input).toHaveValue("zżźŁöoăẞ");
+    });
   });
 
 test.describe("keyboard with an interface scale set at startup", () => {

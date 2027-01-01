@@ -1,0 +1,14 @@
+{
+  "id": "com.eden.integration.isolated",
+  "name": "Isolated Integration Fixture",
+  "version": "1.0.0",
+  "frontend": { "entry": "index.html" },
+  "window": {
+    "mode": "floating",
+    "injections": { "appFrame": "none", "css": "none" }
+  },
+  "permissions": [],
+  "dlc": {
+    "extensionPoints": [{ "id": "readers", "version": "1.0.0" }]
+  }
+}

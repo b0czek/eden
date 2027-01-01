@@ -1,5 +1,73 @@
 # @edenapp/sdk
 
+## 0.23.0
+
+### Minor Changes
+
+- 562b360: Rework the Package Installer. It shows the package's own icon and ID, the version change, the app it replaces, and what the package can do on the device in plain English or Polish. It explains why a package cannot be installed and repeats a failed installation. An installation continues when its window closes, and a notification tells the result.
+
+  `package/get-info` returns a `digest`, and `package/install` accepts it to install only the file that was inspected. `package/get-file-icon` returns the icon of a package file that is not installed.
+
+  Manifest descriptions accept locale maps, which Settings and the installer show in the active language. Manifests with a malformed name, version, author, description, permission, or grant are refused when a package is built, inspected, or installed. Packages that are already installed still load, with a warning in the log.
+
+- 4b8816b: **Breaking for app authors:** each local app now runs at its own `eden-app://` address, which serves only the files in its package folder. App windows cannot read other files on the device or the packages of other apps, except through Eden commands. Load package files with relative URLs. Paths that start with `/`, `file:` URLs, links that lead out of the package, and package pages in new windows do not work.
+
+  App windows cannot use the camera, the microphone, location, clipboard reading, and other browser permissions. They can still use the network, copy to the clipboard, and show fullscreen content. These rules apply to the whole default session of Electron: a host product's own windows in that session lose browser permissions too, and permission handlers that the product sets there and those of Eden replace each other.
+
+  An app window stays at its own address: a local app at its `eden-app://` address, and an app with an HTTP frontend at the origin that its first load reaches. Eden refuses links, downloads by link, and redirects to other addresses in the window, and writes them to the log.
+
+  Web storage now belongs to one app. At the first start, Eden copies the `localStorage` values whose key starts with the app's ID. Other `localStorage` values, IndexedDB databases, and caches that apps kept in the shared storage do not move.
+
+- cc0816c: Install, replace, and remove DLCs of a running daemon. Eden stops the daemon for the change and starts it again.
+- 151648f: Hosts can register a volume with `hidden: true`. Files, file pickers, and other apps that list volumes do not show it. Apps that know its ID can still use its files, so this does not restrict access.
+
+### Patch Changes
+
+- Updated dependencies [562b360]
+- Updated dependencies [cc0816c]
+- Updated dependencies [151648f]
+  - @edenapp/genesis@0.23.0
+  - @edenapp/types@0.23.0
+
+## 0.22.0
+
+### Minor Changes
+
+- 704cd2a: `@edenapp/babel` includes the shared `common.*` labels instead of loading them from the system, so they are available without a host, fall back to English, and can be replaced by an app's own `common.*` translations. Import them from `@edenapp/babel/common`. The `i18n/get-common` command and `loadCommonTranslations` are removed: rebuild apps that use an older `@edenapp/babel`.
+- dfc9147: Apps with their own top bar can set `window.injections.appFrame` to `"controls"`. Eden then puts the window controls in that bar instead of adding a title bar above it.
+
+### Patch Changes
+
+- Updated dependencies [dfc9147]
+  - @edenapp/types@0.22.0
+  - @edenapp/genesis@0.22.0
+
+## 0.21.1
+
+### Patch Changes
+
+- @edenapp/types@0.21.1
+- @edenapp/genesis@0.21.1
+
+## 0.21.0
+
+### Minor Changes
+
+- 0afa810: Apps can declare global actions in the manifest `actions` field, with a label, icon, default keys, and a `whenStopped` policy that can launch a stopped app. An app handles its actions with `action.handle()`, or `useAction()` in Solid Kit, and sets their availability with `action.setAvailability()`. Apps with `action/read` list every installed app's actions with `action.list()`. Eden adds an `eden/open/<appId>` action for each launcher app, which opens it or brings it to the front.
+- 09fe134: Apps with the `input/source` permission can register external input sources, such as an operator panel, with `input.registerSource()` and report key presses and releases with `input.report()`. Users bind a source's keys to global actions like keyboard keys, and the bindings stay while the source is offline. Apps with `shortcut/read` list the sources with `shortcut.sources()`.
+- 677adaa: Eden keeps a history of the last 50 dismissed or timed-out notifications for the session user. The toaster shows it in a Notifications drawer opened from a shell tray button, whose badge counts unseen timed-out notifications. Display providers manage the history with `notification.history`, `historyRemove`, and `historyClear`, and the `notification/history-changed` event. `notification.dismissed` now requires a `reason`: `"dismissed"`, `"timeout"`, or `"action"`.
+- b0d6700: Apps with the `tray/register` permission can show buttons with an icon, a label, and a badge in the shell dock with `tray.register` and `tray.update`, and receive taps through the `tray/clicked` event.
+- 662ba0a: Eden binds keys and other triggers to global actions per machine. A bound key runs its action wherever focus is, and every other key still goes to the focused app. Manifest `defaultKeys` apply unless the machine overrides them. Apps with `shortcut/read` list the bindings with `shortcut.list()`, and apps with `shortcut/manage` change them with `shortcut.set()`, `clear()`, `reset()`, and `capture()`. Genesis validates default keys, and consumers can reserve keys with `shortcuts.reservedKeys`. Users edit bindings in the new Shortcuts panel of Eden Settings.
+
+### Patch Changes
+
+- 8c8b447: Apps can subscribe to events whose permission comes from a user grant, and stop receiving them when the session user loses the grant.
+- adb6766: Text typed with the on-screen keyboard fires a `change` event when the user leaves the field or presses Enter in a single-line field, as typing on a physical keyboard does.
+- 79d3fc3: Toast notifications have a calmer look: a plain card with an icon for the notification type, and a thin bar that shows the remaining time.
+- Updated dependencies [662ba0a]
+  - @edenapp/genesis@0.21.0
+  - @edenapp/types@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes

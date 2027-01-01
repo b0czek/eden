@@ -60,7 +60,6 @@ export interface ViewRegistry
     layout: ViewLifecycleLayout,
     appId: string,
     manifest: AppManifest,
-    installPath: string,
     bounds: Bounds | undefined,
     launchArgs?: string[],
     launchFile?: FilesystemLocation,
@@ -110,7 +109,6 @@ export function createViewRegistry(
     layout: ViewLifecycleLayout,
     appId: string,
     manifest: AppManifest,
-    installPath: string,
     bounds: Bounds | undefined,
     launchArgs?: string[],
     launchFile?: FilesystemLocation,
@@ -120,7 +118,6 @@ export function createViewRegistry(
     const viewInfo = yield* _rendering.createView(
       appId,
       manifest,
-      installPath,
       bounds,
       _views.values(),
       launchArgs,

@@ -7,6 +7,14 @@
  */
 
 /**
+ * ActionEvents - Events for the "action" namespace
+ */
+export interface ActionEvents {
+  "action/pressed": { id: string; };
+  "action/released": { id: string; };
+}
+
+/**
  * AppearanceEvents - Events for the "appearance" namespace
  */
 export interface AppearanceEvents {
@@ -114,6 +122,14 @@ export interface SettingsEvents {
 }
 
 /**
+ * ShortcutEvents - Events for the "shortcut" namespace
+ */
+export interface ShortcutEvents {
+  "shortcut/captured": { captureId: string; trigger: import("./index").ShortcutTrigger; } | { captureId: string; cancelled: true; reason: import("./index").ShortcutCaptureEndReason; };
+  "shortcut/changed": { [x: string]: never; };
+}
+
+/**
  * TrayEvents - Events for the "tray" namespace
  */
 export interface TrayEvents {
@@ -151,4 +167,4 @@ export interface VolumeEvents {
 /**
  * Global event map - merge all event namespaces
  */
-export interface AppEvents extends AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, TrayEvents, UserEvents, ViewEvents, VolumeEvents {}
+export interface AppEvents extends ActionEvents, AppearanceEvents, ContextMenuEvents, DaemonEvents, FileEvents, FilePickerEvents, FsEvents, I18nEvents, NotificationEvents, OperationEvents, PackageEvents, ProcessEvents, SessionEvents, SettingsEvents, ShortcutEvents, TrayEvents, UserEvents, ViewEvents, VolumeEvents {}

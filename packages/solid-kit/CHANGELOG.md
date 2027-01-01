@@ -1,5 +1,41 @@
 # @edenapp/solid-kit
 
+## 0.23.0
+
+### Patch Changes
+
+- Updated dependencies [562b360]
+  - @edenapp/client@0.23.0
+  - @edenapp/babel@0.23.0
+
+## 0.22.0
+
+### Patch Changes
+
+- Updated dependencies [704cd2a]
+  - @edenapp/babel@0.22.0
+  - @edenapp/client@0.22.0
+
+## 0.21.1
+
+### Patch Changes
+
+- 22acfd3: Notices can have an `action` that shows a button beside the notice text, such as Reload on a "file changed" condition. The button is disabled while the action runs or while its `disabled` state is true, and a failed action is reported as a notice.
+  - @edenapp/babel@0.21.1
+  - @edenapp/client@0.21.1
+
+## 0.21.0
+
+### Minor Changes
+
+- 0afa810: Apps can declare global actions in the manifest `actions` field, with a label, icon, default keys, and a `whenStopped` policy that can launch a stopped app. An app handles its actions with `action.handle()`, or `useAction()` in Solid Kit, and sets their availability with `action.setAvailability()`. Apps with `action/read` list every installed app's actions with `action.list()`. Eden adds an `eden/open/<appId>` action for each launcher app, which opens it or brings it to the front.
+
+### Patch Changes
+
+- Updated dependencies [0afa810]
+  - @edenapp/client@0.21.0
+  - @edenapp/babel@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes

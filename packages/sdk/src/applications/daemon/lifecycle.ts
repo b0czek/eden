@@ -39,6 +39,31 @@ export const connectDaemonLifecycle = Effect.fn(function* (
     if (change.kind === "app")
       enqueue(daemons.packageUninstalled(change.packageId));
   });
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      packages.connectHostControl({
+        canSuspend: daemons.canSuspend,
+        suspend: (appId) =>
+          daemons
+            .suspend(appId)
+            .pipe(
+              Effect.map((resume) =>
+                resume.pipe(
+                  Effect.catch((error) =>
+                    Effect.sync(() =>
+                      log.error(
+                        `Daemon ${appId} did not start after a DLC change:`,
+                        error,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      }),
+    ),
+    (disconnect) => Effect.sync(disconnect),
+  );
   yield* Effect.addFinalizer(() => Queue.shutdown(pending));
   yield* Effect.forkScoped(
     Effect.forever(

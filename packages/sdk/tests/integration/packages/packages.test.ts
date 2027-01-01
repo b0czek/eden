@@ -3,6 +3,61 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createTestEden, type TestEden } from "../../support/create-test-eden";
 
+describe("Installed packages with malformed manifest fields", () => {
+  let eden: TestEden;
+  let root: string;
+
+  afterEach(async () => {
+    await eden?.dispose();
+    if (root) await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it("still loads them, with what can be read", async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "eden-installed-package-"));
+    const runtimeRoot = path.join(root, "runtime");
+    const id = "com.example.malformed";
+    const install = async (appId: string, fields: object) => {
+      const directory = path.join(runtimeRoot, "data", "apps", appId);
+      await fs.mkdir(directory, { recursive: true });
+      await fs.writeFile(
+        path.join(directory, "manifest.json"),
+        JSON.stringify({
+          id: appId,
+          frontend: { entry: "index.html" },
+          ...fields,
+        }),
+      );
+    };
+    await install(id, {
+      name: { en: "Malformed", pl: "" },
+      version: 2,
+      author: { name: "Somebody" },
+      permissions: {},
+      grants: [
+        { label: "No ID", permissions: ["fs/read"] },
+        { id: "files", label: "Files", permissions: ["fs/read"] },
+      ],
+    });
+    await install(`${id}.null`, {
+      name: "Null",
+      version: "1.0.0",
+      permissions: null,
+    });
+
+    eden = await createTestEden({ root: runtimeRoot });
+    const catalog = eden.runtime.services.catalog;
+
+    expect(catalog.get(id)).toMatchObject({
+      name: { en: "Malformed" },
+      version: "2",
+      permissions: [],
+      resolvedGrants: [{ id: "files", permissions: ["fs/read"] }],
+    });
+    expect(catalog.get(id)).not.toHaveProperty("author");
+    expect(catalog.get(`${id}.null`)).toMatchObject({ permissions: [] });
+  });
+});
+
 describe("Packages development packages", () => {
   let eden: TestEden;
   let root: string;

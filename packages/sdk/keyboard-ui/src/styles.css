@@ -152,6 +152,39 @@ button,
   padding: 0;
 }
 
+/* A finger slides from a held letter to its accented forms. */
+.eden-osk-theme .hg-button.hg-standardBtn {
+  touch-action: none;
+}
+
+.keyboard-variants {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  border-radius: 14px;
+  background: rgb(58, 64, 73);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 22px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.keyboard-variants-leftwards {
+  flex-direction: row-reverse;
+}
+
+.keyboard-variant {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+}
+
+.keyboard-variant-selected {
+  background: rgb(110, 117, 128);
+}
+
 .eden-osk-theme .hg-button:active {
   background: rgba(255, 255, 255, 0.16);
   transform: translateY(1px);
@@ -341,4 +374,11 @@ button,
   flex: 0 0 var(--keyboard-standard-key-width);
   width: var(--keyboard-standard-key-width);
   max-width: none;
+}
+
+.keyboard-shell[data-layout="number"]
+  .eden-osk-theme
+  .hg-button.hg-standardBtn {
+  font-size: 20px;
+  font-weight: 400;
 }

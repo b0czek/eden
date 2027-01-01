@@ -1,5 +1,28 @@
 # @edenapp/types
 
+## 0.23.0
+
+### Minor Changes
+
+- 562b360: Rework the Package Installer. It shows the package's own icon and ID, the version change, the app it replaces, and what the package can do on the device in plain English or Polish. It explains why a package cannot be installed and repeats a failed installation. An installation continues when its window closes, and a notification tells the result.
+
+  `package/get-info` returns a `digest`, and `package/install` accepts it to install only the file that was inspected. `package/get-file-icon` returns the icon of a package file that is not installed.
+
+  Manifest descriptions accept locale maps, which Settings and the installer show in the active language. Manifests with a malformed name, version, author, description, permission, or grant are refused when a package is built, inspected, or installed. Packages that are already installed still load, with a warning in the log.
+
+- cc0816c: Install, replace, and remove DLCs of a running daemon. Eden stops the daemon for the change and starts it again.
+- 151648f: Hosts can register a volume with `hidden: true`. Files, file pickers, and other apps that list volumes do not show it. Apps that know its ID can still use its files, so this does not restrict access.
+
+## 0.22.0
+
+### Minor Changes
+
+- dfc9147: Apps with their own top bar can set `window.injections.appFrame` to `"controls"`. Eden then puts the window controls in that bar instead of adding a title bar above it.
+
+## 0.21.1
+
+## 0.21.0
+
 ## 0.20.0
 
 ## 0.19.0

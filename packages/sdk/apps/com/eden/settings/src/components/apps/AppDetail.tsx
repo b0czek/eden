@@ -149,7 +149,7 @@ const AppDetail: Component<AppDetailProps> = (props) => {
 
       <div class="eden-card-body eden-flex-col eden-gap-lg">
         <div class="eden-text-sm eden-text-secondary">
-          {props.app.description ||
+          {getLocalizedValue(props.app.description, locale()) ||
             (props.app.isPrebuilt
               ? t("settings.apps.systemComponent")
               : t("settings.apps.noDescription"))}

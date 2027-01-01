@@ -1,5 +1,45 @@
 # @edenapp/genesis
 
+## 0.23.0
+
+### Minor Changes
+
+- 562b360: Rework the Package Installer. It shows the package's own icon and ID, the version change, the app it replaces, and what the package can do on the device in plain English or Polish. It explains why a package cannot be installed and repeats a failed installation. An installation continues when its window closes, and a notification tells the result.
+
+  `package/get-info` returns a `digest`, and `package/install` accepts it to install only the file that was inspected. `package/get-file-icon` returns the icon of a package file that is not installed.
+
+  Manifest descriptions accept locale maps, which Settings and the installer show in the active language. Manifests with a malformed name, version, author, description, permission, or grant are refused when a package is built, inspected, or installed. Packages that are already installed still load, with a warning in the log.
+
+### Patch Changes
+
+- Updated dependencies [562b360]
+- Updated dependencies [cc0816c]
+- Updated dependencies [151648f]
+  - @edenapp/types@0.23.0
+
+## 0.22.0
+
+### Patch Changes
+
+- Updated dependencies [dfc9147]
+  - @edenapp/types@0.22.0
+
+## 0.21.1
+
+### Patch Changes
+
+- @edenapp/types@0.21.1
+
+## 0.21.0
+
+### Minor Changes
+
+- 662ba0a: Eden binds keys and other triggers to global actions per machine. A bound key runs its action wherever focus is, and every other key still goes to the focused app. Manifest `defaultKeys` apply unless the machine overrides them. Apps with `shortcut/read` list the bindings with `shortcut.list()`, and apps with `shortcut/manage` change them with `shortcut.set()`, `clear()`, `reset()`, and `capture()`. Genesis validates default keys, and consumers can reserve keys with `shortcuts.reservedKeys`. Users edit bindings in the new Shortcuts panel of Eden Settings.
+
+### Patch Changes
+
+- @edenapp/types@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes

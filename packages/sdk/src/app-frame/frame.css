@@ -397,3 +397,114 @@ body.eden-framed.eden-framed {
   --eden-app-frame-inset: 41px;
   padding-top: var(--eden-app-frame-inset);
 }
+
+/* Window controls over the app's own top bar, in that bar's text color. */
+#eden-app-frame-overlay#eden-app-frame-overlay.eden-app-frame-controls-only,
+#eden-app-frame-overlay.dark#eden-app-frame-overlay.dark.eden-app-frame-controls-only {
+  color: inherit;
+  left: auto;
+  height: var(--eden-app-frame-header-height, 60px);
+  padding: 0 10px 0 0;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only #eden-app-frame-controls {
+  height: 44px;
+  padding: 0 0 0 10px;
+  gap: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only .eden-app-frame-button {
+  width: 44px;
+  height: 44px;
+  color: inherit;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only
+  .eden-app-frame-button:is(:active, [aria-expanded="true"]) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only
+  .eden-app-frame-button
+  svg {
+  width: 22px;
+  height: 22px;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only #eden-tile-layout-compass {
+  top: calc(100% + 4px);
+  right: 10px;
+  left: auto;
+  width: 230px;
+  transform: none;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only .eden-tile-layout-map {
+  grid-template: 44px 92px 44px / 44px 92px 44px;
+  gap: 6px;
+  width: 192px;
+  margin: 6px auto;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only .eden-tile-layout-edge {
+  gap: 4px;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only
+  .eden-tile-layout-edge
+  button {
+  width: 44px;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only
+  .eden-tile-layout-edge
+  button
+  svg {
+  width: 22px;
+  height: 22px;
+}
+
+#eden-app-frame-overlay.eden-app-frame-controls-only .eden-tile-layout-heading {
+  font-size: 16px;
+}
+
+#eden-app-frame-overlay #eden-tile-layout-float {
+  all: revert;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin: 10px 0 0;
+  border: none;
+  border-radius: var(--eden-radius-sm, 10px);
+  color: var(--eden-frame-fg);
+  background: var(--eden-layout-action-bg);
+  box-shadow: var(--eden-layout-action-shadow);
+  font: 600 16px var(--eden-font-family-base, sans-serif);
+  cursor: pointer;
+}
+
+#eden-app-frame-overlay #eden-tile-layout-float:active {
+  color: white;
+  background: var(--eden-color-accent-primary, #5b7cfa);
+}
+
+#eden-app-frame-overlay .eden-tile-layout-alone .eden-tile-layout-map {
+  display: none;
+}
+
+body.eden-framed.eden-framed.eden-framed-controls {
+  --eden-app-frame-inset: 0px;
+  --eden-app-frame-controls-height: var(--eden-app-frame-header-height, 60px);
+  /* The buttons and the divider, with 10px beside each. */
+  --eden-app-frame-controls-width: calc(
+    var(--eden-app-frame-control-count, 3) *
+    44px +
+    31px
+  );
+}

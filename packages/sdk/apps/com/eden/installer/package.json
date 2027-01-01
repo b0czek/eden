@@ -1,22 +1,28 @@
 {
   "name": "com.eden.installer",
-  "version": "0.20.0",
+  "version": "0.23.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "vitest run"
   },
   "dependencies": {
     "solid-js": "catalog:",
     "solid-icons": "catalog:",
     "@edenapp/babel": "workspace:*",
     "@edenapp/solid-kit": "workspace:*",
-    "@edenapp/client": "workspace:*"
+    "@edenapp/client": "workspace:*",
+    "@edenapp/tablets": "workspace:*",
+    "semver": "catalog:"
   },
   "devDependencies": {
     "vite": "catalog:",
     "vite-plugin-solid": "catalog:",
-    "@edenapp/types": "workspace:*"
+    "@edenapp/types": "workspace:*",
+    "@types/semver": "^7.7.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

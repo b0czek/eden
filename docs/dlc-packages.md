@@ -83,7 +83,7 @@ Use `fetch()` for opaque resources so the DLC works in both runtimes.
 Frontend resource URLs support single byte-range requests, so media elements can seek in DLC audio and video.
 Do not persist resource roots across launches.
 
-For an HTTP development frontend with CSP headers, allow `eden-dlc:` in script and connection policies.
+If the host app has a CSP, allow `eden-dlc:` in script and connection policies.
 Eden respects the page's CSP.
 
 Package-management apps with `package/read` can inspect other packages through `package/get`.
@@ -115,14 +115,20 @@ npx genesis build ./night-theme -o ./night-theme.edenite
 ```
 
 Install through the same Installer or package commands used for apps.
-Stop the host before installing, replacing, or removing one of its DLCs.
+Stop a host with a window before you install, replace, or remove one of its DLCs.
 Reopen the host so it can discover the updated resources.
+
+Eden does this for a running [daemon](processes-and-daemons.md) host.
+It stops the daemon, changes the DLC, and starts the daemon again, also when the change fails.
+A daemon that was stopped stays stopped.
+`package/get-info` reports `hostRestarts` when a DLC change will restart its host.
 
 Replacing a host removes DLCs that no longer match its extension points.
 Removing a host removes all its DLCs.
 Built-in packages cannot be replaced or removed at runtime.
 A development manifest reload is rejected if it would invalidate installed DLCs.
-The Installer asks for confirmation before upgrades, same-version reinstalls, and downgrades.
+The Installer shows the version change and the DLCs that will be removed before you confirm.
+It calls DLCs add-ons.
 
 ## Recover a failed package change
 

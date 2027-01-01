@@ -7,6 +7,7 @@ import type {
 export interface PackageInspection {
   manifest: PackageManifest;
   checksum?: string;
+  digest?: string;
   preview: PackageOperationPreview;
 }
 

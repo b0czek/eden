@@ -144,15 +144,17 @@ export default function ShellOverlay() {
       .filter((app): app is AppInfo => app !== null);
   };
 
-  // All installed apps for the apps view (already filtered by permissions from package/list)
+  // All installed apps by name, for the apps view (already filtered by permissions from package/list)
   const allApps = (): AppInfo[] => {
     const runningIds = new Set(runningApps().map((i) => i.manifest.id));
-    return installedApps().map((app) => ({
-      id: app.id,
-      name: getLocalizedValue(app.name, locale()),
-      isRunning: runningIds.has(app.id),
-      activity: appOperations.activity(app.id),
-    }));
+    return installedApps()
+      .map((app) => ({
+        id: app.id,
+        name: getLocalizedValue(app.name, locale()),
+        isRunning: runningIds.has(app.id),
+        activity: appOperations.activity(app.id),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, locale()));
   };
 
   const loadSystemInfo = async () => {

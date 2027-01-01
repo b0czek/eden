@@ -158,6 +158,11 @@ The object passed to `createEden()` is runtime configuration.
 It controls the window, paths, branding, tiling, and host providers.
 It does not replace the build configuration.
 
+Eden answers all browser permission requests in Electron's default session.
+Only app views get permissions. See [frontend access](app-development.md#know-what-the-frontend-can-access).
+Do not set permission handlers on the default session: they and the handlers of Eden replace each other.
+If your own window needs the camera or another permission, give that window its own session.
+
 ## Build and run
 
 ```bash
@@ -241,6 +246,9 @@ Restart Electron after changing the consumer's compiled main-process code.
 Run `npm run build` before your Electron packaging step.
 Include the runtime assets, selected apps, seed, and branding files in the package.
 Keep the application data directories outside read-only installation files.
+Eden does not use `file:` pages, so you can turn off Electron's `GrantFileProtocolExtraPrivileges` fuse.
+If an earlier release of your product used shared app storage, first ship a release with the fuse on.
+That release copies the stored values to each app at its first start. Eden cannot read them with the fuse off.
 Set Electron's product name and platform icons in your packaging configuration.
 
 Test a fresh profile to check seeding, login, and app launch.

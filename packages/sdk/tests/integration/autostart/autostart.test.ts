@@ -503,7 +503,9 @@ describe("autostart session, settings and process composition", () => {
     expect(s.processes.getAppInstance(ignored.id)).toBeUndefined();
     await s.effects.run(s.autostart.shutdown());
     const startedApps = eden.platform.effects.filter(
-      (effect) => effect.type === "view-created",
+      (effect) =>
+        effect.type === "view-created" &&
+        effect.options.webPreferences.additionalArguments !== undefined,
     );
     expect(startedApps).toHaveLength(3);
   });

@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import { createFloatingWindows } from "../../../src/desktop/views/floating-windows";
 import { createViewRendering } from "../../../src/desktop/views/rendering";
 import { createTiling } from "../../../src/desktop/views/tiling";
+import { directAppFrontends } from "../../support/app-frontends";
 import { testApp } from "../../support/apps";
 import { gate } from "../../support/async";
 import { createEffectRuntime } from "../../support/effect-runtime";
@@ -42,12 +43,18 @@ it.each([false, true])(
         () => [],
       );
       const creator = await effects.acquire(
-        createViewRendering(directory, tiling, floating, platform.windows),
+        createViewRendering(
+          directory,
+          tiling,
+          floating,
+          platform.windows,
+          directAppFrontends,
+        ),
       );
       const bounds = { x: 0, y: 0, width: 640, height: 480 };
       const firstApp = testApp("com.example.first-render");
       const first = Effect.runSync(
-        creator.createView(firstApp.id, firstApp, directory, bounds, []),
+        creator.createView(firstApp.id, firstApp, bounds, []),
       );
       jest
         .spyOn(first.view.webContents, "insertCSS")
@@ -65,7 +72,7 @@ it.each([false, true])(
       if (closed) first.view.webContents.close();
       const secondApp = testApp("com.example.second-render");
       const second = Effect.runSync(
-        creator.createView(secondApp.id, secondApp, directory, bounds, []),
+        creator.createView(secondApp.id, secondApp, bounds, []),
       );
       const css: string[] = [];
       jest

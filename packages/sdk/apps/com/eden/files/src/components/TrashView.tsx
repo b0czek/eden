@@ -66,6 +66,7 @@ export function TrashView(props: {
         )}
       </Show>
       <FileList
+        positionKey="trash"
         labels={getTrashLabels()}
         loading={trash.loading()}
         items={trash.items()}

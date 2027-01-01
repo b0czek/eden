@@ -7,15 +7,19 @@
 /**
  * Create the app frame overlay element
  * @param windowConfig - Window configuration from manifest
+ * @param controlsOnly - Draw only the window controls, over the app's own top bar
  * @returns The overlay element
  */
 export function createOverlay(
   windowConfig: NonNullable<Window["edenFrame"]>["_internal"]["config"],
+  controlsOnly = false,
 ): HTMLElement {
   const overlay = document.createElement("div");
   overlay.id = "eden-app-frame-overlay";
 
   const supportsToggle = windowConfig.mode === "both";
+  if (controlsOnly) return createControlsOverlay(overlay, windowConfig);
+
   const showTitle = windowConfig.showTitle !== false; // Default to true if not specified
   const showMinimize = windowConfig.showMinimize !== false; // Default to true if not specified
 
@@ -32,25 +36,7 @@ export function createOverlay(
           <path d="m5 6 3 3 3-3" />
         </svg>
       </div>
-      <div id="eden-tile-layout-compass" role="dialog" aria-modal="false" hidden>
-        <div class="eden-tile-layout-heading">
-          <span id="eden-tile-layout-heading-text">Arrange window</span>
-        </div>
-        <div class="eden-tile-layout-map">
-          ${createCompassEdge("top")}
-          ${createCompassEdge("right")}
-          ${createCompassEdge("bottom")}
-          ${createCompassEdge("left")}
-          <div class="eden-tile-layout-window">
-            <svg viewBox="0 0 72 52" aria-hidden="true">
-              <rect class="eden-tile-layout-window-body" x="1" y="1" width="70" height="50" rx="10" />
-              <path class="eden-tile-layout-window-bar" d="M2 13.5h68" />
-              <circle cx="62" cy="7.5" r="1.5" />
-              <circle cx="57" cy="7.5" r="1.5" />
-            </svg>
-          </div>
-        </div>
-      </div>`
+      ${createCompass()}`
     : "";
 
   const minimizeButtonHtml = showMinimize
@@ -70,6 +56,54 @@ export function createOverlay(
 }
 
 /**
+ * The window controls alone. The layout button takes over the title's part:
+ * it opens the layout compass of a tiled window, which can also float it.
+ */
+function createControlsOverlay(
+  overlay: HTMLElement,
+  windowConfig: NonNullable<Window["edenFrame"]>["_internal"]["config"],
+): HTMLElement {
+  const showLayout = windowConfig.mode !== "floating";
+  const showMinimize = windowConfig.showMinimize !== false;
+  const button = (name: string, id: string, title: string, path: string) =>
+    `<button type="button" class="eden-app-frame-button ${name}" id="${id}" title="${title}" aria-label="${title}">${compassIcon(path)}</button>`;
+
+  overlay.classList.add("eden-app-frame-controls-only");
+  overlay.innerHTML = `
+    <div id="eden-app-frame-controls">
+      ${showLayout ? button("toggle-mode", "eden-toggle-mode-btn", "Arrange window", "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 4v16M4 12h16") : ""}
+      ${showMinimize ? button("minimize", "eden-minimize-btn", "Minimize", "M5 12h14") : ""}
+      ${button("close", "eden-close-btn", "Close", "M18 6 6 18M6 6l12 12")}
+    </div>
+    ${showLayout ? createCompass(windowConfig.mode === "both") : ""}
+  `;
+  return overlay;
+}
+
+function createCompass(canFloat = false): string {
+  return `<div id="eden-tile-layout-compass" role="dialog" aria-modal="false" hidden>
+        <div class="eden-tile-layout-heading">
+          <span id="eden-tile-layout-heading-text">Arrange window</span>
+        </div>
+        <div class="eden-tile-layout-map">
+          ${createCompassEdge("top")}
+          ${createCompassEdge("right")}
+          ${createCompassEdge("bottom")}
+          ${createCompassEdge("left")}
+          <div class="eden-tile-layout-window">
+            <svg viewBox="0 0 72 52" aria-hidden="true">
+              <rect class="eden-tile-layout-window-body" x="1" y="1" width="70" height="50" rx="10" />
+              <path class="eden-tile-layout-window-bar" d="M2 13.5h68" />
+              <circle cx="62" cy="7.5" r="1.5" />
+              <circle cx="57" cy="7.5" r="1.5" />
+            </svg>
+          </div>
+        </div>
+        ${canFloat ? `<button type="button" id="eden-tile-layout-float">Float window</button>` : ""}
+      </div>`;
+}
+
+/**
  * Inject the overlay into the DOM when ready
  * @param overlay - The overlay element to inject
  * @param callback - Called after injection
@@ -82,6 +116,13 @@ export function injectOverlay(
     if (document.body) {
       document.body.insertBefore(overlay, document.body.firstChild);
       document.body.classList.add("eden-framed");
+      if (overlay.classList.contains("eden-app-frame-controls-only")) {
+        document.body.classList.add("eden-framed-controls");
+        document.body.style.setProperty(
+          "--eden-app-frame-control-count",
+          String(overlay.querySelectorAll(".eden-app-frame-button").length),
+        );
+      }
 
       if (callback) {
         callback();

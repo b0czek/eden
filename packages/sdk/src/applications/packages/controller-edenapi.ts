@@ -17,6 +17,8 @@ const packageArgs = v.object({ packageId: packageIdSchema });
 const installPackageArgs = v.object({
   source: filesystemLocationSchema,
   replace: packageInstallOptionsSchema.entries.replace,
+  /** Refuse any package but the one that `get-info` gave this digest for. */
+  digest: v.optional(v.string()),
 });
 const listAppsArgs = v.object({
   showHidden: v.optional(v.boolean()),
@@ -30,8 +32,8 @@ export function createPackageController(packages: Packages) {
         permission: "manage",
         mode: "operation",
         input: installPackageArgs,
-        handle: ({ source, replace }) =>
-          packages.prepareInstallPackage(source, replace === true),
+        handle: ({ source, replace, digest }) =>
+          packages.prepareInstallPackage(source, replace === true, digest),
       }),
       uninstall: operation({
         permission: "manage",
@@ -93,6 +95,15 @@ export function createPackageController(packages: Packages) {
         input: packageArgs,
         handle: ({ packageId }) =>
           Effect.map(packages.getPackageIcon(packageId), (icon) => ({ icon })),
+      }),
+      /** Get the icon of a package file that is not installed. */
+      "get-file-icon": command({
+        permission: "read",
+        input: filesystemLocationArgsSchema,
+        handle: ({ location }) =>
+          Effect.map(packages.getPackageFileIcon(location), (icon) => ({
+            icon,
+          })),
       }),
       "get-info": command({
         permission: "read",

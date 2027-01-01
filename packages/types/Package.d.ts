@@ -23,6 +23,8 @@ export interface PackageInfo {
   success: boolean;
   manifest?: PackageManifest;
   preview?: PackageOperationPreview;
+  /** Identifies the package file; pass it to `package/install` to get this one. */
+  digest?: string;
   error?: string;
 }
 
@@ -41,5 +43,7 @@ export type PackageOperationPreview =
       host?: RuntimeAppManifest;
       compatibilityErrors: string[];
       hostRunning: boolean;
+      /** Whether Eden stops the running host for the change and starts it again. */
+      hostRestarts: boolean;
       replaceable: boolean;
     };

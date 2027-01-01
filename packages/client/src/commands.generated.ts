@@ -13,6 +13,35 @@ import { openStream } from "./streams.js";
 
 import { subscribe, unsubscribe } from "./subscriptions.js";
 
+const actionCommands = {
+  /**
+   * List the global actions of all installed apps.
+   */
+  ["list"]: (): Promise<CommandResult<"action/list">> =>
+    invoke("action/list", {  }),
+  /**
+   * Receive presses of one of the app's manifest actions as
+   * `action/pressed` and `action/released`.
+   */
+  ["register"]: (id: CommandArgs<"action/register">["id"]): Promise<CommandResult<"action/register">> =>
+    invoke("action/register", { ["id"]: id }),
+  /**
+   * Tell Eden whether a trigger can run one of the app's actions now.
+   */
+  ["setAvailability"]: (id: CommandArgs<"action/set-availability">["id"], available: CommandArgs<"action/set-availability">["available"], options?: Pick<CommandArgs<"action/set-availability">, "reason">): Promise<CommandResult<"action/set-availability">> =>
+    invoke("action/set-availability", { ["id"]: id, ["available"]: available, ["reason"]: options?.["reason"] }),
+  /**
+   * Stop receiving presses of one of the app's actions.
+   */
+  ["unregister"]: (id: CommandArgs<"action/unregister">["id"]): Promise<CommandResult<"action/unregister">> =>
+    invoke("action/unregister", { ["id"]: id }),
+  ["subscribe"]: <E extends "pressed" | "released">(event: E, callback: (data: EventData<`action/${E}`>) => void): Promise<void> =>
+    subscribe(`action/${event}`, callback),
+  ["unsubscribe"]: <E extends "pressed" | "released">(event: E, callback: (data: EventData<`action/${E}`>) => void): void =>
+    unsubscribe(`action/${event}`, callback),
+};
+export { actionCommands as action };
+
 const appbusCommands = {
   /**
    * Connect to another app's service
@@ -322,8 +351,6 @@ const fsCommands = {
 export { fsCommands as fs };
 
 const i18nCommands = {
-  ["getCommon"]: (locale: CommandArgs<"i18n/get-common">["locale"]): Promise<CommandResult<"i18n/get-common">> =>
-    invoke("i18n/get-common", { ["locale"]: locale }),
   ["getLocale"]: (): Promise<CommandResult<"i18n/get-locale">> =>
     invoke("i18n/get-locale", {  }),
   ["subscribe"]: <E extends "locale-changed">(event: E, callback: (data: EventData<`i18n/${E}`>) => void): Promise<void> =>
@@ -332,6 +359,21 @@ const i18nCommands = {
     unsubscribe(`i18n/${event}`, callback),
 };
 export { i18nCommands as i18n };
+
+const inputCommands = {
+  /**
+   * Start an input source, or replace all keys of the app's source with
+   * the same ID. Keys held on the earlier key set are released.
+   */
+  ["registerSource"]: (id: CommandArgs<"input/register-source">["id"], label: CommandArgs<"input/register-source">["label"], keys: CommandArgs<"input/register-source">["keys"]): Promise<CommandResult<"input/register-source">> =>
+    invoke("input/register-source", { ["id"]: id, ["label"]: label, ["keys"]: keys }),
+  /**
+   * Report a press or release of a key of the app's source.
+   */
+  ["report"]: (source: CommandArgs<"input/report">["source"], key: CommandArgs<"input/report">["key"], edge: CommandArgs<"input/report">["edge"]): Promise<CommandResult<"input/report">> =>
+    invoke("input/report", { ["source"]: source, ["key"]: key, ["edge"]: edge }),
+};
+export { inputCommands as input };
 
 const notificationCommands = {
   /**
@@ -393,14 +435,19 @@ export { operationCommands as operation };
 const packageCommands = {
   ["get"]: (packageId: CommandArgs<"package/get">["packageId"]): Promise<CommandResult<"package/get">> =>
     invoke("package/get", { ["packageId"]: packageId }),
+  /**
+   * Get the icon of a package file that is not installed.
+   */
+  ["getFileIcon"]: (location: CommandArgs<"package/get-file-icon">["location"]): Promise<CommandResult<"package/get-file-icon">> =>
+    invoke("package/get-file-icon", { ["location"]: location }),
   ["getIcon"]: (packageId: CommandArgs<"package/get-icon">["packageId"]): Promise<CommandResult<"package/get-icon">> =>
     invoke("package/get-icon", { ["packageId"]: packageId }),
   ["getInfo"]: (location: CommandArgs<"package/get-info">["location"]): Promise<CommandResult<"package/get-info">> =>
     invoke("package/get-info", { ["location"]: location }),
   ["getSize"]: (packageId: CommandArgs<"package/get-size">["packageId"]): Promise<CommandResult<"package/get-size">> =>
     invoke("package/get-size", { ["packageId"]: packageId }),
-  ["install"]: (source: CommandArgs<"package/install">["source"], options?: Pick<CommandArgs<"package/install">, "replace"> & { submission?: OperationSubmission }): Promise<CommandResult<"package/install">> =>
-    invoke("package/install", { ["source"]: source, ["replace"]: options?.["replace"] }, options?.submission),
+  ["install"]: (source: CommandArgs<"package/install">["source"], options?: Pick<CommandArgs<"package/install">, "replace" | "digest"> & { submission?: OperationSubmission }): Promise<CommandResult<"package/install">> =>
+    invoke("package/install", { ["source"]: source, ["replace"]: options?.["replace"], ["digest"]: options?.["digest"] }, options?.submission),
   ["isHotReloadEnabled"]: (packageId: CommandArgs<"package/is-hot-reload-enabled">["packageId"]): Promise<CommandResult<"package/is-hot-reload-enabled">> =>
     invoke("package/is-hot-reload-enabled", { ["packageId"]: packageId }),
   ["list"]: (options?: Pick<CommandArgs<"package/list">, "showHidden" | "showRestricted">): Promise<CommandResult<"package/list">> =>
@@ -521,6 +568,55 @@ const settingsCommands = {
     unsubscribe(`settings/${event}`, callback),
 };
 export { settingsCommands as settings };
+
+const shortcutCommands = {
+  /**
+   * Stop the caller's capture.
+   */
+  ["cancelCapture"]: (): Promise<CommandResult<"shortcut/cancel-capture">> =>
+    invoke("shortcut/cancel-capture", {  }),
+  /**
+   * Send the next press of a valid trigger from any source to the caller's
+   * view as `shortcut/captured`, instead of running its action. Reserved
+   * keys still go to the focused app. The capture ends with a cancelled
+   * `shortcut/captured` when the view loses focus, is hidden or closes, or
+   * when another capture replaces it.
+   */
+  ["capture"]: (): Promise<CommandResult<"shortcut/capture">> =>
+    invoke("shortcut/capture", {  }),
+  /**
+   * Unbind a trigger, including a manifest default.
+   */
+  ["clear"]: (trigger: CommandArgs<"shortcut/clear">["trigger"]): Promise<CommandResult<"shortcut/clear">> =>
+    invoke("shortcut/clear", { ["trigger"]: trigger }),
+  /**
+   * List the effective bindings of every action, including broken ones.
+   * A binding to an external source that is not online is marked offline.
+   */
+  ["list"]: (): Promise<CommandResult<"shortcut/list">> =>
+    invoke("shortcut/list", {  }),
+  /**
+   * Remove the machine override of a trigger, so its default applies.
+   */
+  ["reset"]: (trigger: CommandArgs<"shortcut/reset">["trigger"]): Promise<CommandResult<"shortcut/reset">> =>
+    invoke("shortcut/reset", { ["trigger"]: trigger }),
+  /**
+   * Bind a trigger to an action. If the trigger runs another action,
+   * the result is a conflict unless `replace` is true.
+   */
+  ["set"]: (trigger: CommandArgs<"shortcut/set">["trigger"], actionId: CommandArgs<"shortcut/set">["actionId"], options?: Pick<CommandArgs<"shortcut/set">, "replace">): Promise<CommandResult<"shortcut/set">> =>
+    invoke("shortcut/set", { ["trigger"]: trigger, ["actionId"]: actionId, ["replace"]: options?.["replace"] }),
+  /**
+   * List the external input sources and their keys, online or not.
+   */
+  ["sources"]: (): Promise<CommandResult<"shortcut/sources">> =>
+    invoke("shortcut/sources", {  }),
+  ["subscribe"]: <E extends "captured" | "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): Promise<void> =>
+    subscribe(`shortcut/${event}`, callback),
+  ["unsubscribe"]: <E extends "captured" | "changed">(event: E, callback: (data: EventData<`shortcut/${E}`>) => void): void =>
+    unsubscribe(`shortcut/${event}`, callback),
+};
+export { shortcutCommands as shortcut };
 
 const streamCommands = {
   /**

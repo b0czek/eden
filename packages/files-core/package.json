@@ -1,6 +1,6 @@
 {
   "name": "@edenapp/files-core",
-  "version": "0.20.0",
+  "version": "0.23.0",
   "description": "Reusable file explorer primitives for Eden apps",
   "private": true,
   "type": "module",
@@ -33,7 +33,9 @@
   },
   "dependencies": {
     "solid-icons": "catalog:",
+    "@edenapp/babel": "workspace:*",
     "@edenapp/client": "workspace:*",
+    "@edenapp/solid-kit": "workspace:*",
     "@edenapp/tablets": "workspace:*"
   },
   "devDependencies": {

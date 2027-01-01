@@ -51,6 +51,21 @@ export interface ResourceProtocolPort {
   unhandle(scheme: string): void;
 }
 
+export interface PlatformWebPermissionRequest {
+  /** The Electron permission name. */
+  permission: string;
+  /** Undefined when Electron does not report the requesting contents. */
+  webContentsId?: number;
+}
+
+export interface WebPermissionPort {
+  /**
+   * Decide each browser permission request and check. All permissions are
+   * denied after the returned function runs.
+   */
+  decide(allow: (request: PlatformWebPermissionRequest) => boolean): () => void;
+}
+
 export interface PlatformWebContents {
   readonly id: number;
   on<TListener extends PlatformListener>(
@@ -75,7 +90,6 @@ export interface PlatformWebContents {
     ports?: PlatformMessagePort[],
   ): void;
   loadURL(url: string): Promise<void>;
-  loadFile(filePath: string): Promise<void>;
   insertCSS(css: string): Promise<string>;
   executeJavaScript<T = unknown>(code: string): Promise<T>;
   getZoomFactor(): number;
@@ -111,7 +125,6 @@ export interface PlatformWindow {
     event: string,
     listener: TListener,
   ): this;
-  loadFile(filePath: string): Promise<void>;
   isDestroyed(): boolean;
   destroy(): void;
   close(): void;
@@ -301,11 +314,35 @@ export const ProcessMetricsPort = Context.Service<
   ProcessMetricsPort
 >("eden/ProcessMetricsPort");
 
-export interface ShortcutPort {
-  register(accelerator: string, callback: () => void): boolean;
-  unregister(accelerator: string): void;
-  unregisterAll(): void;
+/** A key event in an Eden web contents, before the page receives it. */
+export interface PlatformKeyInput {
+  type: "down" | "up";
+  /** The DOM `code` of the physical key. */
+  code: string;
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+  meta: boolean;
+  /** The event is an auto-repeat of a held key. */
+  repeat: boolean;
 }
+
+export interface KeyboardInputListener {
+  /** Return true to keep the key from the page. */
+  key(input: PlatformKeyInput): boolean;
+  /** Eden lost keyboard focus, so the held keys are not known now. */
+  focusLost(): void;
+}
+
+/** Key input of the shell and of every app view. */
+export interface KeyboardInputPort {
+  /** Observe key input until the returned function runs. */
+  listen(listener: KeyboardInputListener): () => void;
+}
+export const KeyboardInputPort = Context.Service<
+  "eden/KeyboardInputPort",
+  KeyboardInputPort
+>("eden/KeyboardInputPort");
 
 export interface ThemeStatePort {
   get colorScheme(): "light" | "dark" | "system";
@@ -335,7 +372,8 @@ export interface EdenPlatform {
   appChannels: AppChannelPort;
   display: DisplayPort;
   processMetrics: ProcessMetricsPort;
-  shortcuts: ShortcutPort;
+  keyboardInput: KeyboardInputPort;
   theme: ThemeStatePort;
   resources: ResourceProtocolPort;
+  webPermissions: WebPermissionPort;
 }

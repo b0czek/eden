@@ -42,9 +42,11 @@ import {
   PackageInitializationError,
   PackageLocationError,
 } from "./errors";
+import { fileIconUrl } from "./file-icon";
 import { InstalledPackages } from "./installed";
 import { createPackageManifests } from "./manifests";
 import { createPackageMutations } from "./mutations";
+import type { PackageHostControl } from "./ports";
 import { PackageTransactions } from "./transactions";
 import type {
   InstalledPackageListOptions,
@@ -55,6 +57,9 @@ import type {
 export interface Packages {
   installed: Event<PackageEvents["installed"]>;
   uninstalled: Event<PackageEvents["uninstalled"]>;
+  /** Lets Eden stop and start hosts for changes of their DLCs. Returns what
+   * ends that. */
+  connectHostControl: (control: PackageHostControl) => () => void;
   initialize: () => Effect.Effect<
     void,
     PackageInitializationError | FilesystemIoFailed
@@ -68,6 +73,10 @@ export interface Packages {
   getPackageInfoFromHostPath: (
     hostPath: string,
   ) => Effect.Effect<PackageInspection, PackageArchiveError>;
+  /** The icon inside a package file as a data URL, if it is safe to show. */
+  getPackageFileIcon: (
+    location: FilesystemLocation,
+  ) => Effect.Effect<string | undefined>;
   listInstalledPackages: {
     (
       options: InstalledPackageListOptions & { kind: "app" },
@@ -90,6 +99,7 @@ export interface Packages {
   prepareInstallPackage: (
     location: FilesystemLocation,
     replacementConfirmed?: boolean,
+    expectedDigest?: string,
   ) => OperationTask<
     InstalledPackageManifest,
     PackageInstallError | VolumeUnavailable
@@ -98,6 +108,7 @@ export interface Packages {
     location: FilesystemLocation,
     replacementConfirmed?: boolean,
     reporter?: OperationReporter | undefined,
+    expectedDigest?: string,
   ) => Effect.Effect<
     RuntimeAppManifest | RuntimeDlcManifest,
     PackageInstallError
@@ -155,12 +166,20 @@ export const PackagesLive = Layer.effect(
       permissions,
       manifests,
     });
+    let hostControl: PackageHostControl | undefined;
+    function connectHostControl(control: PackageHostControl) {
+      hostControl = control;
+      return () => {
+        if (hostControl === control) hostControl = undefined;
+      };
+    }
     const mutations = createPackageMutations({
       appsDirectory,
       catalog,
       registry,
       permissions,
       runtimeContexts,
+      hostControl: () => hostControl,
       manifests,
       packageTransactions,
       installed,
@@ -216,6 +235,20 @@ export const PackagesLive = Layer.effect(
     );
     const getPackageInfo = (location: FilesystemLocation) =>
       filesystem.withVolume(location, getPackageInfoFromHostPath);
+    const getPackageFileIcon = (location: FilesystemLocation) =>
+      filesystem
+        .withVolume(location, (hostPath) =>
+          fromPromise(() => genesisBundler.readIcon(hostPath)),
+        )
+        .pipe(
+          Effect.map((icon) => icon && fileIconUrl(icon)),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              log.warn(`Failed to read the icon of ${location.path}:`, error);
+              return undefined;
+            }),
+          ),
+        );
     const getPackageInfoFromHostPath = Effect.fn(function* (hostPath: string) {
       const resolvedPath = path.resolve(hostPath);
       const info = yield* fromPromise(
@@ -242,20 +275,25 @@ export const PackagesLive = Layer.effect(
       if (manifest.kind === "dlc") {
         const host = catalog.getApp(manifest.hostAppId);
         const existing = catalog.getDlc(manifest.id);
+        const runningHosts = [host?.id, existing?.hostAppId].filter(
+          (id): id is string => !!id && !!runtimeContexts.get(id),
+        );
         const compatibilityErrors = host
           ? genesisBundler.isDlcCompatible(host, manifest).errors
           : [`Host app ${manifest.hostAppId} is not installed`];
         return {
           manifest,
           checksum: info.checksum,
+          digest: info.digest,
           preview: {
             kind: "dlc" as const,
             existingVersion: existing?.version,
             host,
             compatibilityErrors,
-            hostRunning:
-              (!!host && !!runtimeContexts.get(host.id)) ||
-              (!!existing && !!runtimeContexts.get(existing.hostAppId)),
+            hostRunning: runningHosts.length > 0,
+            hostRestarts:
+              runningHosts.length > 0 &&
+              runningHosts.every((id) => hostControl?.canSuspend(id) === true),
             replaceable: !existing?.isPrebuilt,
           },
         };
@@ -265,6 +303,7 @@ export const PackagesLive = Layer.effect(
       return {
         manifest,
         checksum: info.checksum,
+        digest: info.digest,
         preview: {
           kind: "app" as const,
           existingVersion: existing?.version,
@@ -324,22 +363,34 @@ export const PackagesLive = Layer.effect(
     function prepareInstallPackage(
       location: FilesystemLocation,
       replacementConfirmed: boolean = false,
+      expectedDigest?: string,
     ): OperationTask<
       InstalledPackageManifest,
       PackageInstallError | VolumeUnavailable
     > {
       return filesystem.prepareVolumeOperation([location.volume], (reporter) =>
-        installPackage(location, replacementConfirmed, reporter),
+        installPackage(
+          location,
+          replacementConfirmed,
+          reporter,
+          expectedDigest,
+        ),
       );
     }
     const installPackage = Effect.fn(function* (
       location: FilesystemLocation,
       replacementConfirmed: boolean = false,
       reporter?: OperationReporter,
+      expectedDigest?: string,
     ) {
       return yield* filesystem
         .withVolume(location, (hostPath) =>
-          installPackageFromHostPath(hostPath, replacementConfirmed, reporter),
+          installPackageFromHostPath(
+            hostPath,
+            replacementConfirmed,
+            reporter,
+            expectedDigest,
+          ),
         )
         .pipe(
           Effect.catchTag(
@@ -358,9 +409,11 @@ export const PackagesLive = Layer.effect(
     return {
       installed,
       uninstalled,
+      connectHostControl,
       initialize,
       getPackageInfo,
       getPackageInfoFromHostPath,
+      getPackageFileIcon,
       listInstalledPackages,
       getInstalledPackage,
       getAppForLaunch,

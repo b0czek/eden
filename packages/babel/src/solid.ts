@@ -7,11 +7,7 @@ import {
   onCleanup,
   type Setter,
 } from "solid-js";
-import {
-  createEdenI18n,
-  type EdenI18nConfig,
-  loadCommonTranslations,
-} from "./index.js";
+import { createEdenI18n, type EdenI18nConfig } from "./index.js";
 import type { TranslateFn } from "./types.js";
 
 /**
@@ -57,8 +53,7 @@ export function setupI18n<T extends object = Record<string, void>>(
   config: EdenI18nConfig = {},
 ): EdenI18nHandle<T> {
   return createRoot(() => {
-    // Common resources can load while the locale stays the same.
-    const [locale, setLocale] = createSignal("en", { equals: false });
+    const [locale, setLocale] = createSignal("en");
 
     const [i18nInstance] = createResource(async () => {
       return await createEdenI18n(config);
@@ -76,7 +71,6 @@ export function setupI18n<T extends object = Record<string, void>>(
     const updateLocale = async (newLocale: string) => {
       const instance = i18nInstance();
       if (instance) {
-        await loadCommonTranslations(instance, newLocale);
         await instance.changeLanguage(newLocale);
       }
       setLocale(newLocale);

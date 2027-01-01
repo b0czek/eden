@@ -8,6 +8,10 @@
 
 // Command names array
 export const COMMAND_NAMES: readonly string[] = [
+  "action/list",
+  "action/register",
+  "action/set-availability",
+  "action/unregister",
   "appbus/connect",
   "appbus/list",
   "appbus/list-by-app",
@@ -82,8 +86,9 @@ export const COMMAND_NAMES: readonly string[] = [
   "fs/watch",
   "fs/write",
   "fs/write-binary",
-  "i18n/get-common",
   "i18n/get-locale",
+  "input/register-source",
+  "input/report",
   "notification/action-clicked",
   "notification/dismissed",
   "notification/history",
@@ -95,6 +100,7 @@ export const COMMAND_NAMES: readonly string[] = [
   "operation/get",
   "operation/list",
   "package/get",
+  "package/get-file-icon",
   "package/get-icon",
   "package/get-info",
   "package/get-size",
@@ -126,6 +132,13 @@ export const COMMAND_NAMES: readonly string[] = [
   "settings/reset/su",
   "settings/set",
   "settings/set/su",
+  "shortcut/cancel-capture",
+  "shortcut/capture",
+  "shortcut/clear",
+  "shortcut/list",
+  "shortcut/reset",
+  "shortcut/set",
+  "shortcut/sources",
   "stream/ack",
   "stream/cancel",
   "system/branding",
@@ -173,6 +186,8 @@ export const COMMAND_NAMES: readonly string[] = [
 
 // Event names array
 export const APP_EVENT_NAMES: readonly string[] = [
+  "action/pressed",
+  "action/released",
   "appearance/wallpaper-changed",
   "context-menu/closed",
   "context-menu/opened",
@@ -199,6 +214,8 @@ export const APP_EVENT_NAMES: readonly string[] = [
   "settings/changed",
   "settings/panel-requested",
   "settings/panels-changed",
+  "shortcut/captured",
+  "shortcut/changed",
   "tray/changed",
   "tray/clicked",
   "user/grant-options-changed",

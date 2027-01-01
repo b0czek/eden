@@ -1,73 +1,177 @@
-/* Custom layout styles that cannot be handled by utility classes */
-
+html,
+body,
 #root {
   height: 100%;
 }
 
 body {
+  margin: 0;
+  color: var(--eden-color-text-primary);
   font-family: var(--eden-font-family-base);
-  color: var(--eden-color-text-on-dark);
+  font-size: var(--eden-font-size-lg);
+  line-height: var(--eden-font-line-height-normal);
   user-select: none;
 }
 
-.installer-layout {
-  height: 100vh;
+.installer {
   display: flex;
   flex-direction: column;
-  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--eden-color-bg-primary);
 }
 
-.installer-content {
-  flex: 1;
+/* The texts of a package can have any length; the buttons must stay in view. */
+.installer-header,
+.installer-footer {
+  flex-shrink: 0;
+}
+
+.installer :is(h1, h2, p, pre, ul) {
+  margin: 0;
+}
+
+.installer h1 {
+  font-size: var(--eden-font-size-2xl);
+  line-height: var(--eden-font-line-height-tight);
+}
+
+.installer h2 {
+  font-size: var(--eden-font-size-lg);
+}
+
+.installer-header {
   display: flex;
-  flex-direction: column;
-  padding: var(--eden-space-xl);
-  overflow-y: auto;
-  position: relative;
-}
-
-.success-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 100;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-  animation: eden-fade-in 0.3s ease-out;
-}
-
-/* Helpers not in edencss utilities yet */
-.eden-flex-center {
-  display: flex;
+  gap: var(--eden-space-md);
   align-items: center;
-  justify-content: center;
+  padding: var(--eden-space-lg);
+  border-bottom: 1px solid var(--eden-color-border-medium);
 }
 
-.eden-flex-start {
+.installer-header > :first-child {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.installer-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.installer-identity h1,
+.installer-id {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.installer-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.installer-id {
+  color: var(--eden-color-text-tertiary);
+  font-size: var(--eden-font-size-base);
+}
+
+.installer-facts {
   display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--eden-space-lg);
+  color: var(--eden-color-text-tertiary);
+}
+
+.installer-version {
+  display: inline-flex;
+  gap: var(--eden-space-sm);
+  align-items: center;
+}
+
+.installer-version strong {
+  color: var(--eden-color-text-primary);
+}
+
+.installer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--eden-space-md);
+  min-height: 0;
+  padding: var(--eden-space-lg);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.installer-message {
+  align-items: center;
+  text-align: center;
+}
+
+/* Centers short messages, and still scrolls to the top of long ones. */
+.installer-message > :first-child {
+  margin-top: auto;
+}
+
+.installer-message > :last-child {
+  margin-bottom: auto;
+}
+
+.installer-notice {
+  display: flex;
+  gap: var(--eden-space-md);
   align-items: flex-start;
 }
 
-.eden-flex-end {
+.installer-notice > :first-child {
+  flex-shrink: 0;
+}
+
+.installer-notice > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.installer-info {
+  color: var(--eden-color-info);
+}
+
+.installer-success {
+  color: var(--eden-color-success);
+}
+
+.installer-warning {
+  color: var(--eden-color-warning);
+}
+
+.installer-danger {
+  color: var(--eden-color-danger);
+}
+
+.installer-list {
+  padding-left: var(--eden-space-lg);
+}
+
+.installer-details {
+  margin-top: var(--eden-space-sm);
+  color: var(--eden-color-text-tertiary);
+  font-size: var(--eden-font-size-base);
+}
+
+.installer-details pre {
+  font-family: var(--eden-font-family-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.installer-footer {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.eden-gap-md {
   gap: var(--eden-space-md);
-}
-
-.eden-border-danger {
-  border-color: var(--eden-color-danger);
-}
-
-.eden-bg-danger-transparent {
-  background: rgba(239, 68, 68, 0.1);
-}
-
-.eden-blur-sm {
-  filter: blur(4px);
+  justify-content: flex-end;
+  padding: var(--eden-space-md) var(--eden-space-lg);
+  border-top: 1px solid var(--eden-color-border-medium);
 }

@@ -185,8 +185,11 @@ export interface NotificationHistoryEntry {
   endedAt: number;
 }
 
+export * from "./Action";
 export * from "./ContextMenu";
 export * from "./FilePicker";
+export * from "./InputSource";
+export * from "./Shortcut";
 export * from "./Tray";
 
 export interface WallpaperPreset {

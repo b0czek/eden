@@ -1,5 +1,45 @@
 # com.eden.editor
 
+## 0.23.0
+
+### Patch Changes
+
+- Updated dependencies [562b360]
+  - @edenapp/client@0.23.0
+  - @edenapp/solid-kit@0.23.0
+  - @edenapp/tablets@0.23.0
+  - @edenapp/editor-dlc@0.23.0
+
+## 0.22.0
+
+### Patch Changes
+
+- Updated dependencies [704cd2a]
+  - @edenapp/client@0.22.0
+  - @edenapp/solid-kit@0.22.0
+  - @edenapp/tablets@0.22.0
+  - @edenapp/editor-dlc@0.22.0
+
+## 0.21.1
+
+### Patch Changes
+
+- Updated dependencies [22acfd3]
+  - @edenapp/solid-kit@0.21.1
+  - @edenapp/tablets@0.21.1
+  - @edenapp/editor-dlc@0.21.1
+  - @edenapp/client@0.21.1
+
+## 0.21.0
+
+### Patch Changes
+
+- Updated dependencies [0afa810]
+  - @edenapp/client@0.21.0
+  - @edenapp/solid-kit@0.21.0
+  - @edenapp/tablets@0.21.0
+  - @edenapp/editor-dlc@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes

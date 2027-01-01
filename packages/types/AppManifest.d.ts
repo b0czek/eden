@@ -14,7 +14,12 @@ export type WindowMode = "floating" | "tiled" | "both";
  * - "none": Don't inject any CSS
  */
 export type CSSInjectionMode = "none" | "tokens" | "full";
-export type AppFrameInjectionMode = "none" | "window-only" | "full" | boolean;
+export type AppFrameInjectionMode =
+  | "none"
+  | "window-only"
+  | "controls"
+  | "full"
+  | boolean;
 
 export interface WindowInjectionOptions {
   /**
@@ -28,6 +33,10 @@ export interface WindowInjectionOptions {
   /**
    * Inject Eden app frame runtime and visuals (default: true).
    * - true | "full": full Eden frame (rounded container + system top bar controls)
+   * - "controls": the app renders its own top bar, and Eden puts the window
+   *   controls at the right end of it. The bar leaves
+   *   `--eden-app-frame-controls-width` free there and marks itself with
+   *   `data-eden-drag-region`
    * - "window-only": keep frame runtime/container, but app renders its own top bar
    * - false | "none": disable app frame injection entirely
    */
@@ -197,6 +206,28 @@ export interface SettingsCategory {
   settings: SettingDefinition[];
 }
 
+/** What Eden does when an action is triggered while its app is stopped. */
+export type AppActionWhenStopped = "launch" | "fail";
+
+/**
+ * A global action that an app declares in its manifest.
+ * Its full ID is `<appId>/<id>`.
+ */
+export interface AppActionDeclaration {
+  /** Action ID, unique in the app: lowercase letters, numbers, dots, and hyphens. */
+  id: string;
+  /** Display label */
+  label: string | Record<string, string>;
+  /** Optional description */
+  description?: string | Record<string, string>;
+  /** Icon path relative to the package root. */
+  icon?: string;
+  /** Keys bound to the action when the machine has no override. */
+  defaultKeys?: string[];
+  /** What Eden does when the app is stopped (default: "fail"). */
+  whenStopped?: AppActionWhenStopped;
+}
+
 /**
  * App-specific grant definition
  */
@@ -257,8 +288,8 @@ export interface PackageManifestBase {
   /** Version string (semver recommended) */
   version: string;
 
-  /** Package description. */
-  description?: string;
+  /** Package description: a string or a map of locales, like the name. */
+  description?: string | Record<string, string>;
 
   /** Package author information. */
   author?: string;
@@ -376,6 +407,12 @@ export interface AppManifest extends PackageManifestBase {
    * Defines settings categories and individual settings that can be configured.
    */
   settings?: SettingsCategory[];
+
+  /**
+   * Global actions that this app owns.
+   * Users bind keys or other triggers to them.
+   */
+  actions?: AppActionDeclaration[];
 
   /**
    * App-specific user grants for feature-level access control.

@@ -1,0 +1,11 @@
+{
+  "id": "com.eden.integration.neighbour.2",
+  "name": "Neighbour Integration Fixture",
+  "version": "1.0.0",
+  "frontend": { "entry": "index.html" },
+  "window": {
+    "mode": "floating",
+    "injections": { "appFrame": "none", "css": "none" }
+  },
+  "permissions": []
+}

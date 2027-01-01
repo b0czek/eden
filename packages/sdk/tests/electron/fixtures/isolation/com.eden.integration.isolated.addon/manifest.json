@@ -1,0 +1,14 @@
+{
+  "kind": "dlc",
+  "id": "com.eden.integration.isolated.addon",
+  "name": "Isolated Integration Add-on",
+  "version": "1.0.0",
+  "hostAppId": "com.eden.integration.isolated",
+  "contributions": [
+    {
+      "extensionPoint": "readers",
+      "requires": "^1.0.0",
+      "metadata": { "entry": "entry.mjs" }
+    }
+  ]
+}

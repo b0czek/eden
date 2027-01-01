@@ -29,7 +29,8 @@
   "grants": [
     { "scope": "preset", "preset": "package/manage" },
     { "scope": "preset", "preset": "appearance/manage" },
-    { "scope": "preset", "preset": "daemon/manage" }
+    { "scope": "preset", "preset": "daemon/manage" },
+    { "scope": "preset", "preset": "shortcut/manage" }
   ],
   "icon": "icon.svg"
 }

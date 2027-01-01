@@ -1,4 +1,4 @@
-import { copyFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 
 await build({
@@ -10,6 +10,6 @@ await build({
   target: "es2022",
   sourcemap: true,
 });
-// The generated namespace declarations are self-contained, so both module
-// formats can expose the same contract without crossing declaration formats.
-await copyFile("dist/commands.generated.d.ts", "dist/index.d.cts");
+// Both module formats expose the same declarations, including the
+// hand-written helpers beside the generated namespaces.
+await writeFile("dist/index.d.cts", 'export * from "./index.js";\n');

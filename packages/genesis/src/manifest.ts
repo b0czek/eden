@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { AppManifest, DlcManifest, PackageManifest } from "@edenapp/types";
 import semver from "semver";
+import { isReservedKeyboardKey, normalizeKeyboardKey } from "./keyboard-keys";
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -46,6 +47,169 @@ function validateFileHandlers(
   }
 }
 
+const ACTION_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+const ACTION_ID_MAX_LENGTH = 64;
+const WHEN_STOPPED = new Set(["launch", "fail"]);
+
+/** A plain string or a locale map, like other manifest text. */
+function isLocalizedText(value: unknown): boolean {
+  if (typeof value === "string") return value.trim().length > 0;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const entries = Object.values(value);
+  return (
+    entries.length > 0 &&
+    entries.every((text) => typeof text === "string" && text.trim().length > 0)
+  );
+}
+
+function validateIdentityText(
+  manifest: Record<string, unknown>,
+  errors: string[],
+): void {
+  if (manifest.name && !isLocalizedText(manifest.name)) {
+    errors.push("name must be non-empty text or a locale map");
+  }
+  if (manifest.version && typeof manifest.version !== "string") {
+    errors.push("version must be text");
+  }
+  if (manifest.author !== undefined && typeof manifest.author !== "string") {
+    errors.push("author must be text");
+  }
+  const { description } = manifest;
+  if (description && !isLocalizedText(description)) {
+    errors.push("description must be text or a locale map");
+  }
+}
+
+/** Printable ASCII, so that a permission reads as what it is. */
+const PERMISSION = /^[\x21-\x7e]+$/;
+
+function validatePermissions(
+  value: unknown,
+  field: string,
+  errors: string[],
+): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push(`${field} must be an array`);
+    return;
+  }
+  for (const [index, permission] of value.entries()) {
+    if (typeof permission !== "string" || !PERMISSION.test(permission)) {
+      errors.push(`${field}[${index}] must be a permission such as "fs/read"`);
+    }
+  }
+}
+
+function validateGrants(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push("grants must be an array");
+    return;
+  }
+  for (const [index, candidate] of value.entries()) {
+    const field = `grants[${index}]`;
+    if (!candidate || typeof candidate !== "object") {
+      errors.push(`${field} must be an object`);
+      continue;
+    }
+    const grant = candidate as Record<string, unknown>;
+    if (grant.scope === "preset") {
+      validatePermissions([grant.preset], `${field}.preset`, errors);
+      continue;
+    }
+    if (typeof grant.id !== "string" || !grant.id.trim()) {
+      errors.push(`Missing required field: ${field}.id`);
+    }
+    validatePermissions(grant.permissions, `${field}.permissions`, errors);
+  }
+}
+
+/** A path inside the package, as Eden resolves manifest icons. */
+function isPackageRelativePath(value: unknown): boolean {
+  if (typeof value !== "string" || !value.trim()) return false;
+  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) {
+    return false;
+  }
+  const normalized = path.posix.normalize(value.replace(/\\/g, "/"));
+  return (
+    normalized !== "." && normalized !== ".." && !normalized.startsWith("../")
+  );
+}
+
+function validateActions(value: unknown, errors: string[]): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    errors.push("actions must be an array");
+    return;
+  }
+  const seen = new Set<string>();
+  for (const [index, candidate] of value.entries()) {
+    const field = `actions[${index}]`;
+    if (
+      !candidate ||
+      typeof candidate !== "object" ||
+      Array.isArray(candidate)
+    ) {
+      errors.push(`${field} must be an object`);
+      continue;
+    }
+    const action = candidate as Record<string, unknown>;
+    if (
+      typeof action.id !== "string" ||
+      action.id.length > ACTION_ID_MAX_LENGTH ||
+      !ACTION_ID.test(action.id)
+    ) {
+      errors.push(
+        `${field}.id must be 1-${ACTION_ID_MAX_LENGTH} lowercase letters, numbers, dots, and hyphens`,
+      );
+    } else if (seen.has(action.id)) {
+      errors.push(`${field}.id duplicates "${action.id}"`);
+    } else {
+      seen.add(action.id);
+    }
+    if (!isLocalizedText(action.label)) {
+      errors.push(`${field}.label must be non-empty text or a locale map`);
+    }
+    if (
+      action.description !== undefined &&
+      !isLocalizedText(action.description)
+    ) {
+      errors.push(
+        `${field}.description must be non-empty text or a locale map`,
+      );
+    }
+    if (action.icon !== undefined && !isPackageRelativePath(action.icon)) {
+      errors.push(`${field}.icon must be a path inside the package`);
+    }
+    if (action.defaultKeys !== undefined) {
+      if (!Array.isArray(action.defaultKeys)) {
+        errors.push(`${field}.defaultKeys must be an array of keyboard keys`);
+      } else {
+        for (const [keyIndex, key] of action.defaultKeys.entries()) {
+          const canonical =
+            typeof key === "string" ? normalizeKeyboardKey(key) : undefined;
+          if (!canonical) {
+            errors.push(
+              `${field}.defaultKeys[${keyIndex}] must be a keyboard key such as "Ctrl+R"`,
+            );
+          } else if (isReservedKeyboardKey(canonical)) {
+            errors.push(
+              `${field}.defaultKeys[${keyIndex}] uses the reserved key "${canonical}"`,
+            );
+          }
+        }
+      }
+    }
+    if (
+      action.whenStopped !== undefined &&
+      !WHEN_STOPPED.has(action.whenStopped as string)
+    ) {
+      errors.push(`${field}.whenStopped must be "launch" or "fail"`);
+    }
+  }
+}
+
 export function validateAppManifestObject(manifest: AppManifest): {
   valid: boolean;
   errors: string[];
@@ -62,6 +226,12 @@ export function validateAppManifestObject(manifest: AppManifest): {
     errors.push(
       "Invalid ID format. Use lowercase letters, numbers, dots, and hyphens only.",
     );
+  }
+  if (manifest.id === "eden") {
+    errors.push('The app ID "eden" is reserved for shell actions');
+  }
+  if (manifest.id === "keyboard") {
+    errors.push('The app ID "keyboard" is reserved for the keyboard source');
   }
   if (manifest.backend && !manifest.backend.entry) {
     errors.push("Missing required field: backend.entry");
@@ -82,6 +252,7 @@ export function validateAppManifestObject(manifest: AppManifest): {
     errors.push("build.concurrent must be a boolean");
   }
   validateFileHandlers(manifest.fileHandlers, "fileHandlers", errors);
+  validateActions(manifest.actions, errors);
   for (const [categoryIndex, category] of (manifest.settings ?? []).entries()) {
     for (const [settingIndex, setting] of category.settings.entries()) {
       if (setting.sharedWith === undefined) continue;
@@ -180,6 +351,7 @@ export function validateDlcManifestObject(manifest: DlcManifest): {
     "build",
     "include",
     "dlc",
+    "actions",
   ] as const) {
     if (field in manifest) {
       errors.push(`DLC manifests cannot declare ${field}`);
@@ -259,6 +431,33 @@ export function validatePackageManifestObject(manifest: unknown): {
   return validateAppManifestObject(manifest as AppManifest);
 }
 
+/**
+ * Malformed values in fields that Eden and its apps read. A package file with
+ * one is refused. Eden still loads installed packages from before this check.
+ */
+export function validatePackageFields(manifest: PackageManifest): string[] {
+  const errors: string[] = [];
+  validateIdentityText({ ...manifest }, errors);
+  if (manifest.kind === "dlc") return errors;
+  validatePermissions(manifest.permissions, "permissions", errors);
+  validateGrants(manifest.grants, errors);
+  const entry = manifest.frontend?.entry;
+  if (entry && isRemoteEntry(entry) && !URL.canParse(entry)) {
+    errors.push("Invalid frontend.entry URL");
+  }
+  return errors;
+}
+
+/** The checks for a package that is built, inspected, or installed. */
+export function validateNewPackageManifest(
+  manifest: unknown,
+): ReturnType<typeof validatePackageManifestObject> {
+  const validation = validatePackageManifestObject(manifest);
+  if (!validation.manifest) return validation;
+  const errors = validatePackageFields(validation.manifest);
+  return errors.length > 0 ? { valid: false, errors } : validation;
+}
+
 export async function validateManifest(
   manifestPath: string,
 ): Promise<{ valid: boolean; errors: string[]; manifest?: PackageManifest }> {
@@ -291,7 +490,7 @@ export async function validateManifest(
         };
       }
     }
-    return validatePackageManifestObject(manifest);
+    return validateNewPackageManifest(manifest);
   } catch (error) {
     return {
       valid: false,

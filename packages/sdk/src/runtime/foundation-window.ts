@@ -3,6 +3,7 @@ import type { EdenConfig } from "@edenapp/types";
 import * as Effect from "effect/Effect";
 import * as Scope from "effect/Scope";
 import type { Autostart } from "../applications/autostart/service";
+import type { AppFrontends } from "../applications/packages/app-frontends";
 import type { IpcTransport } from "../core/ipc/transport";
 import type { Branding } from "../desktop/branding/service";
 import type { Keyboard } from "../desktop/keyboard/service";
@@ -19,6 +20,7 @@ export const createFoundationWindow = Effect.fn(function* ({
   ipc,
   keyboard,
   autostart,
+  frontends,
 }: {
   config: EdenConfig;
   paths: { distPath: string };
@@ -28,6 +30,7 @@ export const createFoundationWindow = Effect.fn(function* ({
   ipc: IpcTransport;
   keyboard: Keyboard;
   autostart: Autostart;
+  frontends: AppFrontends;
 }) {
   const scope = yield* Effect.scope;
   let mainWindow: PlatformWindow | null = null;
@@ -74,10 +77,10 @@ export const createFoundationWindow = Effect.fn(function* ({
     views.setMainWindow(window);
     ipc.setMainWindow(window);
     yield* keyboard.setMainWindow(window);
-    window.loadFile(path.join(paths.distPath, "foundation/foundation.html"));
     window.webContents.once("did-finish-load", () =>
       autostart.onFoundationReady(),
     );
+    frontends.loadSystemPage(window.webContents, "foundation");
     window.once("ready-to-show", () => window.show());
     window.on("closed", () => {
       if (mainWindow === window) mainWindow = null;

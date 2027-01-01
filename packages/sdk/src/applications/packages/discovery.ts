@@ -9,6 +9,7 @@ import { io } from "../../platform/filesystem/native-io";
 import { log } from "../../platform/logging/logger";
 import type { PackageCatalog } from "./catalog";
 import type { InstalledPackages } from "./installed";
+import { validateInstalledManifest } from "./installed-manifest";
 import type { PackageManifests } from "./manifests";
 export function createPackageDiscovery({
   appsDirectory,
@@ -120,8 +121,7 @@ export function createPackageDiscovery({
                   try: () => JSON.parse(manifestContent),
                   catch: asError,
                 })) as PackageManifest;
-                const validation =
-                  genesisBundler.validatePackageManifestObject(parsed);
+                const validation = validateInstalledManifest(parsed);
                 if (!validation.valid || !validation.manifest) {
                   return yield* Effect.fail(
                     new Error(
@@ -229,8 +229,7 @@ export function createPackageDiscovery({
             try: () => JSON.parse(manifestContents),
             catch: asError,
           })) as PackageManifest;
-          const validation =
-            genesisBundler.validatePackageManifestObject(parsed);
+          const validation = validateInstalledManifest(parsed);
           if (!validation.valid || validation.manifest?.kind !== "dlc") {
             return yield* Effect.fail(
               new Error(
@@ -295,8 +294,7 @@ export function createPackageDiscovery({
                   try: () => JSON.parse(manifestContent),
                   catch: asError,
                 })) as PackageManifest;
-                const validation =
-                  genesisBundler.validatePackageManifestObject(parsed);
+                const validation = validateInstalledManifest(parsed);
                 if (
                   !validation.valid ||
                   !validation.manifest ||

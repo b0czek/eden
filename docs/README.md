@@ -30,6 +30,7 @@ Add [mounted drives](filesystem.md#registering-mounted-drives),
 For the UI, use [EdenCSS](../packages/sdk/edencss/README.md).
 For Solid components, see [Solid Kit](../packages/solid-kit/README.md).
 For background work, see [processes and daemons](processes-and-daemons.md).
+To offer actions that users can bind to keys, see [global shortcuts](global-shortcuts.md).
 
 ## Extend an app with DLCs
 

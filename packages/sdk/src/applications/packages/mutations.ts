@@ -16,7 +16,11 @@ import type { PackageCatalog } from "./catalog";
 import { PackageArchiveError, PackageRejected } from "./errors";
 import type { InstalledPackages } from "./installed";
 import type { PackageManifests } from "./manifests";
-import type { PackagePermissions, PackageRuntimeContexts } from "./ports";
+import type {
+  PackageHostControl,
+  PackagePermissions,
+  PackageRuntimeContexts,
+} from "./ports";
 import type { PackageTransactions } from "./transactions";
 import type { PackageEvents } from "./types";
 
@@ -28,6 +32,7 @@ export function createPackageMutations({
   registry,
   permissions,
   runtimeContexts,
+  hostControl,
   manifests,
   packageTransactions,
   installed,
@@ -38,26 +43,38 @@ export function createPackageMutations({
   registry: InstalledPackages;
   permissions: PackagePermissions;
   runtimeContexts: PackageRuntimeContexts;
+  hostControl: () => PackageHostControl | undefined;
   manifests: PackageManifests;
   packageTransactions: PackageTransactions;
   installed: Event<PackageEvents["installed"]>;
   uninstalled: Event<PackageEvents["uninstalled"]>;
 }) {
   const changingHostIds = new Set<string>();
+  /** Starts each host again that the present change stopped. */
+  const suspendedHosts: Effect.Effect<void>[] = [];
   const installPackageFromHostPath = Effect.fn(function* (
     hostPath: string,
     replacementConfirmed: boolean = false,
     reporter?: OperationReporter,
+    expectedDigest?: string,
   ) {
     const edenitePath = path.resolve(hostPath);
     reporter?.update("reading-archive");
     const info = yield* readPackageInfo(edenitePath);
     const rawManifest = info.manifest;
+    if (expectedDigest && expectedDigest !== info.digest)
+      return yield* Effect.fail(
+        new PackageRejected({
+          reason: "invalid-archive",
+          message: "The package file changed since it was inspected",
+        }),
+      );
     yield* assertPackageIdAvailable(rawManifest.id);
     return yield* packageTransactions.runExclusive(
       installPackageExclusive(
         edenitePath,
         rawManifest,
+        info.digest,
         replacementConfirmed,
         reporter,
       ),
@@ -67,6 +84,7 @@ export function createPackageMutations({
   const installPackageExclusive = Effect.fn(function* (
     edenitePath: string,
     rawManifest: PackageManifest,
+    digest: string | undefined,
     replacementConfirmed: boolean,
     reporter?: OperationReporter,
   ) {
@@ -95,6 +113,7 @@ export function createPackageMutations({
         installDlc(
           edenitePath,
           rawManifest,
+          digest,
           host,
           existing,
           replacementConfirmed,
@@ -117,6 +136,7 @@ export function createPackageMutations({
       installApp(
         edenitePath,
         rawManifest,
+        digest,
         existing,
         replacementConfirmed,
         reporter,
@@ -126,6 +146,7 @@ export function createPackageMutations({
   const installApp = Effect.fn(function* (
     edenitePath: string,
     rawManifest: AppManifest,
+    digest: string | undefined,
     existing: RuntimeAppManifest | undefined,
     replacementConfirmed: boolean,
     reporter?: OperationReporter,
@@ -176,6 +197,7 @@ export function createPackageMutations({
                 edenitePath,
                 outputDirectory: stage,
                 verifyChecksum: true,
+                digest,
               }),
             );
             if (!result.success || result.manifest?.kind === "dlc") {
@@ -279,6 +301,7 @@ export function createPackageMutations({
   const installDlc = Effect.fn(function* (
     edenitePath: string,
     manifest: DlcManifest,
+    digest: string | undefined,
     host: RuntimeAppManifest,
     existing: RuntimeDlcManifest | undefined,
     replacementConfirmed: boolean = false,
@@ -293,7 +316,7 @@ export function createPackageMutations({
         }),
       );
     }
-    yield* assertHostStopped(host.id);
+    yield* assertHostCanStop(host.id);
     if (existing?.isPrebuilt) {
       return yield* Effect.fail(
         new PackageRejected({
@@ -303,7 +326,7 @@ export function createPackageMutations({
         }),
       );
     }
-    if (existing) yield* assertHostStopped(existing.hostAppId);
+    if (existing) yield* assertHostCanStop(existing.hostAppId);
     if (existing && !replacementConfirmed) {
       return yield* Effect.fail(
         new PackageRejected({
@@ -315,6 +338,7 @@ export function createPackageMutations({
         }),
       );
     }
+    yield* suspendHosts([host.id, ...(existing ? [existing.hostAppId] : [])]);
     const target = path.join(catalog.dlcDirectory, manifest.id);
     yield* packageTransactions.execute(
       [
@@ -327,6 +351,7 @@ export function createPackageMutations({
                 edenitePath,
                 outputDirectory: stage,
                 verifyChecksum: true,
+                digest,
               }),
             );
             if (!result.success || result.manifest?.kind !== "dlc") {
@@ -361,7 +386,8 @@ export function createPackageMutations({
         }),
       );
     }
-    yield* assertHostStopped(manifest.hostAppId);
+    yield* assertHostCanStop(manifest.hostAppId);
+    yield* suspendHosts([manifest.hostAppId]);
     yield* packageTransactions.execute(
       [{ target: path.join(catalog.dlcDirectory, manifest.id) }],
       reporter,
@@ -395,6 +421,37 @@ export function createPackageMutations({
     }
     return Effect.void;
   }
+  /** Refuses a running host that Eden cannot stop and start again itself. */
+  function assertHostCanStop(appId: string) {
+    return hostControl()?.canSuspend(appId)
+      ? Effect.void
+      : assertHostStopped(appId);
+  }
+  /** Stops the hosts that run. `runWithHostsChanging` starts them again. */
+  const suspendHosts = Effect.fn(function* (appIds: Iterable<string>) {
+    for (const appId of new Set(appIds)) {
+      const control = hostControl();
+      if (control?.canSuspend(appId))
+        yield* Effect.uninterruptible(
+          control.suspend(appId).pipe(
+            Effect.tap((resume) =>
+              Effect.sync(() => {
+                suspendedHosts.push(resume);
+              }),
+            ),
+            Effect.mapError(
+              (error) =>
+                new PackageRejected({
+                  reason: "host-running",
+                  packageId: appId,
+                  message: `Host app ${appId} could not be stopped: ${error.message}`,
+                }),
+            ),
+          ),
+        );
+      yield* assertHostStopped(appId);
+    }
+  });
   const runWithHostsChanging = Effect.fn(function* <T, E, R>(
     appIds: Iterable<string>,
     operation: Effect.Effect<T, E, R>,
@@ -404,8 +461,9 @@ export function createPackageMutations({
     for (const appId of ids) changingHostIds.add(appId);
     return yield* Effect.ensuring(
       operation,
-      Effect.sync(() => {
+      Effect.suspend(() => {
         for (const appId of ids) changingHostIds.delete(appId);
+        return Effect.all(suspendedHosts.splice(0), { discard: true });
       }),
     );
   });
@@ -446,7 +504,7 @@ export function createPackageMutations({
         }),
       );
     }
-    return { manifest: info.manifest };
+    return { manifest: info.manifest, digest: info.digest };
   });
 
   return {

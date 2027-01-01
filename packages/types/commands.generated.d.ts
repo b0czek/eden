@@ -7,6 +7,45 @@
  */
 
 /**
+ * ActionCommands - Commands for the "action" namespace
+ */
+export interface ActionCommands {
+  /**
+   * List the global actions of all installed apps.
+   */
+  "action/list": {
+    mode: "result";
+    args: Record<string, never>;
+    response: import("./index").ActionInfo[];
+  };
+  /**
+   * Receive presses of one of the app's manifest actions as
+   * `action/pressed` and `action/released`.
+   */
+  "action/register": {
+    mode: "result";
+    args: { id: string; };
+    response: { success: true; };
+  };
+  /**
+   * Tell Eden whether a trigger can run one of the app's actions now.
+   */
+  "action/set-availability": {
+    mode: "result";
+    args: { id: string; available: boolean; reason?: string | undefined; };
+    response: { success: true; };
+  };
+  /**
+   * Stop receiving presses of one of the app's actions.
+   */
+  "action/unregister": {
+    mode: "result";
+    args: { id: string; };
+    response: { success: boolean; };
+  };
+}
+
+/**
  * AppbusCommands - Commands for the "appbus" namespace
  */
 export interface AppbusCommands {
@@ -549,15 +588,33 @@ export interface FsCommands {
  * I18nCommands - Commands for the "i18n" namespace
  */
 export interface I18nCommands {
-  "i18n/get-common": {
-    mode: "result";
-    args: { locale: string; };
-    response: { translations: import("./index").RecursiveObject<string>; };
-  };
   "i18n/get-locale": {
     mode: "result";
     args: Record<string, never>;
     response: { locale: string; };
+  };
+}
+
+/**
+ * InputCommands - Commands for the "input" namespace
+ */
+export interface InputCommands {
+  /**
+   * Start an input source, or replace all keys of the app's source with
+   * the same ID. Keys held on the earlier key set are released.
+   */
+  "input/register-source": {
+    mode: "result";
+    args: { id: string; label: string; keys: { id: string; label: string; iconPath?: string | undefined; rect?: { x: number; y: number; w: number; h: number; } | undefined; }[]; };
+    response: { source: string; };
+  };
+  /**
+   * Report a press or release of a key of the app's source.
+   */
+  "input/report": {
+    mode: "result";
+    args: { source: string; key: string; edge: "press" | "release"; };
+    response: { success: true; };
   };
 }
 
@@ -653,6 +710,14 @@ export interface PackageCommands {
     args: { packageId: string; };
     response: import("./index").InstalledPackageInfo;
   };
+  /**
+   * Get the icon of a package file that is not installed.
+   */
+  "package/get-file-icon": {
+    mode: "result";
+    args: { location: { volume: string; path: string; }; };
+    response: { icon: string | undefined; };
+  };
   "package/get-icon": {
     mode: "result";
     args: { packageId: string; };
@@ -670,7 +735,7 @@ export interface PackageCommands {
   };
   "package/install": {
     mode: "operation";
-    args: { source: { volume: string; path: string; }; replace?: boolean | undefined; };
+    args: { source: { volume: string; path: string; }; replace?: boolean | undefined; digest?: string | undefined; };
     response: import("./index").OperationHandle<"package/install">;
     completion: import("./index").RuntimeAppManifest | import("./index").RuntimeDlcManifest;
   };
@@ -868,6 +933,74 @@ export interface SettingsCommands {
     mode: "result";
     args: { appId: string; key: string; value: string; };
     response: { success: boolean; };
+  };
+}
+
+/**
+ * ShortcutCommands - Commands for the "shortcut" namespace
+ */
+export interface ShortcutCommands {
+  /**
+   * Stop the caller's capture.
+   */
+  "shortcut/cancel-capture": {
+    mode: "result";
+    args: Record<string, never>;
+    response: { cancelled: boolean; };
+  };
+  /**
+   * Send the next press of a valid trigger from any source to the caller's
+   * view as `shortcut/captured`, instead of running its action. Reserved
+   * keys still go to the focused app. The capture ends with a cancelled
+   * `shortcut/captured` when the view loses focus, is hidden or closes, or
+   * when another capture replaces it.
+   */
+  "shortcut/capture": {
+    mode: "result";
+    args: Record<string, never>;
+    response: { captureId: string; };
+  };
+  /**
+   * Unbind a trigger, including a manifest default.
+   */
+  "shortcut/clear": {
+    mode: "result";
+    args: { trigger: { source: string; key: string; }; };
+    response: { cleared: boolean; };
+  };
+  /**
+   * List the effective bindings of every action, including broken ones.
+   * A binding to an external source that is not online is marked offline.
+   */
+  "shortcut/list": {
+    mode: "result";
+    args: Record<string, never>;
+    response: { bindings: import("./index").ShortcutBinding[]; actionId: string; broken: boolean; lostDefaults: import("./index").ShortcutLostDefault[]; }[];
+  };
+  /**
+   * Remove the machine override of a trigger, so its default applies.
+   */
+  "shortcut/reset": {
+    mode: "result";
+    args: { trigger: { source: string; key: string; }; };
+    response: { reset: boolean; };
+  };
+  /**
+   * Bind a trigger to an action. If the trigger runs another action,
+   * the result is a conflict unless `replace` is true.
+   */
+  "shortcut/set": {
+    mode: "result";
+    args: { trigger: { source: string; key: string; }; actionId: string; replace?: boolean | undefined; };
+    response: { status: "bound"; trigger: import("./index").ShortcutTrigger; } | { status: "conflict"; trigger: import("./index").ShortcutTrigger; actionId: string; };
+  };
+  /**
+   * List the external input sources and their keys, online or not.
+   */
+  "shortcut/sources": {
+    mode: "result";
+    args: Record<string, never>;
+    response: import("./index").InputSource[];
   };
 }
 
@@ -1152,4 +1285,4 @@ export interface VolumeCommands {
 /**
  * Global command map - merge all command namespaces
  */
-export interface CommandMap extends AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}
+export interface CommandMap extends ActionCommands, AppbusCommands, AppearanceCommands, AssociationsCommands, ContextMenuCommands, DaemonCommands, DbCommands, EventCommands, FileCommands, FilePickerCommands, FsCommands, I18nCommands, InputCommands, NotificationCommands, OperationCommands, PackageCommands, ProcessCommands, SessionCommands, SettingsCommands, ShortcutCommands, StreamCommands, SystemCommands, TrayCommands, UserCommands, ViewCommands, VolumeCommands {}

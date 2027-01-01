@@ -22,6 +22,8 @@ export interface ElectronProfileOptions {
 
 export interface ElectronProfile extends DataLayout {
   root: string;
+  /** Chromium's own data, such as web storage. */
+  browserDirectory: string;
   seedPath: string;
   fixtureDirectory: string;
   remoteUrl?: string;
@@ -34,6 +36,7 @@ export async function createElectronProfile(
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "eden-electron-"));
   const profile: ElectronProfile = {
     root,
+    browserDirectory: path.join(root, "browser"),
     ...resolveDataLayout(path.join(root, "data")),
     seedPath: path.join(root, "eden-seed.json"),
     fixtureDirectory: path.join(root, "dist/apps/prebuilt", APP_ID),

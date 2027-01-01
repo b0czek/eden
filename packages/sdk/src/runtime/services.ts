@@ -17,8 +17,11 @@ import { SettingsPanels } from "../core/settings/panels/service";
 import { Settings } from "../core/settings/service";
 import { GrantCatalog } from "../core/user/grant-catalog";
 import { Users } from "../core/user/service";
+import { InputSources } from "../desktop/input/service";
 import { SessionContext } from "../desktop/session/context";
 import { Sessions } from "../desktop/session/service";
+import { ShortcutDispatcher } from "../desktop/shortcuts/dispatcher";
+import { ShortcutResolver } from "../desktop/shortcuts/resolver";
 import { Views } from "../desktop/views/service";
 import { Filesystem } from "../platform/filesystem/service";
 import { Volumes } from "../platform/filesystem/volumes/service";
@@ -49,6 +52,9 @@ export const inspectRuntimeServices = Effect.gen(function* () {
     users: yield* Users,
     sessions: yield* Sessions,
     daemons: yield* Daemons,
+    shortcutResolver: yield* ShortcutResolver,
+    shortcutDispatcher: yield* ShortcutDispatcher,
+    inputSources: yield* InputSources,
   };
 });
 

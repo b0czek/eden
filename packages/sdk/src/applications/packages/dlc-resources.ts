@@ -8,7 +8,11 @@ import { listen } from "../../core/events/scoped";
 import { Views } from "../../desktop/views/service";
 import { io } from "../../platform/filesystem/native-io";
 import type { PlatformProtocolRequest } from "../../platform/ports/types";
+import { packageContentType } from "../../platform/resources/content-types";
 import type { ResourceProtocols } from "../../platform/resources/protocols";
+import { parseResourceUrl } from "../../platform/resources/resource-url";
+import { DLC_SCHEME } from "../../platform/resources/schemes";
+import { createViewCapabilities } from "../../platform/resources/view-capabilities";
 import { PackageCatalog } from "./catalog";
 
 export interface DlcResources {
@@ -21,13 +25,7 @@ export const DlcResources = Context.Service<"eden/DlcResources", DlcResources>(
   "eden/DlcResources",
 );
 
-const SCHEME = "eden-dlc";
 const AUTHORITY = "resource";
-
-interface Capability {
-  appId: string;
-  webContentsId: number;
-}
 
 export interface BackendDlcBinding {
   capability: string;
@@ -46,8 +44,7 @@ export const DlcResourcesLive = Layer.effect(
     const catalog = yield* PackageCatalog;
     const views = yield* Views;
     const protocols = yield* DlcResourceProtocols;
-    const capabilities = new Map<string, Capability>();
-    const capabilityByView = new Map<number, Map<string, string>>();
+    const capabilities = createViewCapabilities();
     const backendBindings = new Map<string, BackendDlcBinding>();
     function list(hostAppId: string, webContentsId?: number): DlcResource[] {
       const manifests = catalog.dlcsForHost(hostAppId);
@@ -60,7 +57,7 @@ export const DlcResourcesLive = Layer.effect(
         }));
       }
 
-      const capability = getOrCreateCapability(hostAppId, webContentsId);
+      const capability = capabilities.issue(webContentsId, hostAppId);
       return manifests.map((manifest) => ({
         manifest,
         rootUrl: rootUrl(capability, manifest.id),
@@ -87,53 +84,34 @@ export const DlcResourcesLive = Layer.effect(
       backendBindings.delete(appId);
     }
 
-    function getOrCreateCapability(
-      appId: string,
-      webContentsId: number,
-    ): string {
-      let capabilityByHost = capabilityByView.get(webContentsId);
-      if (!capabilityByHost) {
-        capabilityByHost = new Map();
-        capabilityByView.set(webContentsId, capabilityByHost);
-      }
-      const existing = capabilityByHost.get(appId);
-      if (existing) return existing;
-
-      const capability = randomBytes(32).toString("base64url");
-      capabilities.set(capability, { appId, webContentsId });
-      capabilityByHost.set(appId, capability);
-      return capability;
-    }
-
-    function revokeView(webContentsId: number): void {
-      const capabilityByHost = capabilityByView.get(webContentsId);
-      if (!capabilityByHost) return;
-      for (const capability of capabilityByHost.values()) {
-        capabilities.delete(capability);
-      }
-      capabilityByView.delete(webContentsId);
+    /** Find the DLC file of a URL whose capability opens that DLC. */
+    function route(urlValue: string) {
+      const url = parseResourceUrl(urlValue, DLC_SCHEME);
+      if (url?.hostname !== AUTHORITY) return undefined;
+      const [capability, dlcId, ...file] = url.segments;
+      if (!capability || !dlcId) return undefined;
+      const binding = capabilities.get(capability);
+      if (!binding || catalog.getDlc(dlcId)?.hostAppId !== binding.target)
+        return undefined;
+      return { webContentsId: binding.webContentsId, dlcId, file };
     }
 
     function authorize(request: PlatformProtocolRequest): boolean {
       if (request.method !== "GET" && request.method !== "HEAD") return false;
-      if (request.webContentsId === undefined) return false;
-      const route = parseRoute(request.url);
-      if (!route) return false;
-      const binding = capabilities.get(route.capability);
-      if (!binding || binding.webContentsId !== request.webContentsId) {
-        return false;
-      }
-      const manifest = catalog.getDlc(route.dlcId);
-      return manifest?.hostAppId === binding.appId;
+      const target = route(request.url);
+      return (
+        target !== undefined && target.webContentsId === request.webContentsId
+      );
     }
 
     const serve = Effect.fn(function* (request: PlatformProtocolRequest) {
-      const route = parseRoute(request.url);
-      if (!route?.relativePath) return { status: 404 };
+      // Worker requests do not reach `authorize`, so check the URL here too.
+      const target = route(request.url);
+      if (!target || target.file.length === 0) return { status: 404 };
       return yield* Effect.gen(function* () {
         const filePath = yield* catalog.resolveContainedDlcPath(
-          route.dlcId,
-          route.relativePath,
+          target.dlcId,
+          path.join(...target.file),
         );
         const stat = yield* io.stat(filePath);
         if (!stat.isFile()) return { status: 404 };
@@ -141,7 +119,7 @@ export const DlcResourcesLive = Layer.effect(
           status: 200,
           filePath,
           headers: {
-            "Content-Type": mimeType(filePath),
+            "Content-Type": packageContentType(filePath),
             "X-Content-Type-Options": "nosniff",
             "Cross-Origin-Resource-Policy": "cross-origin",
             "Access-Control-Allow-Origin": "*",
@@ -153,85 +131,19 @@ export const DlcResourcesLive = Layer.effect(
       }).pipe(Effect.catch(() => Effect.succeed({ status: 404 })));
     });
 
-    function parseRoute(urlValue: string): {
-      capability: string;
-      dlcId: string;
-      relativePath: string;
-    } | null {
-      try {
-        const url = new URL(urlValue);
-        if (url.protocol !== `${SCHEME}:` || url.hostname !== AUTHORITY) {
-          return null;
-        }
-        const rawSegments = url.pathname.split("/").filter(Boolean);
-        if (rawSegments.length < 2) return null;
-        const decoded = rawSegments.map((segment) =>
-          decodeURIComponent(segment),
-        );
-        if (
-          decoded.some(
-            (segment) =>
-              !segment ||
-              segment === "." ||
-              segment === ".." ||
-              segment.includes("/") ||
-              segment.includes("\\") ||
-              segment.includes("\0"),
-          )
-        ) {
-          return null;
-        }
-        return {
-          capability: decoded[0],
-          dlcId: decoded[1],
-          relativePath: decoded.slice(2).join(path.sep),
-        };
-      } catch {
-        return null;
-      }
-    }
-
     function rootUrl(capability: string, dlcId: string): string {
-      return `${SCHEME}://${AUTHORITY}/${capability}/${encodeURIComponent(dlcId)}/`;
+      return `${DLC_SCHEME}://${AUTHORITY}/${capability}/${encodeURIComponent(dlcId)}/`;
     }
 
-    function mimeType(filePath: string): string {
-      const types: Record<string, string> = {
-        ".js": "text/javascript; charset=utf-8",
-        ".mjs": "text/javascript; charset=utf-8",
-        ".cjs": "text/javascript; charset=utf-8",
-        ".json": "application/json; charset=utf-8",
-        ".wasm": "application/wasm",
-        ".map": "application/json; charset=utf-8",
-        ".css": "text/css; charset=utf-8",
-        ".txt": "text/plain; charset=utf-8",
-        ".html": "text/html; charset=utf-8",
-        ".svg": "image/svg+xml",
-        ".png": "image/png",
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".webp": "image/webp",
-        ".gif": "image/gif",
-        ".woff": "font/woff",
-        ".woff2": "font/woff2",
-        ".ttf": "font/ttf",
-        ".otf": "font/otf",
-      };
-      return (
-        types[path.extname(filePath).toLowerCase()] ??
-        "application/octet-stream"
-      );
-    }
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         capabilities.clear();
-        capabilityByView.clear();
         backendBindings.clear();
       }),
     );
-    yield* protocols.serve(SCHEME, authorize, serve);
+    yield* protocols.serve(DLC_SCHEME, authorize, serve);
     yield* listen(views.viewRemoved, ({ webContentsId }) =>
-      revokeView(webContentsId),
+      capabilities.revokeView(webContentsId),
     );
     return { list, createBackendBinding, revokeBackend };
   }),

@@ -15,10 +15,12 @@ import { AppChannelsLive } from "../applications/appbus/service";
 import { AutostartLive } from "../applications/autostart/service";
 import { registerDaemonsApi } from "../applications/daemon/runtime";
 import { DaemonsLive } from "../applications/daemon/service";
+import { AppFrontendsLive } from "../applications/packages/app-frontends";
 import { PackageCatalogLive } from "../applications/packages/catalog";
 import { DlcResourcesLive } from "../applications/packages/dlc-resources";
 import { InstalledPackagesLive } from "../applications/packages/installed";
 import {
+  AppFrontendsPortsLive,
   DlcResourcesPortsLive,
   registerPackagesApi,
 } from "../applications/packages/runtime";
@@ -54,6 +56,8 @@ import { GrantCatalogLive } from "../core/user/grant-catalog";
 import { registerUsersApi, UsersPortsLive } from "../core/user/runtime";
 import { UsersLive } from "../core/user/service";
 import { UserStorageLive } from "../core/user/storage";
+import { registerActionsApi } from "../desktop/actions/runtime";
+import { ActionsLive } from "../desktop/actions/service";
 import { registerAppearanceApi } from "../desktop/appearance/runtime";
 import { AppearanceLive } from "../desktop/appearance/service";
 import {
@@ -73,6 +77,9 @@ import {
   registerFilePickerApi,
 } from "../desktop/file-picker/runtime";
 import { FilePickerLive } from "../desktop/file-picker/service";
+import { KeyboardSourceLive } from "../desktop/input/keyboard-source";
+import { registerInputApi } from "../desktop/input/runtime";
+import { InputSourcesLive } from "../desktop/input/service";
 import { KeyboardPortsLive } from "../desktop/keyboard/runtime";
 import { KeyboardLive } from "../desktop/keyboard/service";
 import {
@@ -87,6 +94,11 @@ import { registerSessionsApi } from "../desktop/session/runtime";
 import { SessionsLive } from "../desktop/session/service";
 import { registerSettingsDisplayApi } from "../desktop/settings-display/runtime";
 import { SettingsDisplayLive } from "../desktop/settings-display/service";
+import { ShortcutCaptureLive } from "../desktop/shortcuts/capture";
+import { ShortcutDispatcherLive } from "../desktop/shortcuts/dispatcher";
+import { ShortcutResolverLive } from "../desktop/shortcuts/resolver";
+import { registerShortcutsApi } from "../desktop/shortcuts/runtime";
+import { ShortcutBindingsLive } from "../desktop/shortcuts/service";
 import { registerSystemApi } from "../desktop/system/runtime";
 import { registerTrayApi } from "../desktop/tray/runtime";
 import { TrayLive } from "../desktop/tray/service";
@@ -107,6 +119,7 @@ import { VolumesLive } from "../platform/filesystem/volumes/service";
 import { log } from "../platform/logging/logger";
 import {
   DisplayPort,
+  KeyboardInputPort,
   ProcessMetricsPort,
   RendererIpcPort,
   UtilityProcessPort,
@@ -151,7 +164,11 @@ const CoreServicesLive = Layer.mergeAll(
       Layer.provide([SettingsCatalogLive, SqliteSettingsStorageLive]),
     ),
   ),
-  Layer.provideMerge([RuntimeContextsLive, PackageCatalogLive]),
+  Layer.provideMerge([
+    RuntimeContextsLive,
+    AppFrontendsLive.pipe(Layer.provide(AppFrontendsPortsLive)),
+  ]),
+  Layer.provideMerge(PackageCatalogLive),
 );
 
 /** Files and domain adapters support operations, backends, and app commands. */
@@ -184,6 +201,15 @@ const DesktopIntegrationLive = Layer.mergeAll(
   FilePickerLive.pipe(Layer.provide(FilePickerViewsLive)),
   SettingsDisplayLive,
   TrayLive,
+  Layer.mergeAll(InputSourcesLive, KeyboardSourceLive).pipe(
+    Layer.provideMerge([
+      ShortcutDispatcherLive,
+      ShortcutResolverLive,
+      ShortcutCaptureLive,
+    ]),
+    Layer.provideMerge(ShortcutBindingsLive),
+    Layer.provideMerge(ActionsLive),
+  ),
 ).pipe(
   Layer.provideMerge([
     SessionsLive,
@@ -206,6 +232,7 @@ const ServicesLive = DesktopIntegrationLive.pipe(
 const ApiLive = Layer.effectDiscard(
   Effect.all(
     [
+      registerActionsApi,
       registerAppearanceApi,
       registerAppAssociationsApi,
       registerAppChannelsApi,
@@ -218,6 +245,7 @@ const ApiLive = Layer.effectDiscard(
       registerFilesystemApi,
       registerVolumesApi,
       registerI18nApi,
+      registerInputApi,
       registerNotificationsApi,
       registerOperationsApi,
       registerPackagesApi,
@@ -227,6 +255,7 @@ const ApiLive = Layer.effectDiscard(
       registerSettingsApi,
       registerSettingsPanelsApi,
       registerSettingsDisplayApi,
+      registerShortcutsApi,
       registerStreamsApi,
       registerUsersApi,
       registerViewsApi,
@@ -265,6 +294,7 @@ export function createDesktopLayer(environment: RuntimeEnvironment) {
         Context.add(UtilityProcessPort, platform.utilityProcesses),
         Context.add(DisplayPort, platform.display),
         Context.add(ProcessMetricsPort, platform.processMetrics),
+        Context.add(KeyboardInputPort, platform.keyboardInput),
       );
     }),
   );

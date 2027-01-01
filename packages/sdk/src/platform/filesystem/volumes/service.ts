@@ -33,6 +33,7 @@ import {
 } from "./errors";
 
 export interface Volumes {
+  /** The volumes that are not hidden. */
   list: () => FilesystemVolume[];
   /** Synchronously throws VolumeUnavailable when the volume cannot be addressed. */
   get: (id: string) => FilesystemVolume;
@@ -61,13 +62,17 @@ export interface Volumes {
   root: (
     id: string,
   ) => Effect.Effect<VolumeRoot | undefined, VolumeUnavailable>;
+  /** The result of `list` changed. */
   changed: Event<{ volumes: FilesystemVolume[] }>;
+  /** Volumes became ready or unavailable. Includes hidden volumes. */
+  readinessChanged: Event<{ ready: ReadonlySet<string> }>;
 }
 
 export const Volumes = Context.Service<"eden/Volumes", Volumes>("eden/Volumes");
 
 interface MountedVolume {
   info: FilesystemVolume;
+  hidden: boolean;
   rootPath: string;
   device: number;
   inode: number;
@@ -100,6 +105,9 @@ export const VolumesLive = Layer.effect(
   Volumes,
   Effect.gen(function* () {
     const changed = yield* scopedEvent<{ volumes: FilesystemVolume[] }>();
+    const readinessChanged = yield* scopedEvent<{
+      ready: ReadonlySet<string>;
+    }>();
     const mounted = new Map<string, MountedVolume>();
     const effectContext = Context.Reference<Map<string, VolumeLease>>(
       `eden/filesystem/volume-leases/${randomUUID()}`,
@@ -120,8 +128,19 @@ export const VolumesLive = Layer.effect(
     function list(): FilesystemVolume[] {
       return structuredClone([
         home,
-        ...Array.from(mounted.values(), (entry) => entry.info),
+        ...[...mounted.values()]
+          .filter((entry) => !entry.hidden)
+          .map((entry) => entry.info),
       ]);
+    }
+
+    function publishChange(entries: MountedVolume[]): void {
+      const ready = [...mounted.values()]
+        .filter((entry) => entry.info.state === "ready")
+        .map((entry) => entry.info.id);
+      readinessChanged.emit({ ready: new Set([home.id, ...ready]) });
+      if (entries.some((entry) => !entry.hidden))
+        changed.emit({ volumes: list() });
     }
 
     function get(id: string): FilesystemVolume {
@@ -190,8 +209,9 @@ export const VolumesLive = Layer.effect(
         supportsTrash: false,
         state: "ready",
       };
-      mounted.set(input.id, {
+      const entry: MountedVolume = {
         info,
+        hidden: input.hidden ?? false,
         rootPath,
         device: stats.dev,
         inode: stats.ino,
@@ -199,8 +219,9 @@ export const VolumesLive = Layer.effect(
         ejectGroup: options.ejectGroup,
         activeLeases: 0,
         idle: Latch.makeUnsafe(true),
-      });
-      changed.emit({ volumes: list() });
+      };
+      mounted.set(input.id, entry);
+      publishChange([entry]);
       return { ...info };
     });
 
@@ -210,8 +231,10 @@ export const VolumesLive = Layer.effect(
           volume: id,
           message: "The home volume cannot be unregistered",
         });
-      if (!mounted.delete(id)) return false;
-      changed.emit({ volumes: list() });
+      const entry = mounted.get(id);
+      if (!entry) return false;
+      mounted.delete(id);
+      publishChange([entry]);
       return true;
     }
 
@@ -264,7 +287,7 @@ export const VolumesLive = Layer.effect(
         sibling.removal = removal;
         sibling.info.state = "ejecting";
       }
-      changed.emit({ volumes: list() });
+      publishChange(group.map(([, sibling]) => sibling));
       let started = false;
       function restoreReady() {
         for (const [volumeId, sibling] of group) {
@@ -273,7 +296,7 @@ export const VolumesLive = Layer.effect(
             sibling.info.state = "ready";
           }
         }
-        if (!disposed) changed.emit({ volumes: list() });
+        if (!disposed) publishChange(group.map(([, sibling]) => sibling));
       }
       return operationTask(
         (reporter) =>
@@ -545,6 +568,7 @@ export const VolumesLive = Layer.effect(
       lease,
       root,
       changed,
+      readinessChanged,
     };
   }),
 );
