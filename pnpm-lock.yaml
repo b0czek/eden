@@ -154,6 +154,9 @@ importers:
 
   packages/files-core:
     dependencies:
+      '@edenapp/babel':
+        specifier: workspace:*
+        version: link:../babel
       '@edenapp/client':
         specifier: workspace:*
         version: link:../client
@@ -816,6 +819,9 @@ importers:
 
   packages/sdk/apps/com/eden/toaster:
     dependencies:
+      '@edenapp/babel':
+        specifier: workspace:*
+        version: link:../../../../../babel
       '@edenapp/client':
         specifier: workspace:*
         version: link:../../../../../client

@@ -14,6 +14,7 @@ import type {
   WindowSize,
 } from "@edenapp/types";
 import { createDrawer } from "./drawer";
+import { initLocale, t } from "./i18n";
 import closeIcon from "./icons/x.svg?raw";
 import { severityIcon } from "./severity-icon";
 
@@ -341,13 +342,12 @@ function updateDismissAllButton(): void {
       btn = document.createElement("button");
       btn.id = "dismiss-all-btn";
       btn.className = "dismiss-all-btn eden-btn eden-btn-ghost";
-      btn.textContent = "Dismiss All";
       btn.addEventListener("click", dismissAllToasts);
       // Prepend so it's always at the top
       container.prepend(btn);
     }
     // Update count
-    btn.textContent = `Dismiss All (${totalCount})`;
+    btn.textContent = t("toaster.dismissAll", { count: totalCount });
   } else {
     // Hide button
     if (btn) {
@@ -474,7 +474,7 @@ function createToastElement(notification: Notification): HTMLElement {
             : ""
         }
       </div>
-      <button type="button" class="eden-btn eden-btn-ghost eden-btn-square toast-dismiss" aria-label="Dismiss">${closeIcon}</button>
+      <button type="button" class="eden-btn eden-btn-ghost eden-btn-square toast-dismiss" aria-label="${escapeHtml(t("toaster.dismiss"))}">${closeIcon}</button>
     </div>
     ${progressHtml}
   `;
@@ -586,8 +586,15 @@ function handleToastAdded(data: { notification: Notification }): void {
 async function init(): Promise<void> {
   console.log("Eden Toaster initializing...");
 
-  // Fetch initial layout settings
-  await Promise.all([fetchWindowSize(), fetchInterfaceScale()]);
+  // Fetch initial layout settings and the language
+  await Promise.all([
+    fetchWindowSize(),
+    fetchInterfaceScale(),
+    initLocale(() => {
+      drawer.updateLanguage();
+      updateDismissAllButton();
+    }),
+  ]);
 
   // Subscribe first: registration delivers notifications pushed earlier.
   const [, , drawerSubscribed] = await Promise.all([

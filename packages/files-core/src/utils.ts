@@ -17,9 +17,19 @@ export const getParentPath = (path: string) => {
   return `/${parts.join("/")}`;
 };
 
-export const isValidName = (name: string) => {
-  return /^[a-zA-Z0-9._-]+$/.test(name);
-};
+/** Any name one path segment can hold, spaces and national letters included. */
+export const isValidName = (name: string) =>
+  name !== "" &&
+  name !== "." &&
+  name !== ".." &&
+  !name.includes("/") &&
+  !name.includes("\0");
+
+const nameOrder = new Intl.Collator(undefined, { numeric: true });
+
+/** Orders names as people count: "part 2" comes before "part 10". */
+export const compareNames = (left: string, right: string) =>
+  nameOrder.compare(left, right);
 
 export const formatFileSize = (bytes: number) => {
   if (bytes === 0) return "0 B";

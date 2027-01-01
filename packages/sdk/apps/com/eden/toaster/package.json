@@ -15,6 +15,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@edenapp/babel": "workspace:*",
     "@edenapp/client": "workspace:*"
   }
 }

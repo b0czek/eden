@@ -1,6 +1,7 @@
 import * as eden from "@edenapp/client";
 import {
   buildBreadcrumbs,
+  compareNames,
   createDisplayMenu,
   type DisplayPreferences,
   FILES_APP_ID,
@@ -17,6 +18,7 @@ import {
   useFileActivationPreference,
 } from "@edenapp/files-core";
 import { createInterfaceScale } from "@edenapp/solid-kit";
+import { createDialogs, DialogHost } from "@edenapp/solid-kit/dialogs";
 import { PageStorage } from "@edenapp/solid-kit/page-storage";
 import { notification, waitForEdenFrame } from "@edenapp/tablets";
 import type {
@@ -160,6 +162,7 @@ const getPickerTitle = (request: FilePickerOpenEvent) => {
 };
 
 const App: Component = () => {
+  const dialogs = createDialogs();
   const interfaceScale = createInterfaceScale();
   const openWithSingleClick = useFileActivationPreference(FILES_APP_ID);
   const [activeRequest, setActiveRequest] =
@@ -171,8 +174,6 @@ const App: Component = () => {
   const [fileName, setFileName] = createSignal("");
   const [filterIndex, setFilterIndex] = createSignal(0);
   const [error, setError] = createSignal<string | null>(null);
-  const [showNewFolderDialog, setShowNewFolderDialog] = createSignal(false);
-  const [newFolderName, setNewFolderName] = createSignal("");
   const [pendingOverwritePath, setPendingOverwritePath] =
     createSignal<FilesystemLocation | null>(null);
 
@@ -194,7 +195,7 @@ const App: Component = () => {
       let comparison = 0;
       switch (prefs.sortBy) {
         case "name":
-          comparison = left.name.localeCompare(right.name);
+          comparison = compareNames(left.name, right.name);
           break;
         case "size":
           comparison = left.size - right.size;
@@ -233,7 +234,7 @@ const App: Component = () => {
     onVolumeRemoved: () => {
       clearSelection();
       setPendingOverwritePath(null);
-      setShowNewFolderDialog(false);
+      dialogs.cancel();
       setError(t("filePicker.volumeDisconnected"));
     },
     sortItems,
@@ -403,7 +404,7 @@ const App: Component = () => {
     setActiveRequest(request);
     setFilterIndex(0);
     setError(null);
-    setShowNewFolderDialog(false);
+    dialogs.cancel();
     setPendingOverwritePath(null);
     clearSelection();
 
@@ -433,7 +434,7 @@ const App: Component = () => {
     setActiveRequest(null);
     setError(null);
     setFileName("");
-    setShowNewFolderDialog(false);
+    dialogs.cancel();
     setPendingOverwritePath(null);
     clearSelection();
     void updateOverlayBounds(false, null);
@@ -459,12 +460,25 @@ const App: Component = () => {
 
   const cancelPicker = () => resolvePicker({ reason: "cancel" });
 
+  /** The suggested name's extension if the chosen type allows it, else the type's first. */
   const appendDefaultExtension = (name: string) => {
     const option = selectedFilterOption();
-    if (option?.kind !== "filter") return name;
-    if (getExtension(name)) return name;
-    const extension = option.filter.extensions?.[0];
-    return extension ? `${name}.${normalizeExtension(extension)}` : name;
+    if (!option || option.kind === "all-files" || getExtension(name))
+      return name;
+    const filters = option.kind === "filter" ? [option.filter] : option.filters;
+    const extensions = filters.flatMap(
+      (filter) => filter.extensions?.map(normalizeExtension) ?? [],
+    );
+    const request = activeRequest();
+    const suggested = getExtension(
+      request?.suggestedName ??
+        getFileName(request?.initialLocation?.path ?? "") ??
+        "",
+    );
+    const extension = extensions.includes(suggested)
+      ? suggested
+      : extensions[0];
+    return extension ? `${name}.${extension}` : name;
   };
 
   const confirmSave = async (replaceExisting = false) => {
@@ -584,34 +598,49 @@ const App: Component = () => {
     }
   };
 
-  const submitNewFolder = async () => {
-    const trimmedName = newFolderName().trim();
-    if (!trimmedName || !isValidName(trimmedName)) {
-      setError(t("filePicker.errors.invalidFolderName"));
-      return;
-    }
+  /** Create a folder in the current one and open it; returns why it failed. */
+  const createFolder = async (name: string) => {
+    const request = activeRequest();
+    const volume = currentVolume();
+    const directory = currentPath();
+    if (!isValidName(name)) return t("filePicker.errors.invalidFolderName");
 
-    if (readOnly() || loading()) return;
-    const folderPath = joinPath(currentPath(), trimmedName);
-    const location = { volume: currentVolume(), path: folderPath };
+    const path = joinPath(directory, name);
     try {
-      const exists = await eden.fs.exists({ ...location });
-      if (exists) {
-        setError(t("filePicker.errors.folderExists"));
-        return;
-      }
-
-      await eden.fs.mkdir(location);
-      setShowNewFolderDialog(false);
-      setNewFolderName("");
-      refresh();
+      if (await eden.fs.exists({ volume, path }))
+        return t("filePicker.errors.folderExists");
+      await eden.fs.mkdir({ volume, path });
     } catch (createError) {
-      setError(
-        `${t("filePicker.errors.createFolderFailed")}: ${
-          (createError as Error).message
-        }`,
-      );
+      return `${t("filePicker.errors.createFolderFailed")}: ${
+        (createError as Error).message
+      }`;
     }
+    if (
+      activeRequest() === request &&
+      currentVolume() === volume &&
+      currentPath() === directory
+    )
+      navigateTo(path);
+    return null;
+  };
+
+  const promptNewFolder = () => {
+    setError(null);
+    void dialogs.form({
+      title: t("filePicker.newFolder"),
+      fields: [
+        {
+          kind: "text",
+          key: "name",
+          label: t("filePicker.folderName"),
+          required: true,
+          autofocus: true,
+        },
+      ] as const,
+      confirmLabel: t("common.ok"),
+      cancelLabel: t("common.cancel"),
+      onSubmit: (values) => createFolder(values.name.trim()),
+    });
   };
 
   createEffect(() => {
@@ -731,7 +760,7 @@ const App: Component = () => {
               onVolumeChange={(volume) => {
                 clearSelection();
                 setPendingOverwritePath(null);
-                setShowNewFolderDialog(false);
+                dialogs.cancel();
                 navigateToScope(volume);
               }}
               historyIndex={historyIndex()}
@@ -742,13 +771,7 @@ const App: Component = () => {
               onGoUp={goUp}
               onNavigate={navigateTo}
               onNewFolder={
-                request().canCreateDirectories
-                  ? () => {
-                      setError(null);
-                      setNewFolderName("");
-                      setShowNewFolderDialog(true);
-                    }
-                  : undefined
+                request().canCreateDirectories ? promptNewFolder : undefined
               }
               onOpenDisplayOptions={(event) =>
                 void displayMenu.show(
@@ -848,52 +871,7 @@ const App: Component = () => {
             </div>
           </div>
 
-          <Show when={showNewFolderDialog()}>
-            <div class="eden-modal-overlay">
-              <div class="eden-modal file-picker-modal">
-                <div class="eden-modal-header">
-                  <h2 class="eden-modal-title">{t("filePicker.newFolder")}</h2>
-                </div>
-                <div class="eden-modal-body">
-                  <label class="file-picker-field">
-                    <span>{t("filePicker.folderName")}</span>
-                    <input
-                      class="eden-input"
-                      value={newFolderName()}
-                      autofocus
-                      onInput={(event) =>
-                        setNewFolderName(event.currentTarget.value)
-                      }
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          void submitNewFolder();
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-                <div class="eden-modal-footer">
-                  <button
-                    type="button"
-                    class="eden-btn eden-btn-secondary"
-                    onClick={() => setShowNewFolderDialog(false)}
-                  >
-                    {t("common.cancel")}
-                  </button>
-                  <button
-                    type="button"
-                    class="eden-btn eden-btn-primary"
-                    onClick={() => {
-                      void submitNewFolder();
-                    }}
-                  >
-                    {t("common.ok")}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </Show>
+          <DialogHost dialogs={dialogs} />
 
           <Show when={pendingOverwritePath()}>
             {(path) => (
