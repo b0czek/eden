@@ -261,7 +261,10 @@ Completed results and request keys remain available for fifteen minutes.
 Active work remains until completion.
 Each app and the host have 32 reserved record slots and share 256 burst slots.
 Each can retain 128 records, including completed work. Quotas span login sessions.
-Full capacity rejects new work; a matching retained request key still returns its original operation.
+When an app needs room, Eden drops that app's oldest completed records without a request key.
+A record remains for at least ten seconds after completion.
+Full capacity rejects new work only when the app's slots hold active work, request keys, or just-completed records.
+A matching retained request key still returns its original operation.
 
 ### Handle completion and teardown
 
@@ -277,6 +280,7 @@ For self-exit, awaiting acceptance is sufficient.
 Power operation completion records host handoff, not completion of the operating system's shutdown.
 
 Hosts can observe all retained operations through `eden.operations`.
+Under load, the oldest completed records without a request key can leave this list early.
 See the [host API](main-process-api.md) for trusted main-process work.
 
 ## Streams
