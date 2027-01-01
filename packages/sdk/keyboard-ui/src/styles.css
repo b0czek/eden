@@ -170,6 +170,10 @@ button,
   pointer-events: none;
 }
 
+.keyboard-variants-leftwards {
+  flex-direction: row-reverse;
+}
+
 .keyboard-variant {
   display: flex;
   align-items: center;

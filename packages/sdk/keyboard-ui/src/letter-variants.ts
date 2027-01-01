@@ -1,13 +1,22 @@
-/** Accented forms offered by a long press, in the order they are shown. */
+/**
+ * Accented forms offered by a long press, for the European languages with Latin
+ * letters. The first one is chosen without sliding; the rest follow by use.
+ */
 const VARIANTS: Record<string, readonly string[]> = {
-  a: ["ą"],
-  c: ["ć"],
-  e: ["ę"],
-  l: ["ł"],
-  n: ["ń"],
-  o: ["ó"],
-  s: ["ś"],
-  z: ["ż", "ź"],
+  a: ["ą", "ä", "á", "à", "â", "å", "ã", "æ", "ă"],
+  c: ["ć", "č", "ç"],
+  d: ["ď"],
+  e: ["ę", "é", "è", "ê", "ë", "ě"],
+  i: ["í", "î", "ï", "ì"],
+  l: ["ł", "ľ", "ĺ"],
+  n: ["ń", "ñ", "ň"],
+  o: ["ó", "ö", "ô", "ő", "ò", "õ", "ø", "œ"],
+  r: ["ř", "ŕ"],
+  s: ["ś", "š", "ß", "ș"],
+  t: ["ť", "ț"],
+  u: ["ú", "ü", "ù", "û", "ů", "ű"],
+  y: ["ý", "ÿ"],
+  z: ["ż", "ź", "ž"],
 };
 
 const LONG_PRESS_MS = 450;
@@ -18,7 +27,9 @@ const HELD_KEY_CLASS = "hg-activeButton";
 export interface LetterVariants {
   letters: readonly string[];
   selected: number;
-  /** Bounds of the first form, in the keyboard page. */
+  /** The first form is the rightmost one, for keys near the right edge. */
+  leftwards: boolean;
+  /** Where the row of forms starts, and the size of each form. */
   left: number;
   top: number;
   width: number;
@@ -32,26 +43,36 @@ interface LetterVariantOptions {
   onChange: (variants: LetterVariants | null) => void;
 }
 
+/** `toUpperCase` turns ß into two letters. */
+const toCapital = (letter: string) =>
+  letter === "ß" ? "ẞ" : letter.toUpperCase();
+
 const variantsOf = (key: string): readonly string[] | undefined => {
   const variants = VARIANTS[key.toLowerCase()];
-  return key === key.toLowerCase()
-    ? variants
-    : variants?.map((variant) => variant.toUpperCase());
+  return key === key.toLowerCase() ? variants : variants?.map(toCapital);
 };
 
 const placeVariants = (
   key: DOMRect,
   letters: readonly string[],
-): LetterVariants => ({
-  letters,
-  selected: 0,
-  width: key.width,
-  height: key.height,
+): LetterVariants => {
+  const rowWidth = key.width * letters.length;
   // Above the finger, or beside it when the key is in the top row.
-  ...(key.top >= key.height
-    ? { left: key.left, top: key.top - key.height }
-    : { left: key.right, top: key.top }),
-});
+  const above = key.top >= key.height;
+  const rightwardsLeft = above ? key.left : key.right;
+  const leftwards = rightwardsLeft + rowWidth > window.innerWidth;
+  return {
+    letters,
+    selected: 0,
+    leftwards,
+    left: leftwards
+      ? (above ? key.right : key.left) - rowWidth
+      : rightwardsLeft,
+    top: above ? key.top - key.height : key.top,
+    width: key.width,
+    height: key.height,
+  };
+};
 
 /**
  * Handles the presses of letters that have accented forms. The letter is typed
@@ -95,7 +116,8 @@ export const createLetterVariantPointerDownHandler = ({
 
     const move = (moveEvent: PointerEvent) => {
       if (!variants || moveEvent.pointerId !== event.pointerId) return;
-      const steps = Math.round((moveEvent.clientX - startX) / bounds.width);
+      const moved = Math.round((moveEvent.clientX - startX) / bounds.width);
+      const steps = variants.leftwards ? -moved : moved;
       const selected = letters[steps] ? steps : -1;
       if (selected !== variants.selected) show({ ...variants, selected });
     };

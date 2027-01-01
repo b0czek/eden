@@ -310,7 +310,7 @@ test.describe
       expect(await changeEvents()).toEqual(["startab"]);
     });
 
-    test("types Polish letters when a finger holds a letter", async () => {
+    test("types accented letters when a finger holds a letter", async () => {
       const host = getHost();
       const context = host.electronApp?.context();
       const pages = context?.pages() ?? [];
@@ -336,7 +336,14 @@ test.describe
           type: "touchStart",
           touchPoints: [{ x, y }],
         });
-        if (hold) await expect(forms).toBeVisible();
+        if (hold) {
+          await expect(forms).toBeVisible();
+          const row = await forms.boundingBox();
+          const pageWidth = await keyboard.evaluate(() => window.innerWidth);
+          if (!row) throw new Error(`The forms of ${name} are not visible`);
+          expect(row.x).toBeGreaterThanOrEqual(0);
+          expect(row.x + row.width).toBeLessThanOrEqual(pageWidth);
+        }
         // A finger moves in small steps; the browser must not take it as a pan.
         for (let step = 1; step <= 8 && slideKeys; step += 1)
           await touch.send("Input.dispatchTouchEvent", {
@@ -365,9 +372,17 @@ test.describe
       await press("{shift}");
       await press("L", { hold: true });
       await expect(input).toHaveValue("zżźŁ");
-      // Sliding off the forms keeps the letter that the press typed.
+      // Near the right edge the forms go to the left.
       await press("o", { hold: true, slideKeys: -1 });
-      await expect(input).toHaveValue("zżźŁo");
+      await expect(input).toHaveValue("zżźŁö");
+      // Sliding off the forms keeps the letter that the press typed.
+      await press("o", { hold: true, slideKeys: 1 });
+      await expect(input).toHaveValue("zżźŁöo");
+      await press("a", { hold: true, slideKeys: 8 });
+      await expect(input).toHaveValue("zżźŁöoă");
+      await press("{shift}");
+      await press("S", { hold: true, slideKeys: 2 });
+      await expect(input).toHaveValue("zżźŁöoăẞ");
     });
   });
 

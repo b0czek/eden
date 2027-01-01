@@ -189,6 +189,7 @@ export default function App() {
         {(variants) => (
           <div
             class="keyboard-variants"
+            classList={{ "keyboard-variants-leftwards": variants().leftwards }}
             style={{
               left: `${variants().left}px`,
               top: `${variants().top}px`,
