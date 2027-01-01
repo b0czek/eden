@@ -44,12 +44,22 @@ test.describe("Files return place", () => {
     const page = await host.launchApp(appId);
     const returnsWith = async (direction: string) => {
       await item(page, "folder-30").scrollIntoViewIfNeeded();
-      const before = await scrollTop(page);
-      expect(before).toBeGreaterThan(0);
+      // Playwright scrolls again when it retries a click, so read the position
+      // at the double click that opens the folder.
+      await item(page, "folder-30").evaluate((row) => {
+        const list = row.closest(".explorer-content");
+        row.addEventListener("dblclick", () => {
+          document.body.dataset.leftAt = `${Math.round(list?.scrollTop ?? 0)}`;
+        });
+      });
       await openFolder(page);
+      const leftAt = await page.evaluate(() =>
+        Number(document.body.dataset.leftAt),
+      );
+      expect(leftAt).toBeGreaterThan(0);
       await press(page, direction);
       await expect(item(page, "folder-30")).toBeInViewport();
-      expect(await scrollTop(page)).toBe(before);
+      expect(await scrollTop(page)).toBe(leftAt);
     };
     await returnsWith("Go Back");
 
