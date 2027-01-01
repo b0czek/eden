@@ -1,5 +1,15 @@
 # @edenapp/files-core
 
+## 0.24.0
+
+### Patch Changes
+
+- Updated dependencies [a02ca81]
+  - @edenapp/solid-kit@0.24.0
+  - @edenapp/babel@0.24.0
+  - @edenapp/tablets@0.24.0
+  - @edenapp/client@0.24.0
+
 ## 0.23.0
 
 ### Patch Changes

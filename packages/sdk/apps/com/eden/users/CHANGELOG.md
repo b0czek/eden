@@ -1,5 +1,12 @@
 # com.eden.users
 
+## 0.24.0
+
+### Patch Changes
+
+- @edenapp/tablets@0.24.0
+- @edenapp/client@0.24.0
+
 ## 0.23.0
 
 ### Patch Changes

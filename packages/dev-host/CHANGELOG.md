@@ -1,5 +1,23 @@
 # @edenapp/dev-host
 
+## 0.24.0
+
+### Patch Changes
+
+- Updated dependencies [628e4e3]
+- Updated dependencies [29b15a7]
+- Updated dependencies [29723a4]
+- Updated dependencies [a811b40]
+- Updated dependencies [db1b1ca]
+- Updated dependencies [b9b02ea]
+- Updated dependencies [045fdcc]
+- Updated dependencies [e44cf8f]
+- Updated dependencies [dfaa94e]
+- Updated dependencies [c734f7d]
+- Updated dependencies [52c521a]
+- Updated dependencies [a02ca81]
+  - @edenapp/sdk@0.24.0
+
 ## 0.23.0
 
 ### Patch Changes

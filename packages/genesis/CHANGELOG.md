@@ -1,5 +1,11 @@
 # @edenapp/genesis
 
+## 0.24.0
+
+### Patch Changes
+
+- @edenapp/types@0.24.0
+
 ## 0.23.0
 
 ### Minor Changes
